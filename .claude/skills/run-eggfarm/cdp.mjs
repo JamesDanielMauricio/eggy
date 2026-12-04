@@ -85,6 +85,7 @@ export async function launch({ width = 390, height = 844, dpr = 2, mobile = true
   const pending = new Map();
   const consoleErrors = [];
   let routing = null; // { from, to } while page.route() is on
+  let failing = null; // { prefix, after } while page.failRequests() is on
   ws.onmessage = (event) => {
     const msg = JSON.parse(event.data);
     if (msg.id && pending.has(msg.id)) {
@@ -98,11 +99,15 @@ export async function launch({ width = 390, height = 844, dpr = 2, mobile = true
     } else if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
       consoleErrors.push(msg.params.args.map((a) => a.value ?? a.description).join(' '));
     } else if (msg.method === 'Fetch.requestPaused') {
-      // page.route() pauses every matching request; each must be sent on
-      // (rewritten to the other server) or it hangs forever.
+      // page.route() and page.failRequests() pause every matching request;
+      // each must be answered (failed, or sent on) or it hangs forever.
       const { requestId, request } = msg.params;
-      const url = routing && request.url.startsWith(routing.from) ? routing.to + request.url.slice(routing.from.length) : undefined;
-      send('Fetch.continueRequest', { requestId, url }).catch(() => {});
+      if (failing && request.url.startsWith(failing.prefix)) {
+        setTimeout(() => send('Fetch.failRequest', { requestId, errorReason: 'InternetDisconnected' }).catch(() => {}), failing.after);
+      } else {
+        const url = routing && request.url.startsWith(routing.from) ? routing.to + request.url.slice(routing.from.length) : undefined;
+        send('Fetch.continueRequest', { requestId, url }).catch(() => {});
+      }
     }
   };
   const send = (method, params = {}) => new Promise((resolve, reject) => {
@@ -114,6 +119,14 @@ export async function launch({ width = 390, height = 844, dpr = 2, mobile = true
     const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true });
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
     return result.result.value;
+  };
+  // Pauses the requests page.route() and page.failRequests() are after, and
+  // only those: Fetch.enable replaces the whole list each time it's called.
+  const pauseRequests = () => {
+    const prefixes = [routing?.from, failing?.prefix].filter(Boolean);
+    return prefixes.length
+      ? send('Fetch.enable', { patterns: prefixes.map((prefix) => ({ urlPattern: `${prefix}*` })) })
+      : send('Fetch.disable');
   };
 
   await send('Page.enable');
@@ -208,8 +221,15 @@ export async function launch({ width = 390, height = 844, dpr = 2, mobile = true
     // calls. route(null) stops it.
     async route(from, to) {
       routing = from ? { from, to } : null;
-      if (routing) await send('Fetch.enable', { patterns: [{ urlPattern: `${from}*` }] });
-      else await send('Fetch.disable');
+      await pauseRequests();
+    },
+    // Fails the page's requests whose URL starts with `prefix`, `after` ms
+    // after they're sent, as if the phone had lost its signal mid-request
+    // (the page sees fetch reject, as it would offline). failRequests(null)
+    // lets requests through again.
+    async failRequests(prefix, { after = 0 } = {}) {
+      failing = prefix ? { prefix, after } : null;
+      await pauseRequests();
     },
     // Skips the sign-in form: the mock API treats `token=demo` as logged in.
     async setLoginCookie() {

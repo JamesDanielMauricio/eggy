@@ -36,7 +36,13 @@ export function useSheet() {
 // It's a native <dialog> opened with showModal(), which gives three things
 // for free: it sits above everything else on the page, the page behind can't
 // be clicked or tabbed into, and Escape asks it to close.
-export function Sheet({ open, onClose, title, leading, trailing, dirty = false, discardTitle, busy = false, children }) {
+//
+// `fitContent` is for a sheet with little in it, like the account sheet: on
+// phones its panel is only as tall as its content (up to the usual height)
+// instead of always that tall. Sheets with forms and details leave it off:
+// their content can be long, and a fixed height keeps the top bar in one
+// place while what's below it changes.
+export function Sheet({ open, onClose, title, leading, trailing, dirty = false, discardTitle, busy = false, fitContent = false, children }) {
   const dialogRef = useRef(null);
   const titleId = useId();
   const wide = useMediaQuery('(min-width: 768px)');
@@ -56,6 +62,10 @@ export function Sheet({ open, onClose, title, leading, trailing, dirty = false, 
   // Whatever had focus when the sheet opened, to hand focus back on close.
   const opener = useRef(null);
   const pressInPanel = useRef(false);
+  // What had focus when the browser announced a close the sheet can't
+  // refuse, so a busy sheet can put focus back when it opens itself again
+  // (handleNativeClose).
+  const focusBeforeForcedClose = useRef(null);
 
   // Every way of closing goes through here, except a Back press while the
   // sheet can close and a close the browser forces (both handled below).
@@ -132,17 +142,38 @@ export function Sheet({ open, onClose, title, leading, trailing, dirty = false, 
     if (event.target !== dialogRef.current) return;
     // Browsers stop a page from refusing to close over and over (Escape twice
     // with no tap in between): then the event can't be cancelled, the dialog
-    // closes regardless, and handleNativeClose brings React up to date.
-    if (!event.cancelable) return;
+    // closes regardless, and handleNativeClose decides what happens next.
+    if (!event.cancelable) {
+      focusBeforeForcedClose.current = document.activeElement;
+      return;
+    }
     event.preventDefault();
     requestClose();
   }
 
-  // The dialog closed. Usually that's handleExitComplete below; if the app
-  // didn't close it (the browser forced it, as above), also tell the parent,
-  // so its `open` state matches the screen again.
+  // The dialog closed. Usually that's handleExitComplete below; otherwise the
+  // browser forced it, as above.
   function handleNativeClose(event) {
     if (event.target !== dialogRef.current) return;
+    const focused = focusBeforeForcedClose.current;
+    focusBeforeForcedClose.current = null;
+    if (open && busy) {
+      // A sheet that's saving can't be dismissed, just as a phone's own sheets
+      // refuse to go while they save: if the save fails, its error has to
+      // appear in this sheet, with everything the owner typed still there. So
+      // the dialog opens again straight away and nothing else changes: `open`
+      // stays true, the page behind stays locked (sheet-open), and toasts
+      // stay in this sheet (`shown`). Closing sent focus out to the button
+      // that opened the sheet, and opening again doesn't bring it back to
+      // where the owner was, so it's put back on that control. (The content
+      // keeps its scroll position by itself.)
+      const dialog = dialogRef.current;
+      dialog.showModal();
+      if (focused?.isConnected && dialog.contains(focused)) focused.focus({ preventScroll: true });
+      return;
+    }
+    // Otherwise the close stands: tell the parent, so its `open` state
+    // matches the screen again.
     setShown(false);
     if (open) onClose();
   }
@@ -201,6 +232,7 @@ export function Sheet({ open, onClose, title, leading, trailing, dirty = false, 
             <SheetLayer
               key="layer"
               wide={wide}
+              fitContent={fitContent}
               visibleHeight={visibleHeight}
               titleId={titleId}
               title={title}
@@ -233,7 +265,7 @@ export function Sheet({ open, onClose, title, leading, trailing, dirty = false, 
 // The dimmed backdrop and the panel. A component of its own so it can ask
 // whether it's on its way out (useIsPresent): a leaving panel is made inert,
 // so a second tap during its exit can't press anything in it.
-function SheetLayer({ wide, visibleHeight, titleId, title, leading, trailing, onPanelPointerDown, onDragEnd, children }) {
+function SheetLayer({ wide, fitContent, visibleHeight, titleId, title, leading, trailing, onPanelPointerDown, onDragEnd, children }) {
   const present = useIsPresent();
   const reduce = useReducedMotion();
   const dragControls = useDragControls();
@@ -254,7 +286,9 @@ function SheetLayer({ wide, visibleHeight, titleId, title, leading, trailing, on
       }
     : {
         className: 'absolute inset-x-0 bottom-0 rounded-t-2xl',
-        style: { height },
+        // That height is a ceiling for a fitContent sheet, and exact for the
+        // rest. (Wide screens, above, always fit their content.)
+        style: fitContent ? { maxHeight: height } : { height },
         initial: { y: '100%' },
         animate: { y: 0, transition: reduce ? INSTANT : SPRING },
         exit: { y: '100%', transition: leave },

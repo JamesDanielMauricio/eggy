@@ -22,9 +22,12 @@ export function AccountButton({ username, onClick }) {
   );
 }
 
+// Who's signed in, and the way out. Only three things, so on phones the
+// sheet is just tall enough for them (fitContent) rather than nearly the
+// whole screen.
 export function AccountSheet({ open, onClose, username, onLogout }) {
   return (
-    <Sheet open={open} onClose={onClose} title="Account">
+    <Sheet open={open} onClose={onClose} title="Account" fitContent>
       <div className="flex flex-col items-center gap-3 pt-6 pb-8 text-center">
         <Initial name={username} className="size-14 text-title3" />
         <p className="text-body">Signed in as <span className="font-semibold">{username}</span></p>

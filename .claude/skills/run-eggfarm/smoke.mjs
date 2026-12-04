@@ -87,7 +87,8 @@ async function withMock(options, fn) {
 
 const TABS = 'nav[aria-label="Tabs"]';
 const SHEET = 'dialog.sheet[open]';
-const heading = (title) => `document.querySelector('h1')?.textContent === ${JSON.stringify(title)}`;
+// Compared like norm(), so "Couldn't load the ledger" matches the page's "Couldn’t".
+const heading = (title) => `(document.querySelector('h1')?.textContent ?? '').replace(/’/g, "'").trim() === ${JSON.stringify(title)}`;
 const noDialogOpen = `!document.querySelector('dialog[open]')`;
 // Visible and on top: nothing (such as a sheet that never closed) sits over
 // the middle of the bar.
@@ -160,7 +161,7 @@ const sections = {
     await shot('02-overview');
   },
 
-  // Tabs and Back, then every way out of a sheet.
+  // Tabs and Back, every way out of a sheet, then a first load that fails.
   async shell() {
     const current = `${TABS} a[aria-current="page"]`;
     check('Overview is the current tab', (await text(current)) === 'Overview', await text(current));
@@ -185,6 +186,28 @@ const sections = {
 
     await openAccountSheet();
     check('the Account button opens the account sheet', norm(await page.evaluate(`document.querySelector(${JSON.stringify(SHEET)})?.textContent`)).includes('Signed in as demo'));
+    // The account sheet holds three things (the initial, who's signed in and
+    // Log out), so its panel is only as tall as they are, instead of filling
+    // 92% of the screen with blank space. All three must still be in view.
+    const fit = await page.evaluate(`(() => {
+      const body = document.querySelector(${JSON.stringify(`${SHEET} .sheet-body`)});
+      const panel = body.parentElement.getBoundingClientRect();
+      const items = [
+        body.querySelector('span[aria-hidden="true"]'),
+        [...body.querySelectorAll('p')].find((el) => el.textContent.includes('Signed in as')),
+        [...body.querySelectorAll('button')].find((el) => el.textContent.includes('Log out')),
+      ];
+      const inView = items.filter((el) => {
+        const r = el?.getBoundingClientRect();
+        return !!r && r.height > 0 && r.top >= panel.top - 0.5 && r.bottom <= panel.bottom + 0.5;
+      }).length;
+      return { height: Math.round(panel.height), viewport: innerHeight, inView, scrolls: body.scrollHeight > body.clientHeight + 1 };
+    })()`);
+    check(
+      'the account sheet is only as tall as its content',
+      fit.height < fit.viewport / 2 && fit.inView === 3 && !fit.scrolls,
+      `${fit.height}px of a ${fit.viewport}px screen, ${fit.inView} of 3 items in view${fit.scrolls ? ', content scrolls' : ''}`,
+    );
     await shot('04-account-sheet');
     await back();
     check('Back closes the sheet', await until(noDialogOpen));
@@ -209,6 +232,54 @@ const sections = {
     check('the tab bar is usable after the sheets', await tabBarUsable());
 
     check('the toast region is ready', await exists('[role="status"]'));
+
+    // The first load fails (no signal), and the owner switches away and comes
+    // back. The app reloads the ledger on its return. Until a load has really
+    // succeeded, that reload must show the loading skeleton and then the
+    // error again. The empty tabs would count as loaded, and when the reload
+    // failed too, "Couldn't refresh" would sit over a ledger that never loaded.
+    // The failure takes a second, as on a real phone: one that came back at
+    // once used to hide the problem.
+    const loadError = "Couldn't load the ledger";
+    await page.failRequests(`${mock.url}/api/ledger`, { after: 1000 });
+    await page.goto(`${mock.url}/`);
+    check('a first load that fails shows the full-screen error', await until(heading(loadError), 8000), await text('h1'));
+    // Every frame from the return to the app until well after the reload has
+    // failed (2.5s), recording what the owner sees.
+    await page.evaluate(`(() => {
+      window.__resume = { frames: [], done: false, visible: document.visibilityState };
+      const start = performance.now();
+      const tick = () => {
+        window.__resume.frames.push({
+          h1: (document.querySelector('h1')?.textContent ?? '').replace(/’/g, "'").trim(),
+          tabs: !!document.querySelector(${JSON.stringify(TABS)}),
+          banner: document.body.innerText.replace(/’/g, "'").includes("Couldn't refresh"),
+        });
+        if (performance.now() - start < 2500) requestAnimationFrame(tick);
+        else window.__resume.done = true;
+      };
+      requestAnimationFrame(tick);
+      document.dispatchEvent(new Event('visibilitychange'));
+    })()`);
+    await until('window.__resume.done', 6000);
+    const resume = await page.evaluate('window.__resume');
+    const showingTabs = resume.frames.filter((frame) => frame.tabs || frame.h1 === 'Overview').length;
+    const reloaded = resume.frames.some((frame) => frame.h1 !== loadError);
+    check(
+      'coming back after a failed first load never shows the empty tabs',
+      resume.visible === 'visible' && reloaded && showingTabs === 0,
+      `${resume.frames.length} frames, ${showingTabs} showing the tabs${reloaded ? '' : ', but the reload never started'}${resume.visible === 'visible' ? '' : `, page ${resume.visible}`}`,
+    );
+    const last = resume.frames[resume.frames.length - 1];
+    const banner = resume.frames.some((frame) => frame.banner);
+    check(
+      'when that reload fails too, the full-screen error is back, with no refresh banner',
+      last?.h1 === loadError && !banner,
+      `ended on "${last?.h1}"${banner ? ', with the banner' : ''}`,
+    );
+    await page.failRequests(null);
+    await page.click({ text: 'Retry' });
+    check('Retry once the signal is back loads the Overview', await until(`!!document.querySelector(${JSON.stringify(TABS)}) && ${heading('Overview')}`, 5000), await text('h1'));
   },
 
   // Log out and back in. Watches every frame for the page growing wider than

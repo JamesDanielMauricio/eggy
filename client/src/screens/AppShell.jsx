@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { CircleAlert, LoaderCircle, RefreshCw } from 'lucide-react';
 import { useLedger } from '../lib/useLedger';
 import { getPeriodDefaultValue, getTodayLocal } from '../lib/periods';
@@ -80,9 +80,11 @@ export function AppShell({ username, onLogout, initialLedger }) {
   // it never needs a redraw of its own: the error that makes it matter
   // arrives with a render anyway.
   const loadedOnce = useRef(false);
-  // On while the full-screen Retry runs. The ledger clears its error the
-  // moment a reload starts, so without this the empty tabs would flash up,
-  // and count as loaded, before any data had arrived.
+  // On while a reload runs before anything has loaded: the full-screen Retry,
+  // or the reload when the app comes back to the foreground (below). The
+  // ledger clears its error the moment a reload starts, so without this the
+  // empty tabs would flash up, and count as loaded, before any data had
+  // arrived. So "loaded once" only ever follows a load that succeeded.
   const [retrying, setRetrying] = useState(false);
   useEffect(() => {
     if (!ledger.loading && !ledger.error && !retrying) loadedOnce.current = true;
@@ -92,6 +94,25 @@ export function AppShell({ username, onLogout, initialLedger }) {
     setRetrying(true);
     Promise.resolve(ledger.retry()).finally(() => setRetrying(false));
   }
+
+  // The ledger reloads by itself whenever the app comes back to the
+  // foreground (say, after a trip to Settings to turn the signal on). Until a
+  // load has succeeded, that reload has to look like a Retry: the skeleton,
+  // then the full-screen error again if it fails too. So this listens for the
+  // same moment and marks it as retrying. Both listeners run before React
+  // draws again (React doesn't treat this event as urgent, so it waits for
+  // the event to finish), and retry() joins the request the ledger has just
+  // started rather than sending another, so the cleared error and `retrying`
+  // reach the screen together. useEffectEvent lets the listener, added once,
+  // still call this render's retryFirstLoad.
+  const retryOnReturn = useEffectEvent(() => {
+    if (document.visibilityState === 'visible' && !loadedOnce.current) retryFirstLoad();
+  });
+  useEffect(() => {
+    const handleVisibility = () => retryOnReturn();
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, []);
 
   if (ledger.loading || retrying) return <OverviewSkeleton />;
   if (ledger.error && !loadedOnce.current) return <LoadError message={ledger.error} onRetry={retryFirstLoad} />;
