@@ -2011,6 +2011,24 @@ const sections = {
     await page.type('#edit-form input[aria-label="Note"]', 'Thrown away');
     await pressButton('Cancel');
     check('Cancel with changes asks Discard your changes?', await until(`document.querySelector(${JSON.stringify(`${CONFIRM} h2`)})?.textContent === 'Discard your changes?'`, 3000));
+    // A history Back (the browser's Back button, Alt+←, Safari's swipe) while
+    // a question is up answers it as Android's Back does, with its safe
+    // answer. Here it used to put a second "Discard your changes?" on top,
+    // whose Discard closed the sheet and left the first one behind.
+    const QUESTIONS_AFTER_BACK = `({
+      questions: document.querySelectorAll(${JSON.stringify(CONFIRM)}).length,
+      sheet: ${SHEET_TITLE},
+      note: document.querySelector('#edit-form input[aria-label="Note"]')?.value ?? null,
+    })`;
+    await back();
+    await until(`document.querySelectorAll(${JSON.stringify(CONFIRM)}).length === 0`, 1500);
+    await page.sleep(300); // and nothing opens a moment later
+    const backFromDiscard = await page.evaluate(QUESTIONS_AFTER_BACK);
+    check('a history Back while Discard your changes? is up answers Keep editing: no question left, the edit and its note kept', backFromDiscard.questions === 0 && backFromDiscard.sheet === 'Edit sale' && !!backFromDiscard.note?.includes('Thrown away'), JSON.stringify(backFromDiscard));
+    // A failed run can leave one or two questions up.
+    for (let i = 0; i < 2 && (await exists(CONFIRM)); i++) { await pressButton('Keep editing', { within: CONFIRM }); await page.sleep(300); }
+    await pressButton('Cancel');
+    await until(`document.querySelector(${JSON.stringify(`${CONFIRM} h2`)})?.textContent === 'Discard your changes?'`, 3000);
     await pressButton('Discard', { within: CONFIRM });
     check('Discard returns to the details, without the note', (await sheetTitleIs('Sale')) && (await text('.details-note')) !== 'Thrown away', await text('.details-note'));
     await pressButton('Edit');
@@ -2033,12 +2051,56 @@ const sections = {
     await shot('25-details-delete-confirm');
     await pressButton('Cancel', { within: CONFIRM });
     check('Cancel keeps the entry and the sheet', (await until(`!document.querySelector(${JSON.stringify(CONFIRM)})`)) && (await exists(SHEET)) && (await ledger()).expenses.length === expensesBefore);
+    // A history Back answers this question as Cancel too. It used to close
+    // the sheet and leave the question up over the page, where its Delete
+    // still deleted the entry the owner had just left.
+    await pressButton('Delete');
+    await until(`!!document.querySelector(${JSON.stringify(CONFIRM)})`);
+    await back();
+    await until(`document.querySelectorAll(${JSON.stringify(CONFIRM)}).length === 0`, 1500);
+    await page.sleep(300);
+    const backFromDelete = await page.evaluate(QUESTIONS_AFTER_BACK);
+    const expensesAfterBack = (await ledger()).expenses.length;
+    check('a history Back while Delete this expense? is up answers Cancel: the question goes, the sheet and the entry stay', backFromDelete.questions === 0 && backFromDelete.sheet === 'Expense' && expensesAfterBack === expensesBefore, JSON.stringify({ ...backFromDelete, expenses: `${expensesBefore} -> ${expensesAfterBack}` }));
+    if (await exists(CONFIRM)) { await pressButton('Cancel', { within: CONFIRM }); await until(`!document.querySelector(${JSON.stringify(CONFIRM)})`); }
+    // The sheet's history entry is back in place, so the next Back closes
+    // the sheet rather than the screen behind it.
+    let nextBackCloses = false;
+    if (backFromDelete.sheet === 'Expense') {
+      await back();
+      nextBackCloses = (await until(noDialogOpen)) && (await text('h1')) === 'Activity';
+    }
+    check('and the next Back closes the sheet, with Activity still behind it', nextBackCloses, `${await page.evaluate(SHEET_TITLE)} over ${await text('h1')}`);
+    await showFilter('expenses');
+    await openRow(0);
     await pressButton('Delete');
     await until(`!!document.querySelector(${JSON.stringify(CONFIRM)})`);
     await pressButton('Delete', { within: CONFIRM });
     check('confirming toasts Expense deleted', await until(`(${TOAST}) === 'Expense deleted'`, 5000), await page.evaluate(TOAST));
     check('and closes the sheet', await until(noDialogOpen));
     check('and the ledger has one expense fewer', (await ledger()).expenses.length === expensesBefore - 1, `${expensesBefore} -> ${(await ledger()).expenses.length}`);
+
+    // Closing the sheet closes its question too. A refresh that finds the
+    // entry gone (deleted on another phone, say) closes the sheet by itself;
+    // the question used to stay up over the page. The entry is deleted
+    // straight from the mock, and the app told the page is visible again,
+    // which makes it refresh. It refreshes that way at most every 30
+    // seconds, so the page's clock is moved on a minute for this one refresh
+    // rather than waiting; the reload in the next step starts it afresh.
+    {
+      const [gone] = await showFilter('expenses');
+      await openRow(0);
+      await pressButton('Delete');
+      await until(`!!document.querySelector(${JSON.stringify(CONFIRM)})`);
+      const status = await page.evaluate(`fetch(${JSON.stringify(`${mock.url}/api/expenses/${gone.id}`)}, { method: 'DELETE', credentials: 'include' }).then((r) => r.status)`);
+      await page.evaluate(`(() => { const now = Date.now; window.__realNow = now; Date.now = () => now.call(Date) + 60000; })()`);
+      await page.evaluate(`document.dispatchEvent(new Event('visibilitychange'))`);
+      const allClosed = await until(noDialogOpen, 5000);
+      await page.evaluate('Date.now = window.__realNow');
+      check('an entry a refresh finds gone, with Delete this expense? up, closes the sheet and the question both', allClosed, `DELETE ${status}; open: ${await page.evaluate(`[...document.querySelectorAll('dialog[open]')].map((d) => d.className.split(' ')[0]).join(', ')`)}`);
+      if (await exists(CONFIRM)) await pressButton('Cancel', { within: CONFIRM });
+      await until(noDialogOpen);
+    }
 
     // Review Focus 5: a 500-letter note on a 360px phone.
     const note = 'N'.repeat(500);

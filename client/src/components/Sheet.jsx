@@ -42,7 +42,12 @@ export function useSheet() {
 // to the usual height) instead of always that tall, as the account and add
 // sheets are. Without it the panel is always that tall, which keeps the top
 // bar in one place while what's below it changes.
-export function Sheet({ open, onClose, title, leading, trailing, dirty = false, discardTitle, busy = false, fitContent = false, children }) {
+//
+// `onBack` hears the owner's Back press first, for a question the content
+// keeps open over the sheet in a dialog of its own (the details sheet's
+// "Delete this sale?"). It answers that question and returns true, and the
+// sheet stays open; false lets the sheet handle the press as usual.
+export function Sheet({ open, onClose, title, leading, trailing, dirty = false, discardTitle, busy = false, fitContent = false, onBack, children }) {
   const dialogRef = useRef(null);
   const titleId = useId();
   const wide = useMediaQuery('(min-width: 768px)');
@@ -77,7 +82,7 @@ export function Sheet({ open, onClose, title, leading, trailing, dirty = false, 
   // The Back listener is added once, so it reads the current props from here.
   const latest = useRef(null);
   useLayoutEffect(() => {
-    latest.current = { dirty, busy, requestClose };
+    latest.current = { dirty, busy, requestClose, onBack };
   });
 
   // A layout effect, so the dialog opens before the first frame is painted
@@ -127,16 +132,22 @@ export function Sheet({ open, onClose, title, leading, trailing, dirty = false, 
     if (!entryOnTop.current) return; // not about this sheet (it isn't open)
     // The owner pressed Back: the browser has already left the sheet's entry.
     entryOnTop.current = false;
-    const { dirty, busy, requestClose } = latest.current;
-    if (dirty || busy) {
-      // The sheet can't close yet (there's input to ask about, or a save
-      // still running), so put its entry back before anything else: the
-      // owner hasn't decided to leave.
-      appHistory.run(() => {
-        history.pushState({ sheet: true }, '');
-        entryOnTop.current = true;
-      });
+    const { dirty, busy, requestClose, onBack } = latest.current;
+    const putEntryBack = () => appHistory.run(() => {
+      history.pushState({ sheet: true }, '');
+      entryOnTop.current = true;
+    });
+    // A question open over the sheet takes the press first, and answers it
+    // the way Android's Back already does (there, Back reaches the top dialog
+    // as a cancel). The sheet stays, so its entry goes back.
+    if (onBack?.()) {
+      putEntryBack();
+      return;
     }
+    // The sheet can't close yet (there's input to ask about, or a save still
+    // running), so put its entry back before anything else: the owner hasn't
+    // decided to leave.
+    if (dirty || busy) putEntryBack();
     requestClose();
   }), []);
 

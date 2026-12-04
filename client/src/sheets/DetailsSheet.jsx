@@ -153,11 +153,15 @@ export function DetailsSheet({ entryKey, ledger, actions, today, onClose }) {
   const bannerRef = useRef(null);
 
   // Opening a (different) entry starts from its plain view, with nothing
-  // left over from the last one. Closing changes nothing here, so a sheet
-  // that was editing doesn't flip to the view while it slides away.
+  // left over from the last one. Closing changes little here, so a sheet
+  // that was editing doesn't flip to the view while it slides away; but a
+  // question closes with the sheet, or it would stay up over the page (the
+  // sheet closes by itself when a refresh finds its entry gone).
   const [shownKey, setShownKey] = useState(null);
   if (entryKey !== shownKey) {
     setShownKey(entryKey);
+    setConfirmingDelete(false);
+    setConfirmingDiscard(false);
     if (entryKey) {
       setMode('view');
       setEditCount((count) => count + 1);
@@ -240,6 +244,16 @@ export function DetailsSheet({ entryKey, ledger, actions, today, onClose }) {
     else setMode('view');
   }
 
+  // The owner's Back (a computer's Back button or Alt+←, Safari's swipe)
+  // while a question is up gives that question its safe answer, Cancel or
+  // Keep editing, rather than closing the sheet out from under it.
+  function answerBack() {
+    if (confirmingDelete) setConfirmingDelete(false);
+    else if (confirmingDiscard) setConfirmingDiscard(false);
+    else return false;
+    return true;
+  }
+
   const editing = mode === 'edit' && current && current.kind !== 'harvest';
   const title = !current ? '' : editing ? `Edit ${current.kind}` : TITLES[current.kind];
 
@@ -258,6 +272,7 @@ export function DetailsSheet({ entryKey, ledger, actions, today, onClose }) {
         // While anything waits on the server the sheet can't be dismissed, so
         // a failure always has this sheet to show its banner in.
         busy={working !== null || saving}
+        onBack={answerBack}
         fitContent
       >
         {current && editing && (
