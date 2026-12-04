@@ -21,6 +21,19 @@ const dateTime = new Intl.DateTimeFormat('en-US', {
   month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit',
 });
 
+// Single-field formatters the comparison wording in summary.js needs ("Oct",
+// "Mon", "November 1"). Shared from here so that file builds no Intl objects.
+const weekdayShort = new Intl.DateTimeFormat('en-US', { weekday: 'short' });
+const weekdayLong = new Intl.DateTimeFormat('en-US', { weekday: 'long' });
+const monthShort = new Intl.DateTimeFormat('en-US', { month: 'short' });
+const monthLong = new Intl.DateTimeFormat('en-US', { month: 'long' });
+const monthLongDayOnly = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric' });
+
+export const dateFormats = {
+  weekdayShortMonthDay, weekdayShortFull, weekdayLongMonthDay, weekdayLongFull,
+  monthLongYear, weekdayShort, weekdayLong, monthShort, monthLong, monthLongDayOnly,
+};
+
 const yearOf = (dateStr) => Number(dateStr.slice(0, 4));
 const isSameYearAs = (dateStr, today) => yearOf(dateStr) === yearOf(today);
 
