@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { CircleAlert, LoaderCircle, RefreshCw } from 'lucide-react';
+import { appHistory } from '../lib/appHistory';
 import { useLedger } from '../lib/useLedger';
 import { getPeriodDefaultValue, getTodayLocal } from '../lib/periods';
 import { Banner } from '../components/Banner';
@@ -59,7 +60,9 @@ export function AppShell({ username, onLogout, initialLedger }) {
   function showActivity(next) {
     if (next) setActivity({ filter: next.filter, query: next.query, limit: 30 });
     if (tab === 'activity') return;
-    history.pushState({ tab: 'activity' }, '', '#activity');
+    // Through appHistory, so the entry isn't lost if a sheet's step back off
+    // its own entry is still on its way.
+    appHistory.run(() => history.pushState({ tab: 'activity' }, '', '#activity'));
     setTab('activity');
   }
 
@@ -68,14 +71,22 @@ export function AppShell({ username, onLogout, initialLedger }) {
   // history, and Back would then reopen the tab the owner had just left. If
   // the app was opened straight on #activity there's no entry to step back
   // over (Back would leave the app), so the address is rewritten in place.
+  //
+  // The step back is appHistory's, so a sheet opened before it lands (+
+  // tapped straight after this tab) waits for it instead of losing its entry
+  // and taking the step for a Back press. The choice is made when appHistory
+  // runs it: while a step is on its way, history.state still describes the
+  // entry being left.
   function showOverview() {
     if (tab === 'overview') return;
-    if (history.state?.tab === 'activity') {
-      history.back(); // the hashchange that follows switches the tab
-    } else {
-      history.replaceState(null, '', window.location.pathname);
-      setTab('overview');
-    }
+    appHistory.run(() => {
+      if (history.state?.tab === 'activity') {
+        appHistory.back(); // the hashchange that follows switches the tab
+      } else {
+        history.replaceState(null, '', window.location.pathname);
+        setTab('overview');
+      }
+    });
   }
 
   const closeSheet = () => setSheet(null);

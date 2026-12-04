@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useDragControls, useIsPresent, useReducedMotion } from 'motion/react';
 import { LoaderCircle } from 'lucide-react';
+import { appHistory } from '../lib/appHistory';
 import { SPRING } from '../lib/motion';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -55,9 +56,6 @@ export function Sheet({ open, onClose, title, leading, trailing, dirty = false, 
 
   // Whether the history entry this sheet pushed is the current one.
   const entryOnTop = useRef(false);
-  // Set when the sheet steps back off its own entry, so the popstate that
-  // follows isn't mistaken for the owner pressing Back.
-  const skipNextPop = useRef(false);
   // Whatever had focus when the sheet opened, to hand focus back on close.
   const opener = useRef(null);
   const pressInPanel = useRef(false);
@@ -76,7 +74,7 @@ export function Sheet({ open, onClose, title, leading, trailing, dirty = false, 
     else onClose();
   }
 
-  // The popstate listener is added once, so it reads the current props from here.
+  // The Back listener is added once, so it reads the current props from here.
   const latest = useRef(null);
   useLayoutEffect(() => {
     latest.current = { dirty, busy, requestClose };
@@ -97,47 +95,50 @@ export function Sheet({ open, onClose, title, leading, trailing, dirty = false, 
       document.documentElement.classList.add('sheet-open', 'sheet-dimmed');
       dimmed.current = true;
       // The sheet gets a history entry of its own, so the phone's Back button
-      // closes the sheet instead of leaving the screen behind it.
-      history.pushState({ sheet: true }, '');
-      entryOnTop.current = true;
+      // closes the sheet instead of leaving the screen behind it. Pushed
+      // through appHistory, which holds it back while a step back (another
+      // sheet's, or the Overview tab's) is still on its way: pushed in that
+      // moment, the entry would be skipped and lost.
+      appHistory.run(() => {
+        history.pushState({ sheet: true }, '');
+        entryOnTop.current = true;
+      });
       return;
     }
     if (dimmed.current) {
       dimmed.current = false;
       document.documentElement.classList.remove('sheet-dimmed');
     }
-    if (entryOnTop.current) {
-      // Closed some other way (Cancel, Escape, the backdrop, a swipe) while
-      // its entry is still current: step back off it, or the next Back press
-      // would land on a dead entry and seem to do nothing.
+    // Closed some other way (Cancel, Escape, the backdrop, a swipe) while its
+    // entry is still current: step back off it, or the next Back press would
+    // land on a dead entry and seem to do nothing. Checked when appHistory
+    // runs this, as the entry may itself still be waiting to be pushed.
+    appHistory.run(() => {
+      if (!entryOnTop.current) return;
       entryOnTop.current = false;
-      skipNextPop.current = true;
-      history.back();
-    }
+      appHistory.back();
+    });
   }, [open]);
 
-  useEffect(() => {
-    function handlePopState() {
-      if (skipNextPop.current) {
-        skipNextPop.current = false;
-        return;
-      }
-      if (!entryOnTop.current) return; // not about this sheet (it isn't open)
-      // The owner pressed Back: the browser has already left the sheet's entry.
-      entryOnTop.current = false;
-      const { dirty, busy, requestClose } = latest.current;
-      if (dirty || busy) {
-        // The sheet can't close yet (there's input to ask about, or a save
-        // still running), so put its entry back before anything else: the
-        // owner hasn't decided to leave.
+  // The owner's Back. appHistory passes on only the owner's own steps, never
+  // the app's (a sheet stepping off its entry, the Overview tab leaving
+  // Activity), so each one that reaches here is a real Back press.
+  useEffect(() => appHistory.onOwnerNavigation(() => {
+    if (!entryOnTop.current) return; // not about this sheet (it isn't open)
+    // The owner pressed Back: the browser has already left the sheet's entry.
+    entryOnTop.current = false;
+    const { dirty, busy, requestClose } = latest.current;
+    if (dirty || busy) {
+      // The sheet can't close yet (there's input to ask about, or a save
+      // still running), so put its entry back before anything else: the
+      // owner hasn't decided to leave.
+      appHistory.run(() => {
         history.pushState({ sheet: true }, '');
         entryOnTop.current = true;
-      }
-      requestClose();
+      });
     }
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
+    requestClose();
+  }), []);
 
   // If the sheet goes away while open (signing out, say), don't leave the
   // page behind it unable to scroll.
