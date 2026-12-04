@@ -206,6 +206,17 @@ a {
   outline-offset: 2px;
 }
 
+/* The confirm dialog's two answers fill its bottom edge, so a ring drawn
+   outside them stood square past the dialog's rounded corners. There the
+   same ring is drawn just inside the button instead. A ring follows its
+   element's corners, so it keeps each button's own shape, the dialog's 14px
+   outer corners included, and nothing of it reaches past the dialog. Written
+   here rather than as a utility class on the buttons: the rule above isn't
+   in a Tailwind layer, so it would win over any utility. */
+dialog.confirm button:focus-visible {
+  outline-offset: -2px;
+}
+
 /* Added to <html> while a sheet is open, so the page behind it can't scroll. */
 html.sheet-open {
   overflow: hidden;

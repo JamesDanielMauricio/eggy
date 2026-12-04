@@ -785,6 +785,28 @@ const sections = {
     check('and the app stays where it was', (await page.evaluate('location.hash')) === '', `hash "${await page.evaluate('location.hash')}"`);
     await page.press('Escape');
     check('Escape asks again', await until(`${CONFIRM_TITLE} === 'Discard this sale?'`), String(await page.evaluate(CONFIRM_TITLE)));
+    // Opened from the keyboard, so focus on Keep editing shows the ring. It
+    // is drawn inside the button, following its rounded outer corner, so it
+    // never stands past the dialog's edge.
+    const ring = await page.evaluate(`(() => {
+      const button = document.activeElement;
+      const style = getComputedStyle(button);
+      const b = button.getBoundingClientRect();
+      const d = document.querySelector('dialog.confirm[open]').getBoundingClientRect();
+      return {
+        label: button.textContent.trim(),
+        visible: button.matches(':focus-visible'),
+        outline: style.outlineStyle + ' ' + style.outlineWidth,
+        offset: style.outlineOffset,
+        corner: style.borderBottomLeftRadius,
+        inside: b.left >= d.left && b.right <= d.right && b.bottom <= d.bottom,
+      };
+    })()`);
+    check(
+      'Keep editing\'s keyboard ring is drawn inside it, following its rounded corner',
+      ring.label === 'Keep editing' && ring.visible && ring.outline === 'solid 2px' && ring.offset === '-2px' && ring.corner === '14px' && ring.inside,
+      JSON.stringify(ring),
+    );
     await page.click({ text: 'Discard' });
     check('Discard closes the sheet', await until(noDialogOpen));
     check('and the tab bar is usable again', await tabBarUsable());

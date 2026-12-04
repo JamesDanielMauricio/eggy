@@ -33,11 +33,13 @@ export function ConfirmDialog({ open, title, message, confirmLabel, cancelLabel 
   }
 
   // Nothing in this dialog clips what's inside it (overflow-visible replaces
-  // the browser's own overflow: auto for dialogs). The keyboard focus ring is
-  // drawn just outside each button, and these buttons run to the dialog's
-  // edges, so a clipping dialog cut the ring off along those edges. Instead
-  // of the dialog trimming the buttons' pressed background to its rounded
-  // corners, each button rounds its own outer corner.
+  // the browser's own overflow: auto for dialogs), so nothing can cut into a
+  // button's keyboard focus ring. These buttons run to the dialog's edges, so
+  // their ring is drawn just inside them (index.css), following each
+  // button's corners, rather than outside, where it stood square past the
+  // dialog's rounded corners. Instead of the dialog trimming the buttons'
+  // pressed background to its rounded corners, each button rounds its own
+  // outer corner.
   return (
     <dialog
       ref={dialogRef}
