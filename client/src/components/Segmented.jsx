@@ -10,8 +10,8 @@ const HEIGHTS = { sm: 'min-h-9', md: 'min-h-10' };
 // native radio buttons, so the arrow keys, form semantics and screen-reader
 // announcements all come from the browser instead of being rebuilt here.
 // Each option's label is the segment, and a white (dark: grey) thumb glides
-// to the chosen one. `ariaLabel` is for an option whose visible text alone
-// wouldn't make sense read out.
+// to the chosen one, whose label turns semibold. `ariaLabel` is for an
+// option whose visible text alone wouldn't make sense read out.
 //
 // Segments are all the same width, unless `proportional`: then each is as
 // wide as its label plus an equal share of the room left over. That's for a
@@ -40,7 +40,7 @@ export function Segmented({ name, label, options, value, onChange, size = 'md', 
               // segment when the radio inside has keyboard focus. Drawn
               // inside the segment, since a ring outside would overlap its
               // neighbours.
-              className={`relative flex min-w-max ${HEIGHTS[size]} ${proportional ? 'flex-auto' : 'flex-1'} cursor-pointer items-center justify-center rounded-[9px] text-subhead font-medium has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-tint`}
+              className={`relative flex min-w-max ${HEIGHTS[size]} ${proportional ? 'flex-auto' : 'flex-1'} cursor-pointer items-center justify-center rounded-[9px] text-subhead has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-tint`}
             >
               <input
                 type="radio"
@@ -62,7 +62,25 @@ export function Segmented({ name, label, options, value, onChange, size = 'md', 
                   transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: 'easeOut' }}
                 />
               )}
-              <span className="relative whitespace-nowrap px-2">{option.label}</span>
+              {/* The chosen label is semibold and the rest regular, so the
+                  choice shows in the label itself, as on iPhone. The thumb
+                  alone can't carry it: against its track it measures 1.27:1
+                  in light mode and 2.1 to 2.8:1 in dark, under the 3:1 a
+                  state needs (WCAG 1.4.11). Regular rather than medium for
+                  the rest, because on Windows the browser draws Segoe UI's
+                  medium with its semibold face, and the two looked the same.
+                  Every label is laid out at its semibold width, chosen or
+                  not, through an invisible copy of zero height in ::after,
+                  so a new choice moves and resizes nothing; text-center
+                  keeps a regular label in the middle of that width. Being
+                  invisible, the copy isn't read out as part of the radio's
+                  name either. */}
+              <span
+                data-label={option.label}
+                className={`relative whitespace-nowrap px-2 text-center ${selected ? 'font-semibold' : ''} after:invisible after:block after:h-0 after:overflow-hidden after:font-semibold after:content-[attr(data-label)]`}
+              >
+                {option.label}
+              </span>
             </label>
           );
         })}

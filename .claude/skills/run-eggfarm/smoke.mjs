@@ -207,6 +207,45 @@ async function focusWalk(start, { back = false, limit = 60 } = {}) {
   }
   return { stops, end: null };
 }
+// A segmented control, by its radios' name: each segment's box, the weight
+// of its label, and how much ink that weight really puts down, in order.
+// The chosen label reads in semibold and the others in regular, so the
+// choice shows in the label itself and not only in the thumb, which is too
+// faint against its track to carry it alone. The weight alone proves
+// nothing: a browser can draw two weights with one face (on Windows it
+// draws Segoe UI's medium with its semibold face), so the same words are
+// drawn on a canvas in each label's own font, and the chosen label must lay
+// down at least 10% more ink than any other. Every label is laid out at its
+// semibold width, chosen or not, so a new choice must leave every box where
+// it was.
+const segmentsOf = (name, scope = '') => page.evaluate(`(() => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 800;
+  canvas.height = 120;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const ink = (style) => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+    ctx.fillText('Month Jumbo Sale', 4, 80);
+    const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let sum = 0;
+    for (let i = 3; i < data.length; i += 4) sum += data[i];
+    return sum;
+  };
+  return [...document.querySelectorAll(${JSON.stringify(`${scope} input[name="${name}"]`)})].map((input) => {
+    const label = input.closest('label');
+    const box = label.getBoundingClientRect();
+    const style = getComputedStyle(label.lastElementChild);
+    return { value: input.value, chosen: input.checked, weight: Number(style.fontWeight), ink: ink(style), box: [box.left, box.top, box.width, box.height].map((n) => Math.round(n * 10) / 10).join(' ') };
+  });
+})()`);
+const choiceShows = (segments, value) => {
+  const chosen = segments.find((s) => s.value === value);
+  const others = segments.filter((s) => s !== chosen);
+  return segments.length > 1 && !!chosen?.chosen && chosen.weight >= 600 && others.every((s) => !s.chosen && s.weight <= 500 && chosen.ink >= s.ink * 1.1);
+};
+const unmoved = (before, after) => before.length === after.length && before.every((s, i) => s.box === after[i].box);
+const segmentsDetail = (segments) => segments.map((s) => `${s.value}${s.chosen ? ' (chosen)' : ''} ${s.weight} ink ${Math.round(s.ink / 1000)}k [${s.box}]`).join(' | ');
 
 const sections = {
   // Wrong password first, then the right one.
@@ -549,7 +588,9 @@ const sections = {
     const fontOf = (selector) => page.evaluate(`parseFloat(getComputedStyle(document.querySelector(${JSON.stringify(selector)})).fontSize)`);
 
     check('Month is selected on every launch', await exists('input[name="granularity"][value="monthly"]:checked'));
-    check('the balance card names the month', (await text('.balance-period')) === periodName('monthly', month, today), await text('.balance-period'));
+    const periodsOnMonth = await segmentsOf('granularity');
+    check('the chosen period, Month, is the one label drawn in semibold; the others are regular', choiceShows(periodsOnMonth, 'monthly'), segmentsDetail(periodsOnMonth));
+    check('the balance card names the month',(await text('.balance-period')) === periodName('monthly', month, today), await text('.balance-period'));
     check("the hero shows the month's net profit", (await text(hero)).includes(formatCurrency(s.net)), `${await text(hero)} vs ${formatCurrency(s.net)}`);
     check('the hero is 48px on a 390px screen', (await fontOf(hero)) === 48, `${await fontOf(hero)}px`);
     // Proportional figures on screen and in the hidden copies its size is
@@ -626,6 +667,12 @@ const sections = {
     // Week: the card follows the period control.
     await page.click({ text: 'Week' });
     await page.sleep(400);
+    const periodsOnWeek = await segmentsOf('granularity');
+    check(
+      'choosing Week moves the semibold to Week, and no segment moves or changes size',
+      choiceShows(periodsOnWeek, 'weekly') && unmoved(periodsOnMonth, periodsOnWeek),
+      `${segmentsDetail(periodsOnMonth)} → ${segmentsDetail(periodsOnWeek)}`,
+    );
     const week = periodSummary(L, 'weekly', getPeriodDefaultValue('weekly'));
     check('Week names the period This week', (await text('.balance-period')) === 'This week', await text('.balance-period'));
     check("Week shows the week's net profit", (await text(hero)).includes(formatCurrency(week.net)), `${await text(hero)} vs ${formatCurrency(week.net)}`);
@@ -1050,6 +1097,21 @@ const sections = {
     await column(0);
     const largeRow = await periodPlace();
     check('with 200% text the title row wraps rather than overflowing', !largeRow.overlap && largeRow.inside && largeRow.tooWide <= 0, JSON.stringify(largeRow));
+    // A new choice in that wrapped row moves nothing: not the segments, and
+    // not the title or the account button beside them.
+    const largePeriods = await segmentsOf('granularity');
+    await page.click('label:has(input[name="granularity"][value="daily"])');
+    await page.sleep(400);
+    const largePeriodsAfter = await segmentsOf('granularity');
+    const largeRowAfter = await periodPlace();
+    const rowBoxes = (row) => JSON.stringify([row.title, row.period, row.account]);
+    check(
+      'and choosing Day there moves the semibold to Day, with nothing in the row moving',
+      choiceShows(largePeriodsAfter, 'daily') && unmoved(largePeriods, largePeriodsAfter) && rowBoxes(largeRow) === rowBoxes(largeRowAfter),
+      `${segmentsDetail(largePeriods)} → ${segmentsDetail(largePeriodsAfter)}; row ${rowBoxes(largeRow)} → ${rowBoxes(largeRowAfter)}`,
+    );
+    await page.click('label:has(input[name="granularity"][value="monthly"])');
+    await page.sleep(400);
     await page.evaluate(`document.documentElement.style.fontSize = ''`);
     await page.sleep(300);
     await column(0);
@@ -1135,6 +1197,8 @@ const sections = {
     // Opening: Sale, the last sale's size, and that size's last price.
     check('the + button opens the New sale sheet', await openSheet(), await text(`${SHEET} h2`));
     check('it starts on Sale', await exists('input[name="entry-type"][value="sale"]:checked'));
+    const types = await segmentsOf('entry-type');
+    check('the chosen type, Sale, is the one label drawn in semibold; the others are regular', choiceShows(types, 'sale'), segmentsDetail(types));
     check(`the size is the last sale's (${size})`, await exists(`${FORM} input[name="egg-size"][value="${size}"]:checked`));
     check(`Per tray carries over that size's last price (${formatAmountInput(perTray)})`, (await valueOf('Per tray')) === formatAmountInput(perTray), await valueOf('Per tray'));
     const saleHint = await page.evaluate(`document.querySelector(${JSON.stringify(field('Note'))})?.placeholder`);
@@ -1198,12 +1262,52 @@ const sections = {
     const total305 = (Number(perTray) * 305 / 30).toFixed(2);
     check(`Total follows the carried-over price (${formatAmountInput(total305)})`, (await valueOf('Total')) === formatAmountInput(total305), await valueOf('Total'));
     const other = EGG_SIZES.find((s) => s !== size && lastPerTray(L0.sales, s) !== '');
+    const sizesBefore = await segmentsOf('egg-size', FORM);
     await page.click(sizeSegment(other));
+    const sizesAfter = await segmentsOf('egg-size', FORM);
+    check(
+      `choosing ${other} moves the semibold to it, and none of the seven size segments moves or changes size`,
+      choiceShows(sizesAfter, other) && unmoved(sizesBefore, sizesAfter),
+      `${segmentsDetail(sizesBefore)} → ${segmentsDetail(sizesAfter)}`,
+    );
     check(`choosing ${other} carries its last price over (${formatAmountInput(lastPerTray(L0.sales, other))})`, (await valueOf('Per tray')) === formatAmountInput(lastPerTray(L0.sales, other)), await valueOf('Per tray'));
     await page.type(field('Per tray'), '230');
     const third = EGG_SIZES.find((s) => s !== size && s !== other);
+    // With 200% text the sizes wrap onto more than one row, and a new choice
+    // still moves none of them.
+    await page.evaluate(`document.documentElement.style.fontSize = '200%'`);
+    await page.sleep(300);
+    const largeSizes = await segmentsOf('egg-size', FORM);
     await page.click(sizeSegment(third));
+    const largeSizesAfter = await segmentsOf('egg-size', FORM);
+    check(
+      `with 200% text, where the sizes wrap, choosing ${third} moves nothing either`,
+      choiceShows(largeSizesAfter, third) && unmoved(largeSizes, largeSizesAfter) && new Set(largeSizes.map((s) => s.box.split(' ')[1])).size > 1,
+      `${segmentsDetail(largeSizes)} → ${segmentsDetail(largeSizesAfter)}`,
+    );
     check(`a typed price stays when the size changes (to ${third}), reading 230.00 away from the field`, (await valueOf('Per tray')) === '230.00', await valueOf('Per tray'));
+    await page.evaluate(`document.documentElement.style.fontSize = ''`);
+    await page.sleep(300);
+    // The same in a second font, Arial, whose semibold is also wider than
+    // its regular (in Jumbo and Reject, though not in X, S or M). The phone's
+    // own font decides how much wider, and in any of them a choice must move
+    // nothing. The choice goes back to the third size after, so the sale
+    // saved below is unchanged.
+    await page.evaluate(`(() => { const s = document.createElement('style'); s.id = 'smoke-arial'; s.textContent = '* { font-family: Arial !important; }'; document.head.append(s); })()`);
+    await page.sleep(300);
+    const wider = ['Jumbo', 'Reject'].find((s) => s !== third);
+    const arialSizes = await segmentsOf('egg-size', FORM);
+    await page.click(sizeSegment(wider));
+    const arialSizesWider = await segmentsOf('egg-size', FORM);
+    await page.click(sizeSegment(third));
+    const arialSizesBack = await segmentsOf('egg-size', FORM);
+    await page.evaluate(`document.getElementById('smoke-arial')?.remove()`);
+    await page.sleep(300);
+    check(
+      `in Arial, whose semibold is wider, choosing ${wider} and then ${third} again moves nothing either`,
+      choiceShows(arialSizesWider, wider) && choiceShows(arialSizesBack, third) && unmoved(arialSizes, arialSizesWider) && unmoved(arialSizes, arialSizesBack),
+      `${segmentsDetail(arialSizes)} → ${segmentsDetail(arialSizesWider)} → ${segmentsDetail(arialSizesBack)}`,
+    );
 
     // Paid.
     const SWITCH = `${FORM} input[role="switch"]`;
@@ -1435,7 +1539,14 @@ const sections = {
     check('the expense\'s note hints at the supplier, not a customer', expenseHint === 'Supplier or note', expenseHint);
     await shot('16-add-expense');
 
+    const itemsBefore = await segmentsOf('expense-item', EXP);
     await page.click(`${EXP} label:has(input[name="expense-item"][value="Fly Trap"])`);
+    const itemsAfter = await segmentsOf('expense-item', EXP);
+    check(
+      'choosing Fly Trap moves the semibold to it, and no item segment moves or changes size',
+      choiceShows(itemsAfter, 'Fly Trap') && unmoved(itemsBefore, itemsAfter),
+      `${segmentsDetail(itemsBefore)} → ${segmentsDetail(itemsAfter)}`,
+    );
     await page.type(inField(EXP, 'Quantity'), '2');
     await page.type(inField(EXP, 'Per item'), '150');
     check('2 at ₱150 per item reads a Total of 300.00', (await valueIn(EXP, 'Total')) === '300.00', await valueIn(EXP, 'Total'));

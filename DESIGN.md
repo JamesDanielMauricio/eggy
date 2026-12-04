@@ -315,7 +315,7 @@ Kind and chart colours.
 - **Fill** (`fill`): translucent grey for the search field, the segment track, unselected chips, the date pill, the account initial's circle, the chart's selection band, pressed rows and skeleton blocks.
 - **Hairline** (`separator`): the 0.5px lines between rows, and the edges of the tab bar, the compact bar, the popover and the alert's buttons.
 - **Label** (`label`): primary text. **Secondary Label** (`label-2`): secondary text and every placeholder. **Tertiary Label** (`label-3`): never text. It draws the scrollbar thumb, the sheet's grabber, and the switch's off track in light mode.
-- **Thumb** (`thumb`): the segmented control's sliding thumb. It isn't in the spec's colour table; it was added for this control. In light mode it is white on the grey track, as on iPhone. In dark mode it is a grey one step above the track (#636366), because the selected label there is white and reads on it at 6.0:1; a white thumb would erase it.
+- **Thumb** (`thumb`): the segmented control's sliding thumb. It isn't in the spec's colour table; it was added for this control. In light mode it is white on the grey track, as on iPhone. In dark mode it is a grey one step above the track (#636366), because the selected label there is white and reads on it at 6.0:1; a white thumb would erase it. Against its track the thumb is too faint to mark the choice by itself (1.27:1 in light mode, 2.8:1 on the dark page and 2.1:1 in a dark sheet, where a state needs 3:1), so the chosen label turns semibold as well: see Segmented Control.
 - **White** (#FFFFFF): Tailwind's plain white, for everything on brand blue or a kind colour, and the switch knob.
 
 ### Named Rules
@@ -323,7 +323,7 @@ Kind and chart colours.
 
 **The Placeholder Rule.** A placeholder is text, so it meets 4.5:1. Placeholders use `label-2` (5.2:1 on white, 4.9:1 on the dark raised surface), never `label-3` (3.3:1 on white). On the grey `fill`, where `label-2` drops to 4.1:1, the hint is `label` at 60% (5.3:1 light, 6.8:1 dark), as in the Activity search field.
 
-**The Never Colour Alone Rule.** Amounts carry "+" or "−", unpaid entries carry the word "Unpaid", a bar's sign is its direction from the zero line, and a tile's glyph names the item. Text never uses the chart colours.
+**The Never Colour Alone Rule.** Amounts carry "+" or "−", unpaid entries carry the word "Unpaid", a bar's sign is its direction from the zero line, a tile's glyph names the item, and the chosen segment's label is semibold. Text never uses the chart colours.
 
 ## Typography
 
@@ -340,7 +340,7 @@ iOS's text styles, one utility each (`text-large-title` to `text-caption2`). Eac
 - **Title 3** (600, 20px / 25px): card and section titles ("Profit by month", "Details", "Latest"), and the error screen's heading.
 - **Headline** (600, 17px / 22px): sheet and alert titles, the compact bar's title, revenue and costs on the card, the Retry button, the account initial. Save, Done, Sign in and the alert's safe answer use Body at 600, which matches Headline.
 - **Body** (400, 17px / 22px): rows, inputs and text buttons. No input is smaller, because phones zoom in on a focused field under 16px.
-- **Subhead** (400, 15px / 20px): row subtitles, banners, the card's top row, segments and chips (500), toasts (500), the Activity totals line.
+- **Subhead** (400, 15px / 20px): row subtitles, banners, the card's top row, segments (the chosen one 600), chips (500), toasts (500), the Activity totals line.
 - **Footnote** (400, 13px / 18px): form section headers and day headers (both uppercase), section footers and errors, the change pill (600), the labels on the card and under the quick actions, the chart's table.
 - **Caption** (400, 12px / 16px): the badge count (600) and the chart popover.
 - **Caption 2** (500, 11px / 13px): tab labels.
@@ -480,7 +480,9 @@ Four shortcuts under the card: Sale, Expense and Harvest open the Add sheet on t
 
 ### Segmented Control
 Exclusive choices, like iPhone's: the period control (Day, Week, Month, Year) and the forms' type, size and item choices.
-- **Look:** a `fill` track with 9px corners; segments in subhead at 500; 36px tall for the period control, 40px in forms. The `thumb` (7px corners, inset 2px, with a soft shadow) glides to the chosen segment over 200ms (ease-out). Each control has its own thumb, so two controls on one screen never trade theirs.
+- **Look:** a `fill` track with 9px corners; segments in subhead, regular, the chosen one at 600; 36px tall for the period control, 40px in forms. The `thumb` (7px corners, inset 2px, with a soft shadow) glides to the chosen segment over 200ms (ease-out). Each control has its own thumb, so two controls on one screen never trade theirs.
+- **The choice shows in the label.** The chosen label is semibold and the rest regular, so the choice shows in the label as on iPhone, because the thumb alone falls short of the 3:1 a state needs against its track (WCAG 1.4.11): 1.27:1 in light mode, 2.8:1 on the dark page, 2.1:1 in a dark sheet. A 3:1 edge round the thumb would have done it too, but in light mode that edge needs a mid grey (#828282 or darker) that no iPhone control draws. The rest are regular rather than medium because on Windows the browser draws Segoe UI's medium with its semibold face, so medium beside semibold showed no difference there. The labels read at 21:1 (light) and 6.0:1 (dark) on the thumb, and 12.8:1 or better on the track.
+- **A new choice moves nothing.** Every label is laid out at its semibold width, chosen or not, by an invisible copy of zero height in its `::after` (`content: attr(data-label)`). So a choice never shifts a neighbour, the thumb or the row, though semibold letters are wider than regular ones. Being invisible, the copy isn't read into the radio's name.
 - **Widths:** segments share the width equally, or with `proportional` each is as wide as its label plus an equal share of the room left (the seven egg sizes, where "Jumbo" sits beside "S"). No segment is ever narrower than its label: the row wraps onto a second line instead.
 - **Behaviour:** native radio buttons styled as segments.
 
@@ -529,7 +531,7 @@ Brief good news, one at a time ("Sale saved", with the total, and "· for Dec 2"
 - **Focus:** see Focus Ring.
 - **Disabled:** the chart's ‹ › at the ends (30%), the stepper's − at zero (40%), action rows while another action runs (50%). Controls that must keep keyboard focus are `aria-disabled` rather than disabled, and ignore the press.
 - **Busy:** every save, delete and mark-paid shows that it's working: a 17px spinner and the action in progress ("Saving…", "Marking…", "Deleting…", "Signing in…"), with the bar button in `label-2`. Nothing appears in the ledger until the server confirms it, and a failed save keeps everything typed.
-- **Selected:** the segment thumb; the brand-blue chip; the chart's band and semibold label; the table's filled row; the current tab in tint.
+- **Selected:** the segment thumb and semibold label; the brand-blue chip; the chart's band and semibold label; the table's filled row; the current tab in tint.
 
 ### Loading, Refresh, Error and Empty States
 - **First load:** the Overview's own shape in `fill` blocks (the title, the account circle, the period control, up in the title row from 1100px, then the card, four circles, the chart and two lists), with the tab bar's outline and the fade. Only a slow opacity pulse says "loading", and under reduced motion the blocks stay still. It also covers the sign-in check, so a reload flows straight into the Overview.
@@ -580,6 +582,7 @@ The parts the browser draws are themed from the palette too.
 - **Don't** add height above the wide Overview's columns lightly: in a 1280×800 window the chart clears the fade by 9px at rest. The refresh banner or the "Updating…" pill already push it back under the fade until the page scrolls.
 - **Don't** dock the tab bar at the top on wide screens, or drop the scroll-edge fade under it.
 - **Don't** give a screen the bars without the scroll padding, or size the bars anywhere but their CSS variables: keyboard focus would land under them again.
+- **Don't** let the thumb alone mark the chosen segment, or let a choice change a segment's width: keep the semibold label and its `::after` copy together.
 - **Don't** bring back the cream, barnwood and yolk look or a serif face, or a grid of stat tiles over a line chart.
 
 ## Departures from the Spec
@@ -596,7 +599,7 @@ The spec, `docs/superpowers/specs/2026-12-04-banking-style-redesign-design.md`, 
 8. **The chart's text is a fixed 11px.** §8 sizes text in rem. The chart's SVG labels stay at 11px so the plot keeps its fixed 180px + 24px geometry; the Table view carries every value in rem text.
 9. **The hero sometimes skips its roll, and keeps shrinking past 34px.** §8 has the hero roll for about 300ms when the period changes, and step down from 48px to 40px, then 34px. When a frame of the roll couldn't fit the card at the final size (a huge figure stepping down to a short one), the new figure replaces the old instead; and a figure too long even at 34px shrinks continuously. Both keep the figure from ever clipping. Judging the size on the widest-digit copy also means a figure in the shrink range can be up to about 3.7% smaller than a judgement on tabular digits would give (see the Widest Digit Rule).
 
-Some things are additions the spec doesn't mention, rather than changes to it: the `thumb` colour; the scroll-edge fade, with the scroll padding that keeps keyboard focus out from under the bars; on wide screens, the sticky left column and the period control in the title row; the themed browser surfaces; the plain shadow under the + in dark mode; the alert's inset focus ring; and the error screen's body text (§15 leaves error copy to the builder).
+Some things are additions the spec doesn't mention, rather than changes to it: the `thumb` colour, and the chosen segment's semibold label; the scroll-edge fade, with the scroll padding that keeps keyboard focus out from under the bars; on wide screens, the sticky left column and the period control in the title row; the themed browser surfaces; the plain shadow under the + in dark mode; the alert's inset focus ring; and the error screen's body text (§15 leaves error copy to the builder).
 
 ## Provenance
 
