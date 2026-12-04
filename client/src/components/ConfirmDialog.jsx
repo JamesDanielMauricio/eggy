@@ -32,13 +32,19 @@ export function ConfirmDialog({ open, title, message, confirmLabel, cancelLabel 
     if (open) onCancel();
   }
 
+  // Nothing in this dialog clips what's inside it (overflow-visible replaces
+  // the browser's own overflow: auto for dialogs). The keyboard focus ring is
+  // drawn just outside each button, and these buttons run to the dialog's
+  // edges, so a clipping dialog cut the ring off along those edges. Instead
+  // of the dialog trimming the buttons' pressed background to its rounded
+  // corners, each button rounds its own outer corner.
   return (
     <dialog
       ref={dialogRef}
       role="alertdialog"
       aria-labelledby={titleId}
       aria-describedby={message ? messageId : undefined}
-      className="confirm m-auto w-[270px] max-w-[calc(100%-2rem)] overflow-hidden rounded-[14px] bg-surface-raised p-0 text-label shadow-[0_8px_32px_rgba(0,0,0,0.2)] backdrop:bg-black/20 dark:backdrop:bg-black/40"
+      className="confirm m-auto w-[270px] max-w-[calc(100%-2rem)] overflow-visible rounded-[14px] bg-surface-raised p-0 text-label shadow-[0_8px_32px_rgba(0,0,0,0.2)] backdrop:bg-black/20 dark:backdrop:bg-black/40"
       onCancel={handleCancel}
       onClose={handleClose}
     >
@@ -47,13 +53,13 @@ export function ConfirmDialog({ open, title, message, confirmLabel, cancelLabel 
         {message && <p id={messageId} className="mt-1 text-footnote">{message}</p>}
       </div>
       <div className="grid grid-cols-2 border-t-[0.5px] border-separator">
-        <button type="button" onClick={onCancel} className="min-h-11 px-2 text-body font-semibold text-tint hover:bg-fill active:bg-fill">
+        <button type="button" onClick={onCancel} className="min-h-11 rounded-bl-[14px] px-2 text-body font-semibold text-tint hover:bg-fill active:bg-fill">
           {cancelLabel}
         </button>
         <button
           type="button"
           onClick={onConfirm}
-          className={`min-h-11 border-l-[0.5px] border-separator px-2 text-body hover:bg-fill active:bg-fill ${destructive ? 'text-destructive' : 'text-tint'}`}
+          className={`min-h-11 rounded-br-[14px] border-l-[0.5px] border-separator px-2 text-body hover:bg-fill active:bg-fill ${destructive ? 'text-destructive' : 'text-tint'}`}
         >
           {confirmLabel}
         </button>

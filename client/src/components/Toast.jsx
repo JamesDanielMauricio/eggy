@@ -4,23 +4,41 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { TAB_BAR_BOTTOM, TAB_BAR_HEIGHT } from './TabBar';
 
 const ToastContext = createContext(() => {});
-// How an open dialog lends the toast a place inside itself: addHost(element)
+// How an open dialog lends the toast a host inside itself: addHost(host)
 // returns a function that takes it back. null outside a ToastProvider.
 const HostContext = createContext(null);
 
-// A host is an empty live region where the toast can appear, centred 12px
-// above the tab bar. The page has one and every dialog has its own, all at the
-// same spot on the screen, so a toast moving between them doesn't move on
-// screen. A host lets taps through to whatever is under it, but the toast
-// itself takes them (pointer-events-auto below), so a tap on the toast can't
-// press a control hidden underneath it.
-const HOST = {
-  role: 'status',
-  'aria-live': 'polite',
-  'aria-atomic': 'true',
-  className: 'pointer-events-none fixed inset-x-4 z-40 flex justify-center',
-  style: { bottom: `calc(${TAB_BAR_BOTTOM} + ${TAB_BAR_HEIGHT} + 0.75rem)` },
-};
+// A host is where the toast can appear: centred, 12px above the tab bar. The
+// page has one and every dialog has its own, all at the same spot on the
+// screen, so a toast moving between them doesn't move on screen.
+//
+// Each host has two layers in that one spot. `live` is a live region: screen
+// readers announce what's added to it, so a new toast goes there. `quiet` is
+// hidden from screen readers, for a toast that moved here from another host
+// while showing (a sheet opened or closed). It was announced where it first
+// appeared; saying it again would only be noise, and it would happen on every
+// save, because the sheet closes while its "saved" toast is showing.
+//
+// Both layers are always in the page, even when empty: screen readers only
+// announce changes inside a live region they already know about, so one
+// created together with its message would go unheard. The host lets taps
+// through to whatever is under it, but the toast itself takes them
+// (pointer-events-auto below), so a tap on the toast can't press a control
+// hidden underneath it.
+function Host({ onReady }) {
+  const live = useRef(null);
+  const quiet = useRef(null);
+  useLayoutEffect(() => onReady({ live: live.current, quiet: quiet.current }), [onReady]);
+  return (
+    <div
+      className="pointer-events-none fixed inset-x-4 z-40 grid"
+      style={{ bottom: `calc(${TAB_BAR_BOTTOM} + ${TAB_BAR_HEIGHT} + 0.75rem)` }}
+    >
+      <div ref={live} role="status" aria-live="polite" aria-atomic="true" className="col-start-1 row-start-1 flex justify-center" />
+      <div ref={quiet} aria-hidden="true" className="col-start-1 row-start-1 flex justify-center" />
+    </div>
+  );
+}
 
 // Brief confirmations ("Sale saved"), one at a time, just above the tab bar.
 // Each hides after 4 seconds. Only good news goes here: an error needs to
@@ -30,14 +48,17 @@ export function ToastProvider({ children }) {
   const [pageHost, setPageHost] = useState(null);
   // The hosts of the dialogs that are open right now, oldest first.
   const [dialogHosts, setDialogHosts] = useState([]);
+  // Which toast was last placed in which host, and whether it got there by
+  // moving from another one.
+  const [placement, setPlacement] = useState({ id: null, host: null, moved: false });
   const nextId = useRef(0);
   const reduce = useReducedMotion();
   // A fresh id per toast, so the same words shown twice still count as new:
   // the 4-second timer restarts and screen readers hear it again.
   const show = useCallback((message) => setToast({ id: ++nextId.current, message }), []);
-  const addHost = useCallback((element) => {
-    setDialogHosts((hosts) => [...hosts, element]);
-    return () => setDialogHosts((hosts) => hosts.filter((host) => host !== element));
+  const addHost = useCallback((host) => {
+    setDialogHosts((hosts) => [...hosts, host]);
+    return () => setDialogHosts((hosts) => hosts.filter((other) => other !== host));
   }, []);
 
   useEffect(() => {
@@ -52,23 +73,32 @@ export function ToastProvider({ children }) {
   // The newest open dialog is the one on top (a confirmation over its sheet).
   const host = dialogHosts.length > 0 ? dialogHosts[dialogHosts.length - 1] : pageHost;
 
+  // A new toast goes into the current host's live layer. If the host changes
+  // while it's showing, it has moved: from then on it only goes into quiet
+  // layers, even back in the host it started in, where adding it to the live
+  // region again would announce it again. (This sets state while rendering,
+  // React's pattern for reacting to a change without waiting for an effect.)
+  if (toast && host && (placement.id !== toast.id || placement.host !== host)) {
+    setPlacement({ id: toast.id, host, moved: placement.id === toast.id });
+  }
+  // Still quiet while a moved toast fades out, so it can finish leaving there.
+  const quiet = placement.moved && placement.host === host;
+  const layer = host && (quiet ? host.quiet : host.live);
+
   return (
     <ToastContext.Provider value={show}>
       <HostContext.Provider value={addHost}>{children}</HostContext.Provider>
-      {/* The page's host is always in the page, even when empty: screen
-          readers only announce changes inside a live region they already
-          know, so one created together with its message would go unheard.
-          It's drawn into <body>, like the tab bar, so a sliding screen can't
-          carry it along (see TabBar). */}
-      {createPortal(<div ref={setPageHost} {...HOST} />, document.body)}
-      {/* The toast itself, drawn into the current host. Moving to another
-          host (a sheet opening or closing) builds this part afresh in the
-          new place, and initial={false} shows a toast that was already on
-          screen just as it was, instead of fading it in a second time. A new
-          toast still fades in, and mode="wait" makes it wait for the old one
-          to leave, so two never overlap. */}
-      {host && createPortal(
-        <AnimatePresence mode="wait" initial={false}>
+      {/* The page's host, drawn into <body> like the tab bar, so a sliding
+          screen can't carry it along (see TabBar). */}
+      {createPortal(<Host onReady={setPageHost} />, document.body)}
+      {/* The toast itself, drawn into the current layer. Changing layer
+          builds this part afresh in the new place. A toast that moved is
+          shown just as it was (initial={false}) instead of fading in a second
+          time; a new one fades in. mode="wait" makes a new toast wait for the
+          old one to leave when both are in the same layer, so two never
+          overlap. */}
+      {layer && createPortal(
+        <AnimatePresence mode="wait" initial={!quiet}>
           {toast && (
             <motion.p
               key={toast.id}
@@ -82,7 +112,7 @@ export function ToastProvider({ children }) {
             </motion.p>
           )}
         </AnimatePresence>,
-        host,
+        layer,
       )}
     </ToastContext.Provider>
   );
@@ -94,13 +124,11 @@ export function ToastProvider({ children }) {
 // region already exists by the time a message arrives.
 export function DialogToastHost({ active }) {
   const addHost = useContext(HostContext);
-  const ref = useRef(null);
-  // A layout effect, so a toast already on screen moves into the dialog in the
-  // same frame the dialog opens, and back out in the frame it closes.
-  useLayoutEffect(() => {
-    if (active && addHost) return addHost(ref.current);
-  }, [active, addHost]);
-  return <div ref={ref} {...HOST} />;
+  // Registered from Host's layout effect, so a toast already on screen moves
+  // into the dialog in the same frame the dialog opens, and back out in the
+  // frame it closes.
+  const register = useCallback((host) => (active && addHost ? addHost(host) : undefined), [active, addHost]);
+  return <Host onReady={register} />;
 }
 
 // Returns show(message). The hook shares the provider's private context, so
