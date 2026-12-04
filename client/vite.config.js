@@ -12,8 +12,7 @@ export default defineConfig({
         // app's own code. In their own chunks, their filenames (which are
         // hashes of their contents) stay the same across deploys, so the
         // service worker keeps serving them from cache and a typical update
-        // downloads only the small app chunk. recharts needs no entry here:
-        // it's already split out by the dynamic import in lib/charts.js.
+        // downloads only the small app chunk.
         codeSplitting: {
           groups: [
             { name: 'react', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/ },

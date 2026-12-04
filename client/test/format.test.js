@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  axisTickFormatter, formatCount, formatCurrency, formatEggs, formatShare, formatShortDate, formatSigned, formatTick, formatTrays,
-  niceTicks, splitCurrency,
+  formatCount, formatCurrency, formatEggs, formatShare, formatShortDate, formatSigned, formatTick, formatTrays,
+  splitCurrency,
 } from '../src/lib/format.js';
 
 test('currency has the peso sign, thousands separators and two decimals', () => {
@@ -45,25 +45,6 @@ test('shares are whole percentages, and a real but tiny share is never shown as 
   assert.equal(formatShare(0.257), '26%');
   assert.equal(formatShare(0.003), '<1%');
   assert.equal(formatShare(0), '0%');
-});
-
-test('axis ticks are round steps from zero to just past the largest value', () => {
-  assert.deepEqual(niceTicks(9480), [0, 2500, 5000, 7500, 10000]);
-  assert.deepEqual(niceTicks(7000), [0, 2000, 4000, 6000, 8000]);
-  assert.deepEqual(niceTicks(12000), [0, 5000, 10000, 15000]);
-});
-
-test('an all-zero chart still gets a usable axis', () => {
-  assert.deepEqual(niceTicks(0), [0, 1]);
-});
-
-test('axis ticks stay in full below ten thousand and go compact from there', () => {
-  const small = axisTickFormatter(7500);
-  assert.equal(small(0), '₱0');
-  assert.equal(small(2500), '₱2,500');
-  const large = axisTickFormatter(12000);
-  assert.equal(large(2500), '₱2.5K');
-  assert.equal(large(12000), '₱12K');
 });
 
 test('splitCurrency separates sign, pesos and cents for the hero figure', () => {

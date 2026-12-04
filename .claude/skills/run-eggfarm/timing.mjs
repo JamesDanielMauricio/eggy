@@ -1,4 +1,4 @@
-// How long a signed-in user waits for the dashboard, on a throttled
+// How long a signed-in user waits for the Overview, on a throttled
 // phone-like profile: 4x CPU slowdown, "slow 4G" network, and extra latency
 // on every API call (default 250ms ≈ the Philippines → US server hop).
 // Reports the median of several runs, for a first visit (nothing cached) and
@@ -16,14 +16,14 @@ const flag = (name, fallback) => { const i = argv.indexOf(`--${name}`); return i
 const runs = Number(flag('runs', 3));
 const dist = flag('dist', DEFAULT_DIST);
 
-// Records (from navigation start) when the first animated figure appears —
-// those only render once data has arrived — and when the chart is drawn.
+// Records (from navigation start) when the hero amount appears — it only
+// renders once data has arrived — and when the profit chart is drawn.
 const OBSERVER = `
   window.__marks = {};
   new MutationObserver(() => {
     const m = window.__marks;
-    if (!m.figures && document.querySelector('.eggy-number')) m.figures = performance.now();
-    if (!m.chart && document.querySelector('.recharts-surface')) m.chart = performance.now();
+    if (!m.figures && document.querySelector('.hero-amount')) m.figures = performance.now();
+    if (!m.chart && document.querySelector('svg.profit-chart')) m.chart = performance.now();
   }).observe(document, { childList: true, subtree: true });
 `;
 
@@ -38,7 +38,7 @@ async function visit(page) {
     if (marks.figures && marks.chart) return marks;
     await page.sleep(50);
   }
-  throw new Error('dashboard did not finish loading within 40s');
+  throw new Error('Overview did not finish loading within 40s');
 }
 
 try {
@@ -70,5 +70,5 @@ const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 for (const kind of ['first', 'repeat']) {
   const figures = Math.round(median(results[kind].map((m) => m.figures)));
   const chart = Math.round(median(results[kind].map((m) => m.chart)));
-  console.log(`${kind === 'first' ? 'first visit ' : 'repeat visit'} → figures ${figures}ms, chart ${chart}ms (median of ${runs})`);
+  console.log(`${kind === 'first' ? 'first visit ' : 'repeat visit'} → hero amount ${figures}ms, chart ${chart}ms (median of ${runs})`);
 }

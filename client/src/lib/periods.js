@@ -1,10 +1,6 @@
 // Day / week / month / year period logic for the dashboard: grouping records
 // into chart buckets, the Period Summary picker, and stepping between periods.
-import { saleTotal } from './salePricing.js';
 import { formatDate, formatMonthDay, formatMonthYear, parseDateLocal } from './format.js';
-
-// How many buckets the trend chart shows per granularity.
-export const PERIOD_LIMITS = { daily: 30, weekly: 12, monthly: 12, yearly: 6 };
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -119,23 +115,6 @@ export function formatPeriodLabel(key, granularity) {
     return formatMonthYear(new Date(y, m - 1, 1));
   }
   return key;
-}
-
-export function aggregateByPeriod(sales, expenses, granularity) {
-  const groups = {};
-  const bucket = (key) => (groups[key] ??= { key, revenue: 0, quantity: 0, expenses: 0 });
-  sales.forEach((s) => {
-    const group = bucket(getPeriodKey(s.date, granularity));
-    group.revenue += saleTotal(s);
-    group.quantity += s.quantity;
-  });
-  expenses.forEach((e) => {
-    bucket(getPeriodKey(e.date, granularity)).expenses += e.quantity * e.price;
-  });
-  const sorted = Object.values(groups).sort((a, b) => a.key.localeCompare(b.key));
-  return sorted.slice(-PERIOD_LIMITS[granularity]).map((g) => ({
-    ...g, label: formatPeriodLabel(g.key, granularity), profit: g.revenue - g.expenses,
-  }));
 }
 
 export function isInSelectedPeriod(dateStr, granularity, periodValue) {

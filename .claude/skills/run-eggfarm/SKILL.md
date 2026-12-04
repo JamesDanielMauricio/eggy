@@ -1,6 +1,6 @@
 ---
 name: run-eggfarm
-description: Run, build, screenshot, smoke-test and time the Egg Farm Ledger (eggfarm) PWA in a headless browser against a mock API. Use when asked to start or launch the app, take screenshots of its UI, check a UI change in a real browser, run the end-to-end smoke test, or measure how fast the dashboard loads. Never start the real server for this — server/.env points at the production database.
+description: Run, build, screenshot, smoke-test and time the Egg Farm Ledger (eggfarm) PWA in a headless browser against a mock API. Use when asked to start or launch the app, take screenshots of its UI, check a UI change in a real browser, run the end-to-end smoke test, or measure how fast the Overview loads. Never start the real server for this — server/.env points at the production database.
 ---
 
 The Egg Farm Ledger is a React + Vite PWA (`client/`) backed by an Express API
@@ -37,13 +37,23 @@ For hot reload instead, see "Iterating with hot reload".
 
 ## Run (agent path)
 
-**Full regression check** — signs in, records a sale/expense/harvest, edits,
-deletes, filters, pages, logs out and back in; 30 checks, exit 0 on success,
-screenshots of each screen (~1 min):
+**Full regression check** — signs in, then walks the shell, the Overview and
+its chart, adds a sale, an expense and a harvest, uses the Activity feed and
+the entry details sheet, and signs out. Exit 0 and "all checks passed" on
+success, with screenshots of each screen:
 
 ```bash
 node .claude/skills/run-eggfarm/smoke.mjs
+node .claude/skills/run-eggfarm/smoke.mjs --only chart,details   # just those sections
 ```
+
+The checks run in sections, in this order: `signIn`, `shell`, `overview`,
+`chart`, `addSale`, `addOther`, `activity`, `details`, `signOut`. Each starts
+where the previous one left the app, so `--only a,b` runs `signIn` first
+(every other section needs a signed-in app) and then the named sections, in
+the order above. `signOut` ends with the no-console-errors check. Other
+options: `--out DIR` and `--dist DIR`. Later sections read entries that earlier
+ones saved to the mock, so a section run alone sees a fresher ledger.
 
 **Ad-hoc driving** — pipe commands; the driver starts the mock API on port
 3000, runs them in a 390×844 phone viewport, then shuts everything down. It
@@ -54,13 +64,11 @@ node .claude/skills/run-eggfarm/driver.mjs <<'EOF'
 nav /
 login
 sleep 1200
-screenshot dashboard
-click text=Records
-wait-for input[aria-label="Search sales by description"]
-type input[aria-label="Search sales by description"] aling
-sleep 600
-eval document.querySelectorAll('.eggy-card-flush').length
-screenshot records-search
+screenshot overview
+click text=Activity
+wait-for .activity-row
+eval document.querySelectorAll('.activity-row').length
+screenshot activity
 errors
 EOF
 ```
@@ -72,28 +80,50 @@ them** — a passing run can still render wrong.
 | command | does |
 |---|---|
 | `nav [/path]` | load the app (default `/`) |
-| `login [user pass]` | fill the sign-in form (default `demo demo`), wait for the dashboard, move the mouse away |
+| `login [user pass]` | fill the sign-in form (default `demo demo`), wait for the Overview, move the mouse away |
 | `login-cookie` | set the session cookie instead (then `nav /` lands signed in) |
 | `wait-for <css>` / `wait-for text=<text>` | wait up to 15s; text match is case-insensitive |
-| `click <css>` / `click text=<label>` / `click text^=<prefix>` | click by selector, exact visible text or aria-label (`text=Add Sale` = tab), or prefix (`text^=Unpaid` for "Unpaid (3)") |
+| `click <css>` / `click text=<label>` / `click text^=<prefix>` | click by selector, exact visible text or aria-label (`text=Activity` = tab), or prefix (`text^=Unpaid` for "Unpaid (3)") |
 | `type <css> <text>` / `type-nth <css> <n> <text>` | replace a field's value (React-safe) |
+| `hover <css>` / `hover text=<label>` | rest the mouse on an element without clicking (a desktop hover) |
+| `press <key>` | send a key to the page: `Escape`, `Enter`, `Tab`, `ArrowLeft`, `ArrowRight`, `Home` or `End` |
+| `back` | the phone's Back button (`history.back()`), then a short wait |
 | `scroll <y>` / `scroll-to <css>` · `sleep <ms>` · `viewport <w> <h>` · `mouse-away` | as named |
+| `media light|dark` / `motion reduce|no-preference` | emulate the colour scheme / the reduced-motion setting |
+| `offline on|off` | cut or restore the phone's connection (done in the browser, so it works against any app URL) |
+| `block <pattern|off>` | fail requests whose URL matches a pattern such as `*/api/ledger*`; `off` lifts it |
+| `assert <js>` | fail the script when the page expression is falsy |
 | `screenshot <name>` | viewport PNG → `<out>/<name>.png` |
 | `eval <js>` · `text` · `errors` | print a JS result / the visible text / console errors |
 
 Options: `--app URL` (default `http://localhost:3000`), `--no-mock`,
-`--latency MS` (delay every API call), `--width`/`--height`, `--out DIR`.
+`--days N` (how many days of sample data the mock holds; default 60, `0` = an
+empty ledger), `--width`/`--height`, `--out DIR`.
+
+The mock's `--latency MS` option (the driver's and `mock-api.mjs`'s) is **not
+safe**: it currently crashes on navigation (a known issue). To slow the API
+down, use the browser instead: `page.setNetwork({ latency })` in `cdp.mjs`.
 
 **Load-time measurement** — throttled phone profile (4× CPU, slow 4G, 250 ms
-per API call); prints medians for a first and a repeat visit (~2 min):
+per API call); prints medians for when the hero amount (`.hero-amount`) and the profit chart
+(`svg.profit-chart`) appear, on a first and a repeat visit (~2 min):
 
 ```bash
 node .claude/skills/run-eggfarm/timing.mjs --runs 3
 ```
 
 To compare versions, build each with `npx vite build --outDir <dir>` (run in
-`client/`) and pass `--dist <dir>`. Reference (Nov 2026 build): first visit
-figures ≈3.6 s, repeat visit ≈0.67 s.
+`client/`) and pass `--dist <dir>`. 
+
+**App icons** — `render-icons.mjs` draws the egg icon (white egg on the brand
+blue) and writes `favicon.svg` plus `icon-192.png`, `icon-512.png`,
+`icon-maskable-512.png` and `apple-touch-icon.png` into `client/public/`. Edit
+the drawing in that script and re-run it; don't touch the PNGs by hand. Like
+the driver it needs Edge/Chrome (the PNGs are screenshots of the SVG):
+
+```bash
+node .claude/skills/run-eggfarm/render-icons.mjs
+```
 
 **Pure logic, no browser** — `client/src/lib/{format,periods,rows,salePricing}.js`
 import cleanly in Node:
@@ -112,7 +142,7 @@ npm run dev --prefix client        # background; ready when :5173 answers
 node .claude/skills/run-eggfarm/driver.mjs --app http://localhost:5173 <<'EOF'
 nav /
 login
-screenshot dev-dashboard
+screenshot dev-overview
 EOF
 ```
 
@@ -132,8 +162,8 @@ node .claude/skills/run-eggfarm/mock-api.mjs   # → open http://localhost:3000,
 ## Test
 
 ```bash
-npm test --prefix client    # 34 pass — node --test, pure logic
-npm test --prefix server    # 16 pass — runs tsc first; the DB module is mocked
+npm test --prefix client    # node --test, pure logic
+npm test --prefix server    # runs tsc first; the DB module is mocked
 ```
 
 ## Gotchas
@@ -146,7 +176,7 @@ npm test --prefix server    # 16 pass — runs tsc first; the DB module is mocke
   wider than its layout.** `cdp.mjs` waits for all three. Two app bugs (fixed
   Nov 2026; `smoke.mjs` fails if either comes back) made clicks silently miss:
   rows gliding into place were drawn over a just-opened editor's Save/Cancel
-  for ~0.5 s, and the login ↔ dashboard slide-in (`x: 14px → 0`) stuck out
+  for ~0.5 s, and the login ↔ app slide-in (`x: 14px → 0`) stuck out
   past the screen, so the mobile viewport widened (innerHeight 844 → 875) and
   a click aimed by CSS position hit the form beside the button. To detect
   overflow compare `scrollWidth` with `clientWidth`: `innerWidth` grows along
@@ -163,11 +193,12 @@ npm test --prefix server    # 16 pass — runs tsc first; the DB module is mocke
   over the chart, so screenshots show an open tooltip. `login` moves it away.
 - **Edge lists hidden internal pages (a sync dialog) as `page` targets** — the
   driver opens its own tab rather than taking the first one.
-- **Sample data ends yesterday on purpose**: Records sort by entry time
-  (`createdAt`), so a sample row stamped later than "now" would sit above a
-  sale you just added.
-- **Egg-size chips are visually hidden radios** — click the visible label:
-  `X-Small`/`X-Large` at phone width, `Extra Small`/`Extra Large` from 640 px.
+- **Sample data ends yesterday on purpose**: Activity sorts by entry time
+  (`createdAt`), so a sample row stamped later than "now" would sit above an
+  entry you just added.
+- **Segmented controls (egg size, period, filters) are radios with opacity 0
+  stretched over each segment** — click the segment by its label or aria-label
+  (`click text=Large`) rather than hunting for an `input`.
 - **The service worker caches only what it fetched while active**, so the true
   "repeat visit" in `timing.mjs` is the third load.
 
