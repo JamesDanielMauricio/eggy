@@ -519,7 +519,7 @@ Every task opens in a sheet over the tab it came from: Add, an entry's details (
 ### Alert Dialog
 A question with two answers, over everything, a sheet included.
 - **Look:** 270px wide, 14px corners, the raised surface, Modal shadow. A Headline title (with an optional footnote message), then two buttons side by side under a hairline: the safe answer (tint, at 600) and the action (tint, or `destructive` for Discard and Delete). Pressed or hovered, a button takes `fill`, rounded to its own outer corner.
-- **Behaviour:** focus starts on the safe answer; Escape answers it; focus returns where it was. Both buttons draw the inset focus ring.
+- **Behaviour:** focus starts on the safe answer; Escape answers it, and so does Back over an entry's details, leaving the sheet open; focus returns where it was. Both buttons draw the inset focus ring.
 
 ### Toasts
 Brief good news, one at a time ("Sale saved", with the total, and "· for Dec 2" when back-dated).
