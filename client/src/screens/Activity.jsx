@@ -80,11 +80,17 @@ export function Activity({ ledger, today, state, onStateChange, onOpenEntry, not
 
       {/* Native radios, as in the period control, so the arrow keys and screen
           readers work without extra code. The row scrolls sideways when the
-          five chips don't fit, and bleeds to the screen edges. */}
+          five chips don't fit, and bleeds to the screen edges.
+          The space after the last chip is a spacer (the ::after, 8px plus the
+          8px gap), not padding: some browsers drop a scrolling row's end
+          padding, which left "Unpaid" flush with the screen edge. And
+          scroll-padding keeps the same 16px when choosing a chip that's half
+          off screen scrolls it into view; without it the browser stops the
+          chip right at the edge. */}
       <div
         role="radiogroup"
         aria-label="Filter"
-        className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="-mx-4 mt-3 flex scroll-px-4 gap-2 overflow-x-auto pl-4 [scrollbar-width:none] after:w-2 after:shrink-0 [&::-webkit-scrollbar]:hidden"
       >
         {FILTERS.map((value) => {
           const selected = filter === value;
