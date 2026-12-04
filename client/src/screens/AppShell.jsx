@@ -8,6 +8,7 @@ import { TAB_BAR_CLEARANCE, TabBar } from '../components/TabBar';
 import { ToastProvider } from '../components/Toast';
 import { AccountButton, AccountSheet } from '../sheets/AccountSheet';
 import { AddSheet } from '../sheets/AddSheet';
+import { DetailsSheet } from '../sheets/DetailsSheet';
 import { Activity } from './Activity';
 import { OVERVIEW_WIDE_WIDTH, Overview } from './Overview';
 
@@ -152,8 +153,6 @@ export function AppShell({ username, onLogout, initialLedger }) {
             state={overview}
             onStateChange={setOverview}
             onAdd={(kind) => setSheet({ type: 'add', kind })}
-            // The details sheet arrives with its own task; until then this only
-            // records which entry was tapped.
             onOpenEntry={(key) => setSheet({ type: 'details', key })}
             onShowUnpaid={() => showActivity({ filter: 'unpaid', query: '' })}
             onShowActivity={showActivity}
@@ -182,6 +181,20 @@ export function AppShell({ username, onLogout, initialLedger }) {
         initialKind={sheet?.kind}
         ledger={ledger}
         actions={{ addSale: ledger.addSale, addExpense: ledger.addExpense, addHarvest: ledger.addHarvest }}
+        today={today}
+        onClose={closeSheet}
+      />
+      <DetailsSheet
+        entryKey={sheet?.type === 'details' ? sheet.key : null}
+        ledger={ledger}
+        actions={{
+          updateSale: ledger.updateSale,
+          updateSaleStatus: ledger.updateSaleStatus,
+          deleteSale: ledger.deleteSale,
+          updateExpense: ledger.updateExpense,
+          deleteExpense: ledger.deleteExpense,
+          deleteHarvest: ledger.deleteHarvest,
+        }}
         today={today}
         onClose={closeSheet}
       />

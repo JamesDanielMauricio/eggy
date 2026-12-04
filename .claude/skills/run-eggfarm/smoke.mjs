@@ -771,7 +771,7 @@ const sections = {
     check('a reopened sheet starts clean', (await openSheet()) && (await valueOf('Trays')) === '' && (await valueOf('Per tray')) === perTray, `Trays "${await valueOf('Trays')}", Per tray ${await valueOf('Per tray')}`);
     await page.type(field('Trays'), '2');
     await page.evaluate(`(() => {
-      const sheet = document.querySelector('dialog.sheet');
+      const sheet = document.querySelector(${JSON.stringify(SHEET)});
       window.__alerts = 0;
       window.__alertWatch = new MutationObserver(() => { if (sheet.querySelector('[role="alert"]')) window.__alerts++; });
       window.__alertWatch.observe(sheet, { childList: true, subtree: true });
@@ -1194,6 +1194,191 @@ const sections = {
     await onActivity();
     check('See all opens Activity on All with an empty search', (await isChecked('all')) && (await searchValue()) === '', `search "${await searchValue()}"`);
     await toOverview();
+  },
+
+  // The entry details sheet: what each kind shows, Mark as paid, Edit, Delete
+  // (with the question first), and a very long note on a small phone (Review
+  // Focus 5). Expected values come from the lib functions the client uses,
+  // applied to the ledger as it is now (earlier sections saved and changed
+  // entries in the same mock), and each row is found by its place in the DOM.
+  async details() {
+    const ROWS = '.activity-row';
+    const TOAST = `([...document.querySelectorAll('.toast')].pop()?.textContent ?? '').trim()`;
+    const CONFIRM = 'dialog.confirm[open]';
+    const chip = (value) => `label:has(input[name="activity-filter"][value="${value}"])`;
+    const toActivity = async () => {
+      if ((await text('h1')) !== 'Activity') { await page.click(`${TABS} a[href="#activity"]`); await until(heading('Activity')); }
+    };
+    // Chooses a filter, waits for the list to be that filter's first page and
+    // returns the entries it should hold.
+    async function showFilter(filter) {
+      await toActivity();
+      await page.click(chip(filter));
+      const matches = filterActivity(activityEntries(await ledger()), { filter, query: '' });
+      await until(`document.querySelectorAll(${JSON.stringify(ROWS)}).length === ${Math.min(30, matches.length)}`);
+      return matches;
+    }
+    // Opens the nth row, then waits for the sheet to settle.
+    async function openRow(index) {
+      await page.evaluate(`(() => { const row = document.querySelectorAll(${JSON.stringify(ROWS)})[${index}]; row.scrollIntoView({ block: 'center', behavior: 'instant' }); row.click(); })()`);
+      await until(`!!document.querySelector(${JSON.stringify(`${SHEET} h2`)})`, 5000);
+      await page.sleep(450); // let the panel finish rising before aiming at it
+    }
+    const sheetText = async () => norm(await page.evaluate(`document.querySelector(${JSON.stringify(SHEET)})?.textContent ?? ''`));
+    const title = () => text(`${SHEET} h2`);
+    const sheetTitleIs = (name) => until(`document.querySelector(${JSON.stringify(`${SHEET} h2`)})?.textContent === ${JSON.stringify(name)}`, 3000);
+    const hasButton = (label) => page.evaluate(`[...document.querySelectorAll(${JSON.stringify(`${SHEET} button`)})].some((b) => b.textContent.trim() === ${JSON.stringify(label)})`);
+    // Clicks a button by its words. `times` clicks land in the same instant,
+    // like a double tap that arrives before the screen has redrawn.
+    const pressButton = (label, { within = SHEET, times = 1 } = {}) => page.evaluate(`(() => {
+      const b = [...document.querySelectorAll(${JSON.stringify(`${within} button`)})].find((el) => el.textContent.trim() === ${JSON.stringify(label)});
+      for (let i = 0; i < ${times}; i++) b.click();
+    })()`);
+    const closeDetails = async () => { await pressButton('Done'); return until(noDialogOpen); };
+
+    // A paid sale.
+    let rows = await showFilter('all');
+    const paid = rows.slice(0, 30).findIndex((e) => e.kind === 'sale' && !e.pending);
+    await openRow(paid);
+    check('opening a paid sale shows the Sale title', (await title()) === 'Sale', await title());
+    check('.details-amount is the row\'s amount', (await text('.details-amount')) === rows[paid].amountText, `${await text('.details-amount')} vs ${rows[paid].amountText}`);
+    const body = await sheetText();
+    check('the details say Paid', body.includes('Paid') && !body.includes('Unpaid'), body.slice(0, 80));
+    check('Edit and Delete show, and Mark as paid does not', (await hasButton('Edit')) && (await hasButton('Delete')) && !(await hasButton('Mark as paid')));
+    const labels = await page.evaluate(`[...document.querySelectorAll(${JSON.stringify(`${SHEET} .list-row-label`)})].map((el) => el.textContent.trim())`);
+    const wanted = ['Date', 'Size', 'Quantity', 'Per tray', 'Per egg', 'Total', 'Note', 'Added'];
+    check('a sale lists its date, size, quantity, prices, note and when it was added', JSON.stringify(labels) === JSON.stringify(wanted), labels.join(' | '));
+    await shot('22-details-paid');
+    check('Done closes it', await closeDetails());
+
+    // Mark as paid, under the Unpaid filter.
+    await showFilter('unpaid');
+    const owed = unpaidSummary((await ledger()).sales).count;
+    await openRow(0);
+    check('an unpaid sale says Unpaid · utang', (await sheetText()).includes('Unpaid · utang'), (await sheetText()).slice(0, 80));
+    check('and offers Mark as paid', await hasButton('Mark as paid'));
+    await shot('23-details-unpaid');
+    // The server answers after 1.5s, so the progress stays on screen to be
+    // seen, and a double tap and two Escapes have time to try their luck.
+    await page.setNetwork({ latency: 1500 });
+    await pressButton('Mark as paid', { times: 2 });
+    check('while it works the action says Marking…', await until(`document.querySelector(${JSON.stringify(SHEET)})?.textContent.includes('Marking…')`, 2000));
+    await page.press('Escape');
+    await page.press('Escape');
+    await page.sleep(300); // a forced close is undone a moment after it happens
+    check('and the sheet cannot be dismissed meanwhile', await exists(SHEET));
+    await page.setNetwork({});
+    check('Mark as paid toasts Marked as paid', await until(`(${TOAST}) === 'Marked as paid'`, 8000), await page.evaluate(TOAST));
+    const toastOnTop = await page.evaluate(`(() => {
+      const el = [...document.querySelectorAll('.toast')].pop();
+      const r = el?.getBoundingClientRect();
+      const hit = r && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return { onTop: !!hit && el.contains(hit), sheetOpen: !!document.querySelector(${JSON.stringify(SHEET)}) };
+    })()`);
+    check('the toast is on top of the open details sheet', toastOnTop.onTop && toastOnTop.sheetOpen, JSON.stringify(toastOnTop));
+    check('the sheet then says Paid', await until(`!document.querySelector(${JSON.stringify(SHEET)}).textContent.includes('Unpaid')`, 3000) && (await sheetText()).includes('Paid'));
+    check('the second tap showed no error', !(await exists(`${SHEET} [role="alert"]`)));
+    check('and the ledger has one unpaid sale fewer', unpaidSummary((await ledger()).sales).count === owed - 1, `${owed} -> ${unpaidSummary((await ledger()).sales).count}`);
+    await closeDetails();
+
+    // A failed Mark as paid keeps the sheet open with a banner. Another
+    // unpaid sale is saved straight to the mock, and the page reloaded so the
+    // app knows about it (a reload to the same address with a #fragment would
+    // only scroll).
+    const post = (body) => page.evaluate(`fetch(${JSON.stringify(`${mock.url}/api/sales`)}, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(${JSON.stringify(body)}) }).then((r) => r.status)`);
+    const reload = async () => { await page.goto(`${mock.url}/`); await page.waitFor(TABS); };
+    {
+      await post({ eggSize: 'Large', quantity: 30, pricePerEgg: 7, date: today, status: 'pending' });
+      await reload();
+      await showFilter('unpaid');
+      await openRow(0);
+      await page.failRequests(`${mock.url}/api/sales`, { after: 300 });
+      await pressButton('Mark as paid');
+      check('a failed Mark as paid shows a banner in the sheet', await until(`!!document.querySelector(${JSON.stringify(`${SHEET} [role="alert"]`)})`, 5000), await text(`${SHEET} [role="alert"]`));
+      check('in the app\'s own words', (await text(`${SHEET} [role="alert"]`)) === 'Could not mark this sale as paid. Please try again.', await text(`${SHEET} [role="alert"]`));
+      check('and the sheet is still open, still unpaid', (await exists(SHEET)) && (await sheetText()).includes('Unpaid · utang'));
+      await page.failRequests(null);
+      await closeDetails();
+    }
+
+    // A harvest has nothing to edit.
+    rows = await showFilter('harvests');
+    await openRow(0);
+    check('a harvest opens with the Harvest title', (await title()) === 'Harvest', await title());
+    check('and offers no Edit, only Delete', !(await hasButton('Edit')) && (await hasButton('Delete')));
+    check('its amount is the eggs harvested', (await text('.details-amount')) === rows[0].amountText, await text('.details-amount'));
+    await shot('24-details-harvest');
+    await closeDetails();
+
+    // Edit. The list has changed since the first look (a sale was marked paid
+    // and another saved), so the row is found again.
+    rows = await showFilter('all');
+    await openRow(rows.slice(0, 30).findIndex((e) => e.kind === 'sale' && !e.pending));
+    await pressButton('Edit');
+    check('Edit opens the Edit sale form', await sheetTitleIs('Edit sale'), await title());
+    check('with no entry-type segments', !(await exists('input[name="entry-type"]')));
+    await page.type('#edit-form input[aria-label="Note"]', 'Thrown away');
+    await pressButton('Cancel');
+    check('Cancel with changes asks Discard your changes?', await until(`document.querySelector(${JSON.stringify(`${CONFIRM} h2`)})?.textContent === 'Discard your changes?'`, 3000));
+    await pressButton('Discard', { within: CONFIRM });
+    check('Discard returns to the details, without the note', (await sheetTitleIs('Sale')) && (await text('.details-note')) !== 'Thrown away', await text('.details-note'));
+    await pressButton('Edit');
+    await until(`!!document.querySelector('#edit-form')`);
+    await page.type('#edit-form input[aria-label="Note"]', 'Edited by smoke test');
+    await page.click('button[form="edit-form"]');
+    check('Save toasts Changes saved', await until(`(${TOAST}) === 'Changes saved'`, 5000), await page.evaluate(TOAST));
+    check('and returns to the details, showing the note', await until(`document.querySelector('.details-note')?.textContent === 'Edited by smoke test'`, 3000), await text('.details-note'));
+    check('the ledger holds the new note', (await ledger()).sales.some((s) => s.description === 'Edited by smoke test'));
+    await closeDetails();
+
+    // Delete: it asks first.
+    await showFilter('expenses');
+    const expensesBefore = (await ledger()).expenses.length;
+    await openRow(0);
+    await pressButton('Delete');
+    check('Delete asks Delete this expense?', await until(`document.querySelector(${JSON.stringify(`${CONFIRM} h2`)})?.textContent === 'Delete this expense?'`, 3000), await text(`${CONFIRM} h2`));
+    check('and says it can\'t be undone', (await text(`${CONFIRM} p`)) === "This can't be undone.", await text(`${CONFIRM} p`));
+    await page.sleep(300);
+    await shot('25-details-delete-confirm');
+    await pressButton('Cancel', { within: CONFIRM });
+    check('Cancel keeps the entry and the sheet', (await until(`!document.querySelector(${JSON.stringify(CONFIRM)})`)) && (await exists(SHEET)) && (await ledger()).expenses.length === expensesBefore);
+    await pressButton('Delete');
+    await until(`!!document.querySelector(${JSON.stringify(CONFIRM)})`);
+    await pressButton('Delete', { within: CONFIRM });
+    check('confirming toasts Expense deleted', await until(`(${TOAST}) === 'Expense deleted'`, 5000), await page.evaluate(TOAST));
+    check('and closes the sheet', await until(noDialogOpen));
+    check('and the ledger has one expense fewer', (await ledger()).expenses.length === expensesBefore - 1, `${expensesBefore} -> ${(await ledger()).expenses.length}`);
+
+    // Review Focus 5: a 500-letter note on a 360px phone.
+    const note = 'N'.repeat(500);
+    const res = await post({ eggSize: 'Large', quantity: 30, pricePerEgg: 7, date: today, status: 'paid', description: note });
+    check('the long-note sale was saved', res === 201, String(res));
+    await page.setViewport(360, 740);
+    await reload();
+    await toActivity();
+    await until(`document.querySelectorAll(${JSON.stringify(ROWS)}).length > 0`);
+    const longRow = await page.evaluate(`(() => {
+      const row = document.querySelector(${JSON.stringify(ROWS)});
+      const style = getComputedStyle(row.querySelector('.row-subtitle'));
+      const root = document.documentElement;
+      return { white: style.whiteSpace, overflow: style.textOverflow, height: Math.round(row.getBoundingClientRect().height), fits: root.scrollWidth <= root.clientWidth, note: row.textContent.includes('NNNN') };
+    })()`);
+    check('in Activity the long note is one ellipsised line', longRow.note && longRow.white === 'nowrap' && longRow.overflow === 'ellipsis', JSON.stringify(longRow));
+    check('its row is at most 80px tall, and the page is no wider than the screen', longRow.height <= 80 && longRow.fits, JSON.stringify(longRow));
+    await openRow(0);
+    const longNote = await page.evaluate(`(() => {
+      const el = document.querySelector('.details-note');
+      const root = document.documentElement;
+      const body = document.querySelector(${JSON.stringify(`${SHEET} .sheet-body`)});
+      return { length: el.textContent.length, fits: el.scrollWidth <= el.clientWidth, page: root.scrollWidth <= root.clientWidth, sheet: body.scrollWidth <= body.clientWidth };
+    })()`);
+    check('in the details the whole note wraps inside its row', longNote.length === 500 && longNote.fits && longNote.sheet, JSON.stringify(longNote));
+    check('and the page has no horizontal overflow', longNote.page, JSON.stringify(longNote));
+    await shot('26-details-long-note');
+    await closeDetails();
+    await page.setViewport(390, 844);
+    await page.sleep(300);
+    await page.mouseAway();
   },
 
   // Log out and back in. Watches every frame for the page growing wider than
