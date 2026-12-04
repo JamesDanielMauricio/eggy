@@ -1,0 +1,108 @@
+import { useState } from 'react';
+import { BarButton, Sheet, useSheet } from '../components/Sheet';
+import { Segmented } from '../components/Segmented';
+import { useToast } from '../components/Toast';
+import { formatCurrency, formatShortDate } from '../lib/format';
+import { saleTotal } from '../lib/salePricing';
+import { SaleForm } from './SaleForm';
+
+const KINDS = [
+  { value: 'sale', label: 'Sale' },
+  { value: 'expense', label: 'Expense' },
+  { value: 'harvest', label: 'Harvest' },
+];
+const TITLES = { sale: 'New sale', expense: 'New expense', harvest: 'New harvest' };
+const NOTHING_DIRTY = { sale: false, expense: false, harvest: false };
+
+// Cancel, in the sheet's top bar. It's a component of its own because
+// useSheet() only reaches the sheet from inside it: called in AddSheet's
+// own body, which sits outside the sheet, it would get a stand-in that
+// does nothing, and Cancel would be dead.
+function CancelButton() {
+  const { requestClose } = useSheet();
+  return <BarButton onClick={requestClose}>Cancel</BarButton>;
+}
+
+// Recording a new entry: the + button opens it on Sale, and the Overview's
+// quick actions on whichever kind they name. The type control switches
+// between the three forms; Save in the top bar submits the one showing.
+// After a save the sheet closes and a toast confirms it. Mount it once and
+// toggle `open`, like any Sheet. `actions` holds addSale, addExpense and
+// addHarvest, which resolve with the saved entry.
+export function AddSheet({ open, initialKind, ledger, actions, today, onClose }) {
+  const toast = useToast();
+  const [kind, setKind] = useState(initialKind ?? 'sale');
+  // How many times the sheet has opened. The forms are keyed on it, so
+  // every opening builds them afresh: empty fields, and starting values (the
+  // last size and price) worked out from the ledger as it is now. Without
+  // it, a sheet reopened before its closing slide finished would come back
+  // holding the old input.
+  const [openCount, setOpenCount] = useState(0);
+  const [dirty, setDirty] = useState(NOTHING_DIRTY);
+  const [saving, setSaving] = useState(false);
+
+  // Each opening starts on the kind asked for, with nothing dirty. This sets
+  // state while rendering, React's pattern for following a prop change
+  // without an extra pass through an effect.
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setKind(initialKind ?? 'sale');
+      setOpenCount((count) => count + 1);
+      setDirty(NOTHING_DIRTY);
+      setSaving(false);
+    }
+  }
+
+  // Each form reports when it gains or loses unsaved input. Keeping the same
+  // object when nothing changed saves a needless re-render.
+  const markDirty = (form) => (isDirty) => setDirty((all) => (all[form] === isDirty ? all : { ...all, [form]: isDirty }));
+  const dirtyForms = KINDS.map((option) => option.value).filter((form) => dirty[form]);
+  const discardTitle = dirtyForms.length > 1 ? 'Discard these entries?' : `Discard this ${dirtyForms[0] ?? kind}?`;
+
+  // Waits for the server: nothing appears in the ledger until it confirms.
+  // If it fails, the rejection reaches the form, which shows why.
+  async function saveSale(payload) {
+    const saved = await actions.addSale(payload);
+    // A back-dated sale says which day it went to, so it doesn't seem lost.
+    const forDay = saved.date === today ? '' : ` · for ${formatShortDate(saved.date)}`;
+    toast(`Sale saved · ${formatCurrency(saleTotal(saved))}${forDay}`);
+    onClose();
+  }
+
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={TITLES[kind]}
+      leading={<CancelButton />}
+      trailing={<BarButton type="submit" form={`${kind}-form`} emphasis busy={saving}>Save</BarButton>}
+      dirty={dirtyForms.length > 0}
+      discardTitle={discardTitle}
+      busy={saving}
+    >
+      <div className="pt-2">
+        {/* Locked while a save runs, like the form itself, so the form
+            being saved can't be swapped out of sight. */}
+        <fieldset disabled={saving} className="min-w-0">
+          <Segmented name="entry-type" label="Entry type" options={KINDS} value={kind} onChange={setKind} />
+        </fieldset>
+        {/* All three forms stay mounted while the sheet is open, with the
+            ones not showing hidden, so switching type and back loses
+            nothing. The expense and harvest forms will fill the other two
+            slots. */}
+        <SaleForm
+          key={`sale-${openCount}`}
+          id="sale-form"
+          sales={ledger.sales}
+          today={today}
+          onSubmit={saveSale}
+          onDirtyChange={markDirty('sale')}
+          onSavingChange={setSaving}
+          hidden={kind !== 'sale'}
+        />
+      </div>
+    </Sheet>
+  );
+}

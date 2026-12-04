@@ -9,7 +9,12 @@ const HEIGHTS = { sm: 'h-9', md: 'h-10' }; // 36px for the period control, 40px 
 // Each option's label is the segment, and a white (dark: grey) thumb glides
 // to the chosen one. `ariaLabel` is for an option whose visible text alone
 // wouldn't make sense read out.
-export function Segmented({ name, label, options, value, onChange, size = 'md' }) {
+//
+// Segments are all the same width, unless `proportional`: then each is as
+// wide as its label plus an equal share of the room left over. That's for a
+// row of labels that differ a lot in length, like the seven egg sizes
+// ("Jumbo" beside "S"), which at equal widths would cut the long ones off.
+export function Segmented({ name, label, options, value, onChange, size = 'md', proportional = false }) {
   // The thumb is shared between segments through layoutId, which must be
   // unique to this control: two Segmented controls on a screen would
   // otherwise steal each other's thumb.
@@ -28,7 +33,7 @@ export function Segmented({ name, label, options, value, onChange, size = 'md' }
               // segment when the radio inside has keyboard focus. Drawn
               // inside the segment, since a ring outside would overlap its
               // neighbours.
-              className="relative flex min-w-0 flex-1 cursor-pointer items-center justify-center rounded-[9px] text-subhead font-medium has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-tint"
+              className={`relative flex min-w-0 ${proportional ? 'flex-auto' : 'flex-1'} cursor-pointer items-center justify-center rounded-[9px] text-subhead font-medium has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-tint`}
             >
               <input
                 type="radio"

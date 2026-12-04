@@ -7,6 +7,7 @@ import { OverviewSkeleton } from '../components/Skeleton';
 import { TAB_BAR_CLEARANCE, TabBar } from '../components/TabBar';
 import { ToastProvider } from '../components/Toast';
 import { AccountButton, AccountSheet } from '../sheets/AccountSheet';
+import { AddSheet } from '../sheets/AddSheet';
 import { Activity } from './Activity';
 import { OVERVIEW_WIDE_WIDTH, Overview } from './Overview';
 
@@ -159,6 +160,14 @@ export function AppShell({ username, onLogout, initialLedger }) {
         onOverview={showOverview}
         onActivity={showActivity}
         onAdd={() => setSheet({ type: 'add', kind: 'sale' })}
+      />
+      <AddSheet
+        open={sheet?.type === 'add'}
+        initialKind={sheet?.kind}
+        ledger={ledger}
+        actions={{ addSale: ledger.addSale, addExpense: ledger.addExpense, addHarvest: ledger.addHarvest }}
+        today={today}
+        onClose={closeSheet}
       />
       <AccountSheet open={sheet?.type === 'account'} onClose={closeSheet} username={username} onLogout={onLogout} />
     </ToastProvider>

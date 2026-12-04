@@ -12,8 +12,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { launch } from './cdp.mjs';
 import { DEFAULT_DIST, startMockApi } from './mock-api.mjs';
-import { getPeriodDefaultValue, getTodayLocal, stepPeriod } from '../../../client/src/lib/periods.js';
-import { formatCurrency, formatEggs, formatTrays } from '../../../client/src/lib/format.js';
+import { addDays, getPeriodDefaultValue, getTodayLocal, stepPeriod } from '../../../client/src/lib/periods.js';
+import { formatCurrency, formatEggs, formatShortDate, formatTrays } from '../../../client/src/lib/format.js';
+import { lastPerTray, lastSaleDefaults } from '../../../client/src/lib/carryOver.js';
+import { salePrices } from '../../../client/src/lib/salePricing.js';
 import { periodLongName, periodName, periodShortName } from '../../../client/src/lib/labels.js';
 import { allTimeProfit, changeFor, changeText, periodEntries, periodSummary, unpaidSummary } from '../../../client/src/lib/summary.js';
 import { firstPeriodValue, periodSeries, windowCount } from '../../../client/src/lib/series.js';
@@ -609,6 +611,223 @@ const sections = {
     await page.waitFor(TABS);
     await page.setViewport(390, 844);
     await page.sleep(300);
+  },
+
+  // Recording a sale. The Add sheet opens on Sale with the last sale's size
+  // and per-tray price carried over; the quantity and the three prices stay
+  // linked; Save checks the form; and every way a save can go wrong keeps
+  // what the owner typed: leaving with unsaved input (Review Focus 2), a
+  // double tap (3), no signal (4), and leaving while a save is still running
+  // (ruling R23a). Expected values come from the lib functions the form uses.
+  async addSale() {
+    const L0 = await ledger();
+    const size = lastSaleDefaults(L0.sales).eggSize;
+    const perTray = lastPerTray(L0.sales, size);
+    const FORM = '#sale-form';
+    const SAVE = 'button[form="sale-form"]';
+    const ALERT = `${SHEET} [role="alert"]`;
+    const CONFIRM_TITLE = `document.querySelector('dialog.confirm[open] h2')?.textContent`;
+    // The newest toast's text ('' when none is showing).
+    const TOAST = `([...document.querySelectorAll('.toast')].pop()?.textContent ?? '').trim()`;
+    const field = (label) => `${FORM} input[aria-label="${label}"]`;
+    const valueOf = (label) => page.evaluate(`document.querySelector(${JSON.stringify(field(label))})?.value ?? null`);
+    // A size segment. The radio inside it is see-through and the segment's
+    // text is drawn over it, so a click is aimed at the segment (its label).
+    const sizeSegment = (name) => `${FORM} label:has(input[name="egg-size"][value="${name}"])`;
+    // Sets a field the way the browser's own controls do (the date picker, a
+    // field emptied). React keeps its own record of an input's value and
+    // ignores a plain `el.value = …`, so the setter is called from the input
+    // prototype, then the input event React listens for is sent.
+    const setNative = (selector, value) => page.evaluate(`(() => {
+      const el = document.querySelector(${JSON.stringify(selector)});
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(value)});
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    async function openSheet() {
+      await page.click('button[aria-label="Add entry"]');
+      const opened = await until(`document.querySelector(${JSON.stringify(`${SHEET} h2`)})?.textContent === 'New sale'`, 5000);
+      await page.sleep(400); // let the panel finish rising before aiming at it
+      return opened;
+    }
+    // What a fresh sheet will carry over, from the ledger as it is now.
+    async function carried() {
+      const L = await ledger();
+      const s = lastSaleDefaults(L.sales).eggSize;
+      return { L, perTray: lastPerTray(L.sales, s) };
+    }
+
+    // Opening: Sale, the last sale's size, and that size's last price.
+    check('the + button opens the New sale sheet', await openSheet(), await text(`${SHEET} h2`));
+    check('it starts on Sale', await exists('input[name="entry-type"][value="sale"]:checked'));
+    check(`the size is the last sale's (${size})`, await exists(`${FORM} input[name="egg-size"][value="${size}"]:checked`));
+    check(`Per tray carries over that size's last price (${perTray})`, (await valueOf('Per tray')) === perTray, await valueOf('Per tray'));
+    const fit = await page.evaluate(`(() => {
+      const body = document.querySelector(${JSON.stringify(`${SHEET} .sheet-body`)});
+      return { scroll: body.scrollHeight, client: body.clientHeight };
+    })()`);
+    check('the whole sale form fits at 390×844 without scrolling', fit.scroll <= fit.client + 1, `${fit.scroll}px of content in ${fit.client}px`);
+    const targets = await page.evaluate(`(() => {
+      const form = document.querySelector(${JSON.stringify(FORM)});
+      const small = [...form.querySelectorAll('button')].filter((el) => { const r = el.getBoundingClientRect(); return r.width < 44 || r.height < 44; });
+      const fonts = [...form.querySelectorAll('input:not([type="radio"]):not([type="checkbox"])')].map((el) => parseFloat(getComputedStyle(el).fontSize));
+      return { buttons: form.querySelectorAll('button').length, small: small.map((el) => el.getAttribute('aria-label')), fonts };
+    })()`);
+    check('the − and + buttons are at least 44×44', targets.buttons === 2 && targets.small.length === 0, JSON.stringify(targets));
+    check('every field\'s text is at least 16px', targets.fonts.length > 0 && targets.fonts.every((px) => px >= 16), targets.fonts.join(' '));
+    await shot('15-add-sale');
+
+    // The seven size segments still read in full on a 360px phone.
+    await page.setViewport(360, 740);
+    await page.sleep(300);
+    const narrow = await page.evaluate(`(() => {
+      const labels = [...document.querySelectorAll(${JSON.stringify(`${FORM} input[name="egg-size"]`)})].map((input) => input.closest('label'));
+      const clipped = labels.filter((label) => { const t = label.lastElementChild; return t.scrollWidth > t.clientWidth; }).map((label) => label.textContent);
+      const body = document.querySelector(${JSON.stringify(`${SHEET} .sheet-body`)});
+      return { segments: labels.length, clipped, sheetFits: body.scrollWidth <= body.clientWidth };
+    })()`);
+    check('at 360px all seven sizes read in full, and nothing is wider than the sheet', narrow.segments === 7 && narrow.clipped.length === 0 && narrow.sheetFits, JSON.stringify(narrow));
+    await page.setViewport(390, 844);
+    await page.sleep(300);
+
+    // Quantity and price.
+    await page.type(field('Trays'), '10');
+    await page.type(field('Loose pcs'), '5');
+    check('10 trays and 5 pcs read = 305 eggs', (await text(`${FORM} .qty-total`)) === '= 305 eggs', await text(`${FORM} .qty-total`));
+    const total305 = (Number(perTray) * 305 / 30).toFixed(2);
+    check(`Total follows the carried-over price (${total305})`, (await valueOf('Total')) === total305, await valueOf('Total'));
+    const other = EGG_SIZES.find((s) => s !== size && lastPerTray(L0.sales, s) !== '');
+    await page.click(sizeSegment(other));
+    check(`choosing ${other} carries its last price over (${lastPerTray(L0.sales, other)})`, (await valueOf('Per tray')) === lastPerTray(L0.sales, other), await valueOf('Per tray'));
+    await page.type(field('Per tray'), '230');
+    const third = EGG_SIZES.find((s) => s !== size && s !== other);
+    await page.click(sizeSegment(third));
+    check(`a typed price stays when the size changes (to ${third})`, (await valueOf('Per tray')) === '230', await valueOf('Per tray'));
+
+    // Paid.
+    const SWITCH = `${FORM} input[role="switch"]`;
+    const UTANG = 'Saved as utang. It counts as revenue once you mark it paid.';
+    check('Paid starts on, with no utang note', (await page.evaluate(`document.querySelector(${JSON.stringify(SWITCH)})?.checked`)) === true && !norm(await text(FORM)).includes(UTANG));
+    await page.click(SWITCH);
+    check('turning Paid off says it will be saved as utang', norm(await text(FORM)).includes(UTANG));
+
+    // Validation runs on Save: the message under the section at fault, and
+    // focus on its first field, marked invalid and described by the message.
+    const QTY_ERROR = 'Enter a quantity greater than 0 (trays and/or pcs).';
+    await setNative(field('Trays'), '');
+    await setNative(field('Loose pcs'), '');
+    await page.click(SAVE);
+    check('Save with no quantity says what to fix', await until(`document.querySelector(${JSON.stringify(`${FORM} .field-error`)})?.textContent === ${JSON.stringify(QTY_ERROR)}`), await text(`${FORM} .field-error`));
+    check('and focuses Trays', await until(`document.activeElement?.getAttribute('aria-label') === 'Trays'`), String(await page.evaluate(`document.activeElement?.getAttribute('aria-label')`)));
+    const marked = await page.evaluate(`(() => {
+      const el = document.activeElement;
+      const ids = (el?.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean);
+      return { invalid: el?.getAttribute('aria-invalid'), described: ids.some((id) => document.getElementById(id)?.textContent === ${JSON.stringify(QTY_ERROR)}) };
+    })()`);
+    check('which is marked invalid and described by the message', marked.invalid === 'true' && marked.described, JSON.stringify(marked));
+    check('the sheet stays open', await exists(SHEET));
+
+    // Review Focus 2: unsaved input is never thrown away without asking.
+    await page.type(field('Trays'), '7');
+    await back();
+    check('Back with unsaved input asks Discard this sale?', await until(`${CONFIRM_TITLE} === 'Discard this sale?'`), String(await page.evaluate(CONFIRM_TITLE)));
+    await page.click({ text: 'Keep editing' });
+    check('Keep editing keeps the sheet open, Trays at 7', (await until(`!document.querySelector('dialog.confirm[open]')`)) && (await exists(SHEET)) && (await valueOf('Trays')) === '7', `Trays ${await valueOf('Trays')}`);
+    check('and the app stays where it was', (await page.evaluate('location.hash')) === '', `hash "${await page.evaluate('location.hash')}"`);
+    await page.press('Escape');
+    check('Escape asks again', await until(`${CONFIRM_TITLE} === 'Discard this sale?'`), String(await page.evaluate(CONFIRM_TITLE)));
+    await page.click({ text: 'Discard' });
+    check('Discard closes the sheet', await until(noDialogOpen));
+    check('and the tab bar is usable again', await tabBarUsable());
+
+    // Review Focus 3: two taps on Save before the screen can update save one
+    // sale. The hook behind the form refuses a second save while one runs,
+    // with an error, so an error flashing up in the closing sheet would mean
+    // the second tap got through to it: the form must stop it first.
+    check('a reopened sheet starts clean', (await openSheet()) && (await valueOf('Trays')) === '' && (await valueOf('Per tray')) === perTray, `Trays "${await valueOf('Trays')}", Per tray ${await valueOf('Per tray')}`);
+    await page.type(field('Trays'), '2');
+    await page.evaluate(`(() => {
+      const sheet = document.querySelector('dialog.sheet');
+      window.__alerts = 0;
+      window.__alertWatch = new MutationObserver(() => { if (sheet.querySelector('[role="alert"]')) window.__alerts++; });
+      window.__alertWatch.observe(sheet, { childList: true, subtree: true });
+      const b = document.querySelector(${JSON.stringify(SAVE)});
+      b.click();
+      b.click();
+    })()`);
+    check('a double-tapped Save confirms with a toast', await until(`(${TOAST}).startsWith('Sale saved')`, 5000), await page.evaluate(TOAST));
+    await until(noDialogOpen);
+    await page.sleep(500); // a second save, had one got through, lands by now
+    const alerts = await page.evaluate('window.__alertWatch.disconnect(), window.__alerts');
+    check('the second tap never reached the save (no error flashed up)', alerts === 0, `${alerts} alert mutation(s)`);
+    const L1 = await ledger();
+    check('and exactly one sale was saved', L1.sales.length === L0.sales.length + 1, `${L1.sales.length - L0.sales.length} new`);
+
+    // Ruling R23a: a sheet that's saving can't be dismissed, not even by the
+    // browser forcing a close on a second Escape in a row, or by Back; if the
+    // save then fails, its error shows in that sheet, with the input kept.
+    // The POST is held for 2.5s, then fails as if the signal dropped.
+    await openSheet();
+    await page.type(field('Trays'), '4');
+    await page.failRequests(`${mock.url}/api/sales`, { after: 2500 });
+    await page.click(SAVE);
+    check('Save shows Saving… while the save runs', await until(`document.querySelector(${JSON.stringify(SAVE)})?.textContent.includes('Saving')`, 2000), await text(SAVE));
+    await page.press('Escape');
+    await page.press('Escape');
+    await back();
+    // Without the busy guard the sheet would still be open here, because it's
+    // dirty: Escape and Back would ask "Discard this sale?" instead. But that
+    // offers a Discard mid-save, which would close the sheet while the save
+    // runs, and a failure would then have nowhere to show. So nothing may
+    // ask, and the save must still be running when this looks.
+    const midSave = await page.evaluate(`({
+      open: !!document.querySelector(${JSON.stringify(SHEET)}),
+      trays: document.querySelector(${JSON.stringify(field('Trays'))})?.value,
+      asked: ${CONFIRM_TITLE} ?? null,
+      saving: !!document.querySelector(${JSON.stringify(SAVE)})?.textContent.includes('Saving'),
+    })`);
+    check(
+      'mid-save, Escape twice then Back leave the sheet open, Trays at 4, and ask nothing',
+      midSave.open && midSave.trays === '4' && midSave.asked === null && midSave.saving,
+      JSON.stringify(midSave),
+    );
+    check('when that save fails, the error shows in the sheet', await until(`!!document.querySelector(${JSON.stringify(ALERT)})`, 5000), await text(ALERT));
+    check('and Trays still reads 4', (await exists(SHEET)) && (await valueOf('Trays')) === '4', `Trays ${await valueOf('Trays')}`);
+    await page.failRequests(null);
+    await page.click({ text: 'Cancel' });
+    check('Cancel asks before discarding', await until(`${CONFIRM_TITLE} === 'Discard this sale?'`), String(await page.evaluate(CONFIRM_TITLE)));
+    await page.click({ text: 'Discard' });
+    check('Discard closes it', await until(noDialogOpen));
+    check('and the failed save saved nothing', (await ledger()).sales.length === L1.sales.length);
+
+    // Review Focus 4: no signal. The error shows in the sheet, every value
+    // stays, and once the signal is back, Save saves once.
+    await openSheet();
+    await page.type(field('Trays'), '3');
+    await page.setNetwork({ offline: true });
+    await page.click(SAVE);
+    check('an offline save shows the error in the sheet', await until(`!!document.querySelector(${JSON.stringify(ALERT)})`, 5000), await text(ALERT));
+    check('in the app\'s own words', (await text(ALERT)) === 'Could not save your sale. Please try again.', await text(ALERT));
+    check('the sheet stays open, Trays at 3', (await exists(SHEET)) && (await valueOf('Trays')) === '3', `Trays ${await valueOf('Trays')}`);
+    await page.setNetwork({ offline: false });
+    const before = await carried();
+    const saved3 = `Sale saved · ${formatCurrency(Number(salePrices({ basis: 'perTray', amount: before.perTray }, 90).total))}`;
+    await page.click(SAVE);
+    check(`back online, Save confirms: ${saved3}`, await until(`(${TOAST}) === ${JSON.stringify(saved3)}`, 5000), await page.evaluate(TOAST));
+    await until(noDialogOpen);
+    await page.sleep(300);
+    check('and exactly one sale was saved', (await ledger()).sales.length === before.L.sales.length + 1);
+
+    // Back-dated: the toast says which day it went to.
+    const yesterday = addDays(today, -1);
+    await openSheet();
+    await page.type(field('Trays'), '1');
+    await setNative(field('Date'), yesterday);
+    check('the Date row reads Yesterday', (await text(`${FORM} .date-value`)) === periodName('daily', yesterday, today), await text(`${FORM} .date-value`));
+    await page.click(SAVE);
+    const suffix = `· for ${formatShortDate(yesterday)}`;
+    check(`a back-dated sale's toast ends ${suffix}`, await until(`(${TOAST}).endsWith(${JSON.stringify(suffix)})`, 5000), await page.evaluate(TOAST));
+    check('and the sheet closes', await until(noDialogOpen));
+    await page.mouseAway();
   },
 
   // Log out and back in. Watches every frame for the page growing wider than
