@@ -140,10 +140,25 @@ async function tabBarDrift() {
   const worst = Math.max(...frames.map((frame) => Math.max(...frame.map((edge, i) => Math.abs(edge - settled[i])))));
   return { worst, detail: `${frames.length} frames, ${Math.round(worst * 10) / 10}px from where it settled at worst` };
 }
+// The title of the open sheet, or null. A sheet on its way out doesn't count
+// (its panel turns inert as it starts to leave).
+const SHEET_TITLE = `([...document.querySelectorAll(${JSON.stringify(`${SHEET} h2`)})].find((h) => !h.closest('[inert]'))?.textContent ?? null)`;
+// Waits for the sheet the next steps need: open with this title (any title
+// when null), risen, and still open after that. One that never opens, or that
+// opens and then closes by itself, stops the run here with a FAIL that says
+// so, instead of a puzzling one from the next step's missing field. It never
+// opens the sheet again itself: a sheet the app dropped is a fault to report.
+async function sheetReady(title, what, settle = 400) {
+  const isOpen = title === null ? `${SHEET_TITLE} !== null` : `${SHEET_TITLE} === ${JSON.stringify(title)}`;
+  const opened = await until(isOpen, 5000);
+  await page.sleep(settle); // let the panel finish rising before aiming at it
+  if (opened && (await page.evaluate(isOpen))) return true;
+  const shown = await page.evaluate(SHEET_TITLE);
+  throw new Error(`${what} should open ${title ?? 'a sheet'} and leave it open, but ${opened ? 'it closed again by itself' : `it never opened (open sheet: ${JSON.stringify(shown)})`}`);
+}
 async function openAccountSheet() {
   await page.click('button[aria-label="Account"]');
-  await page.waitFor(SHEET);
-  await page.sleep(400); // let the panel finish rising before aiming at it
+  await sheetReady('Account', 'the Account button');
 }
 
 const sections = {
@@ -249,6 +264,90 @@ const sections = {
     await page.drag(`${SHEET} .sheet-grabber`, 0, 200);
     check('dragging the grabber down closes the sheet', await until(noDialogOpen));
     check('the tab bar is usable after the sheets', await tabBarUsable());
+
+    // One sheet closing and the next opening straight after, on a slow phone
+    // (the CPU slowed 6x). Two races, both once in the app:
+    // - The same sheet opened again the instant it finished closing. The
+    //   browser announces a close (the close event) a moment after it, and
+    //   the sheet took that late announcement for a close of the new opening.
+    // - + tapped while the Overview tab's step back off Activity was still on
+    //   its way. The new sheet took that step's popstate for the owner's Back.
+    // Each time the new sheet must stay open, one Back must close it, and the
+    // history behind it must be just as it was: nothing dead or doubled.
+    const historyIndex = async () => (await page.send('Page.getNavigationHistory')).currentIndex;
+    const where = () => page.evaluate(`JSON.stringify({ hash: location.hash, state: history.state, title: document.querySelector('h1')?.textContent })`);
+    await page.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+    try {
+      // The same sheet, over Activity: + taps again the moment the dialog
+      // closes, before the browser has announced that close.
+      const overviewIndex = await historyIndex();
+      await page.click(`${TABS} a[href="#activity"]`);
+      await until(heading('Activity'), 5000);
+      await page.click('button[aria-label="Add entry"]');
+      await sheetReady('New sale', 'the + button');
+      await page.evaluate(`(() => {
+        window.__reopened = false;
+        const dialog = document.querySelector(${JSON.stringify(SHEET)});
+        const watch = new MutationObserver(() => {
+          if (dialog.open) return;
+          watch.disconnect();
+          document.querySelector('button[aria-label="Add entry"]').click();
+          window.__reopened = true;
+        });
+        watch.observe(dialog, { attributes: true, attributeFilter: ['open'] });
+        [...dialog.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Cancel').click();
+      })()`);
+      await until('window.__reopened', 5000);
+      await page.sleep(1200);
+      const reopened = await page.evaluate(SHEET_TITLE);
+      check('a sheet opened again the instant it closed stays open', reopened === 'New sale', `open sheet: ${JSON.stringify(reopened)}, ${await where()}`);
+      // Back only from the sheet's own entry: from anywhere else it could
+      // leave the app and end the run.
+      if (reopened && (await page.evaluate('history.state?.sheet === true'))) {
+        await back();
+        const closed = await until(noDialogOpen, 5000);
+        check('one Back closes it, still on Activity', closed && (await page.evaluate('location.hash')) === '#activity' && (await historyIndex()) === overviewIndex + 1, await where());
+        await back();
+        await until(heading('Overview'), 5000);
+        check('the next Back returns to the Overview', (await page.evaluate('location.hash')) === '' && (await historyIndex()) === overviewIndex, await where());
+      } else if (reopened) check('the reopened sheet has its own history entry', false, await where());
+      if ((await page.evaluate('location.hash')) === '#activity') {
+        await page.click(`${TABS} a[href="/"]`);
+        await until(heading('Overview'), 5000);
+      }
+      await until(noDialogOpen, 5000);
+
+      // From Activity, the Overview tab and + in the same instant, like two
+      // quick taps landing before the screen has redrawn.
+      await page.click(`${TABS} a[href="#activity"]`);
+      await until(heading('Activity'), 5000);
+      await page.evaluate(`(() => {
+        document.querySelector(${JSON.stringify(`${TABS} a[href="/"]`)}).click();
+        document.querySelector('button[aria-label="Add entry"]').click();
+      })()`);
+      await page.sleep(1500);
+      const opened = await page.evaluate(SHEET_TITLE);
+      check('+ tapped just after the Overview tab opens New sale, and it stays open', opened === 'New sale', `open sheet: ${JSON.stringify(opened)}, ${await where()}`);
+      if (opened && (await page.evaluate('history.state?.sheet === true'))) {
+        await back();
+        const closed = await until(noDialogOpen, 5000);
+        await until(heading('Overview'), 5000);
+        // The entry Activity was opened from, so a second Back would leave
+        // the app just as it would have before Activity was opened.
+        check('one Back closes it, on the Overview, at the entry Activity was opened from', closed && (await page.evaluate('location.hash')) === '' && (await historyIndex()) === overviewIndex, await where());
+      } else if (opened) check('that sheet has its own history entry', false, await where());
+      if ((await page.evaluate('location.hash')) === '#activity') {
+        await page.click(`${TABS} a[href="/"]`);
+        await until(heading('Overview'), 5000);
+      }
+      for (let i = 0; i < 3 && !(await page.evaluate(noDialogOpen)); i++) {
+        await page.press('Escape');
+        await until(noDialogOpen, 3000);
+      }
+    } finally {
+      await page.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    }
+    check('the tab bar is usable after the races', await tabBarUsable());
 
     check('the toast region is ready', await exists('[role="status"]'));
 
@@ -830,9 +929,7 @@ const sections = {
     })()`);
     async function openSheet() {
       await page.click('button[aria-label="Add entry"]');
-      const opened = await until(`document.querySelector(${JSON.stringify(`${SHEET} h2`)})?.textContent === 'New sale'`, 5000);
-      await page.sleep(400); // let the panel finish rising before aiming at it
-      return opened;
+      return sheetReady('New sale', 'the + button');
     }
     // What a fresh sheet will carry over, from the ledger as it is now.
     async function carried() {
@@ -1004,9 +1101,19 @@ const sections = {
     await page.failRequests(`${mock.url}/api/sales`, { after: 2500 });
     await page.click(SAVE);
     check('Save shows Saving… while the save runs', await until(`document.querySelector(${JSON.stringify(SAVE)})?.textContent.includes('Saving')`, 2000), await text(SAVE));
+    // The second Escape closes the dialog whatever the page wants, and the
+    // sheet opens it again when the browser announces that close (its close
+    // event). The browser announces it a moment later, not at once: on a
+    // busy machine, after this check had already looked. So the check looks
+    // once the announcement has been made, when the sheet has had its say.
+    await page.evaluate(`(() => {
+      window.__closeAnnounced = false;
+      document.querySelector(${JSON.stringify(SHEET)}).addEventListener('close', () => { window.__closeAnnounced = true; }, { once: true });
+    })()`);
     await page.press('Escape');
     await page.press('Escape');
     await back();
+    await until('window.__closeAnnounced', 3000);
     // Without the busy guard the sheet would still be open here, because it's
     // dirty: Escape and Back would ask "Discard this sale?" instead. But that
     // offers a Discard mid-save, which would close the sheet while the save
@@ -1119,9 +1226,7 @@ const sections = {
     const inField = (form, label) => `${form} input[aria-label="${label}"]`;
     async function quickAction(label, title) {
       await page.evaluate(`[...document.querySelectorAll('button.quick-action')].find((b) => b.textContent.trim().startsWith(${JSON.stringify(label)})).click()`);
-      const opened = await until(`document.querySelector(${JSON.stringify(`${SHEET} h2`)})?.textContent === ${JSON.stringify(title)}`, 5000);
-      await page.sleep(400); // let the panel finish rising before aiming at it
-      return opened;
+      return sheetReady(title, `the ${label} quick action`);
     }
     const setType = (value) => page.click(`label:has(input[name="entry-type"][value="${value}"])`);
 
@@ -1181,8 +1286,7 @@ const sections = {
     // are read on each type: a form hidden with display:none would give the
     // panel the height of whichever form showed.
     await page.click('button[aria-label="Add entry"]');
-    await until(`document.querySelector(${JSON.stringify(`${SHEET} h2`)})?.textContent === 'New sale'`, 5000);
-    await page.sleep(400);
+    await sheetReady('New sale', 'the + button');
     await page.type(inField('#sale-form', 'Trays'), '4');
     const geometry = () => page.evaluate(`(() => {
       const body = document.querySelector(${JSON.stringify(`${SHEET} .sheet-body`)});
@@ -1442,8 +1546,7 @@ const sections = {
     // Opens the nth row, then waits for the sheet to settle.
     async function openRow(index) {
       await page.evaluate(`(() => { const row = document.querySelectorAll(${JSON.stringify(ROWS)})[${index}]; row.scrollIntoView({ block: 'center', behavior: 'instant' }); row.click(); })()`);
-      await until(`!!document.querySelector(${JSON.stringify(`${SHEET} h2`)})`, 5000);
-      await page.sleep(450); // let the panel finish rising before aiming at it
+      await sheetReady(null, `row ${index + 1}`, 450);
     }
     const sheetText = async () => norm(await page.evaluate(`document.querySelector(${JSON.stringify(SHEET)})?.textContent ?? ''`));
     const title = () => text(`${SHEET} h2`);
