@@ -9,6 +9,7 @@
 import { TRAY_SIZE } from './salePricing.js';
 
 export const CURRENCY = '₱';
+const MINUS = '−';
 
 const money = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const whole = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
@@ -20,9 +21,38 @@ const weekdayLong = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: '
 
 export function formatCurrency(amount) {
   // Round to cents before picking the sign, so a counter passing through
-  // -0.004 on its way up reads ₱0.00 rather than flashing -₱0.00.
+  // -0.004 on its way up reads ₱0.00 rather than flashing −₱0.00.
+  // The sign is the true minus (U+2212), which lines up with the + sign
+  // and is as wide as it, unlike the narrower hyphen.
   const cents = Math.round((amount || 0) * 100);
-  return `${cents < 0 ? '-' : ''}${CURRENCY}${money.format(Math.abs(cents) / 100)}`;
+  return `${cents < 0 ? MINUS : ''}${CURRENCY}${money.format(Math.abs(cents) / 100)}`;
+}
+
+// The hero figure shows cents smaller than pesos, so it needs the string in
+// pieces. Splitting formatCurrency's own output (rather than rounding again)
+// guarantees the pieces always rejoin to exactly what formatCurrency shows.
+export function splitCurrency(amount) {
+  const text = formatCurrency(amount);
+  const dot = text.lastIndexOf('.');
+  const head = text.slice(0, dot);
+  const sign = head.startsWith(MINUS) ? MINUS : '';
+  return { sign, pesos: head.slice(sign.length), cents: text.slice(dot) };
+}
+
+// Money in a ledger row: income reads +, costs read −, and an amount that
+// rounds to nothing carries neither.
+export function formatSigned(amount) {
+  const text = formatCurrency(amount);
+  return Math.round((amount || 0) * 100) > 0 ? `+${text}` : text;
+}
+
+export function formatEggs(n) {
+  return `${formatCount(n)} ${Math.round(n || 0) === 1 ? 'egg' : 'eggs'}`;
+}
+
+// Short chart-axis pesos: ₱500, ₱2.5k, ₱1.5M.
+export function formatTick(value) {
+  return `${value < 0 ? MINUS : ''}${CURRENCY}${compact.format(Math.abs(value)).replace('K', 'k')}`;
 }
 
 export function formatCount(value) {

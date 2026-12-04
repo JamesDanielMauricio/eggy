@@ -1,6 +1,6 @@
 # Egg Farm Ledger: banking-style redesign
 
-Design doc · 4 December 2026 · Status: **draft, waiting for the owner's approval.** A builder check has read it, and its questions are answered in the doc. The owner has decided D1 and D2 (§14).
+Design doc · 4 December 2026 · Status: **approved by the owner (4 December 2026).** A builder check has read it, and its questions are answered in the doc. The owner has decided D1 and D2 (§14).
 
 Every figure in the sketches is made up to show layout. None of them are the farm's numbers.
 

@@ -25,7 +25,7 @@ function utcDate(dateStr) {
   return new Date(Date.UTC(y, m - 1, d));
 }
 
-function addDays(dateStr, days) {
+export function addDays(dateStr, days) {
   const t = utcDate(dateStr);
   t.setUTCDate(t.getUTCDate() + days);
   return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
@@ -78,6 +78,31 @@ export function stepPeriod(granularity, value, delta) {
     return `${Math.floor(months / 12)}-${pad((months % 12) + 1)}`;
   }
   return String(Number(value) + delta);
+}
+
+// First and last date (inclusive) of a period, for fetching its records.
+export function periodRange(granularity, value) {
+  if (granularity === 'daily') return { from: value, to: value };
+  if (granularity === 'weekly') {
+    const from = isoWeekValueToMonday(value);
+    return { from, to: addDays(from, 6) };
+  }
+  if (granularity === 'monthly') {
+    const [y, m] = value.split('-').map(Number);
+    // Day 0 of the next month is the last day of this one (leap years included).
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return { from: `${value}-01`, to: `${value}-${pad(last)}` };
+  }
+  return { from: `${value}-01-01`, to: `${value}-12-31` };
+}
+
+// The period a date falls in, in the same shape the native pickers use —
+// the inverse of periodRange.
+export function periodValueOf(dateStr, granularity) {
+  if (granularity === 'daily') return dateStr;
+  if (granularity === 'weekly') return isoWeekValueOf(dateStr);
+  if (granularity === 'monthly') return dateStr.slice(0, 7);
+  return dateStr.slice(0, 4);
 }
 
 export function getPeriodKey(dateStr, granularity) {

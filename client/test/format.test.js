@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  axisTickFormatter, formatCount, formatCurrency, formatShare, formatShortDate, formatTrays, niceTicks,
+  axisTickFormatter, formatCount, formatCurrency, formatEggs, formatShare, formatShortDate, formatSigned, formatTick, formatTrays,
+  niceTicks, splitCurrency,
 } from '../src/lib/format.js';
 
 test('currency has the peso sign, thousands separators and two decimals', () => {
@@ -10,7 +11,7 @@ test('currency has the peso sign, thousands separators and two decimals', () => 
 });
 
 test('negative amounts put the minus before the peso sign', () => {
-  assert.equal(formatCurrency(-76720), '-₱76,720.00');
+  assert.equal(formatCurrency(-76720), '−₱76,720.00');
 });
 
 test('missing amounts render as zero', () => {
@@ -63,4 +64,31 @@ test('axis ticks stay in full below ten thousand and go compact from there', () 
   const large = axisTickFormatter(12000);
   assert.equal(large(2500), '₱2.5K');
   assert.equal(large(12000), '₱12K');
+});
+
+test('splitCurrency separates sign, pesos and cents for the hero figure', () => {
+  assert.deepEqual(splitCurrency(48230.5), { sign: '', pesos: '₱48,230', cents: '.50' });
+  assert.deepEqual(splitCurrency(-1230.5), { sign: '−', pesos: '₱1,230', cents: '.50' });
+  assert.deepEqual(splitCurrency(-0.004), { sign: '', pesos: '₱0', cents: '.00' });
+});
+
+test('formatSigned marks income with + and costs with −', () => {
+  assert.equal(formatSigned(1240), '+₱1,240.00');
+  assert.equal(formatSigned(-895), '−₱895.00');
+  assert.equal(formatSigned(0.004), '₱0.00');
+});
+
+test('formatEggs counts eggs', () => {
+  assert.equal(formatEggs(1230), '1,230 eggs');
+  assert.equal(formatEggs(1), '1 egg');
+  assert.equal(formatEggs(0), '0 eggs');
+});
+
+test('chart ticks are short pesos', () => {
+  assert.equal(formatTick(20000), '₱20k');
+  assert.equal(formatTick(-5000), '−₱5k');
+  assert.equal(formatTick(2500), '₱2.5k');
+  assert.equal(formatTick(500), '₱500');
+  assert.equal(formatTick(0), '₱0');
+  assert.equal(formatTick(1500000), '₱1.5M');
 });
