@@ -1,0 +1,112 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+Primary user: the farm owner. They mostly open the app to review how the farm
+is doing (sales, costs and profit), often at the end of the day, and they also
+record entries themselves. Other accounts can sign in, but every account shares
+one ledger: there are no roles and no per-user records.
+
+## Product Purpose
+
+A private ledger for one egg farm in the Philippines. It records egg sales,
+farm expenses and daily harvests, tracks sales that are still unpaid (utang),
+and shows profit and how it is trending.
+
+Success means the owner can tell at a glance whether the farm is making money
+and which way it is heading, and can record an entry quickly, without
+scrolling, re-typing or doing arithmetic.
+
+## Positioning
+
+It counts the way this farm sells:
+
+- Eggs move in 30-egg trays plus loose pieces.
+- A sale can be priced per egg, per tray or as a total, and the three stay
+  linked.
+- Eggs come in seven grades: Extra Small, Small, Medium, Large, Extra Large,
+  Jumbo and Reject.
+- Credit sales (utang) don't count as revenue until they are marked paid.
+
+## Operating Context
+
+- An installable phone web app (PWA) that also opens in desktop browsers. The
+  app shell works offline; the data needs a connection.
+- Money is in Philippine pesos (₱). The interface is in English and keeps
+  Filipino words where they are the real words (utang).
+- Customer names live in a sale's free-text note ("Aling Nena", a sari-sari
+  store, a palengke stall). There is no customer list.
+- Ledger shape in the synthetic sample data (unconfirmed for the real farm):
+  - 1 to 2 sales a day, of a few to about 20 trays each.
+  - Feed bought weekly, making up most of the costs.
+  - A harvest logged most days: about 900 to 1,100 eggs with a few dozen
+    rejects.
+
+## Capabilities and Constraints
+
+- **Sales:** egg size, quantity as trays + pcs, price, paid or pending, date
+  and an optional note. Price can be entered per egg, per tray or as a total,
+  and the three stay linked.
+- **Expenses:**
+  - Item is one of Feeds, Fly Trap, Medicines/Vitamins or Others.
+  - Quantity, price per item or total, date and an optional note.
+- **Harvests:** eggs harvested, eggs rejected and the date.
+- **Record actions:**
+  - Sales and expenses can be edited; harvests can't.
+  - Any record can be deleted.
+  - An unpaid sale can be marked paid.
+- **Reporting:**
+  - Net profit, which leaves pending sales out of revenue.
+  - Revenue vs expenses by day, week, month or year.
+  - Totals for any chosen period.
+  - Sales by egg size and expenses by category.
+  - Eggs sold and average harvest.
+- **Stack:** React 19, Vite, Tailwind CSS 4, motion and recharts on the
+  client; Express, Drizzle and Postgres on Vercel for the API. The data model
+  and API stay as they are for UI work.
+- **Sign-in:** a sign-in lasts about 400 days.
+
+## Brand Commitments
+
+- **Name:** "Egg Farm Ledger".
+- **Visual direction:** the standard money-app look, done straight. The
+  owner chose it over three custom directions (Dec 2026).
+- **Quality bar:** it should sit comfortably next to Apple Wallet / Apple Card
+  and GCash / Maya. Those apps' polish is the bar, and their conventions are
+  the template: system font, grouped lists, sheets that slide up, a
+  brand-colour balance card and one-tap quick actions. No quirks smuggled in.
+- **Themes:** light and dark, following the phone's setting.
+- **Old identity:** the earlier cream, barnwood and yolk look is retired and
+  is not a commitment.
+
+## Evidence on Hand
+
+Real farm data lives only in the production database and is never used for
+design work. Design and testing use the synthetic data in
+`.claude/skills/run-eggfarm/mock-api.mjs`. That data isn't real, so its figures
+must never be quoted as the farm's own.
+
+## Product Principles
+
+1. **Profit and its direction lead.** The first screen answers "are we making
+   money, and is it getting better?"
+2. **Recording is fast.** A typical sale takes few taps, needs no scrolling,
+   and carries sensible defaults forward.
+3. **Speak the farm's units.** Use trays + pcs, sizes, ₱ and utang. Never make
+   the owner do the math.
+4. **Owed money is visible but never counted as revenue.**
+5. **It looks like this farm's own tool, not a template.**
+
+## Accessibility & Inclusion
+
+- **Phones in bright light:** earlier design notes in the code say the app is
+  used on phones in bright light (unconfirmed). Keep contrast at WCAG AA or
+  better, with large tap targets.
+- **Input text:** at least 16px, so iOS doesn't zoom in on focus.
+- **Motion:** respect the reduced-motion setting.
