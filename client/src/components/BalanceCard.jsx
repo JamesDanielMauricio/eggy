@@ -25,7 +25,11 @@ export function BalanceCard({ periodName, net, change, revenue, costs, emptyLedg
         {emptyLedger ? (
           <p className="text-footnote font-semibold">No entries yet</p>
         ) : change && (
-          <p className="change-pill rounded-full bg-white/18 px-3 py-1 text-footnote font-semibold">
+          // White at 14%, not the 18% first planned: the white wash lifts
+          // the blue behind the pill's white text, and at 18% that came to
+          // 4.3:1 in light mode, under the 4.5:1 that 13px text needs. At
+          // 14% it's at least 4.6:1 where the gradient is lightest.
+          <p className="change-pill rounded-full bg-white/14 px-3 py-1 text-footnote font-semibold">
             <span aria-hidden="true">{change.text}</span>
             <span className="sr-only">{change.spoken}</span>
           </p>

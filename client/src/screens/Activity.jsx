@@ -61,7 +61,11 @@ export function Activity({ ledger, today, state, onStateChange, onOpenEntry, not
           onChange={(event) => changeQuery(event.target.value)}
           // The browser draws its own × inside a search field. It's hidden so
           // the only clear control is ours, which is a proper 44px button.
-          className="h-11 w-full rounded-[10px] bg-fill pl-9 pr-11 text-body text-label placeholder:text-label-2 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
+          // The hint is the text colour at 60% rather than the secondary
+          // grey other hints use: on this field's grey fill that grey
+          // measured 4.1:1 in light mode, under the 4.5:1 text needs; this
+          // is 5.3:1 (and 6.8:1 in dark), and still reads as a hint.
+          className="h-11 w-full rounded-[10px] bg-fill pl-9 pr-11 text-body text-label placeholder:text-label/60 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
         />
         {query !== '' && (
           <button
