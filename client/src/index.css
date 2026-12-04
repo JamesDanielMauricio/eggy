@@ -159,11 +159,28 @@ html {
   /* Always reserve the scrollbar's width, so the page doesn't shift sideways
      when a screen grows long enough to need one. */
   scrollbar-gutter: stable;
+  /* Scrollbars are the browser's own surface and ship in default greys;
+     this colours the thumb from the palette and follows light and dark. */
+  scrollbar-color: var(--label-3) transparent;
+  /* The text cursor in inputs, the same reason: it inherits from here. */
+  caret-color: var(--tint);
 }
 
 body {
   background: var(--bg);
   color: var(--label);
+}
+
+/* Selected text gets a see-through tint instead of the browser's default
+   highlight, so the text stays readable in both themes. */
+::selection {
+  background: color-mix(in srgb, var(--tint) 30%, transparent);
+}
+
+/* The default underline sits tight against the letters; a little gap keeps
+   descenders (g, y) from being cut through. */
+a {
+  text-underline-offset: 0.15em;
 }
 
 /* Anything that sticks out sideways (a slide-in, a wide chart) makes the
