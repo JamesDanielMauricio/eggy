@@ -37,8 +37,10 @@ export default function LoginPage({ onLoggedIn }) {
         </div>
 
         <form onSubmit={handleSubmit}>
-          {/* An inset list: one rounded surface, a hairline between the rows. */}
-          <div className="divide-y divide-separator rounded-xl bg-surface">
+          {/* An inset list: one rounded surface, a hairline between the rows.
+              The hairline starts where the text starts, as in every other
+              list in the app, so it sits on the password row's inner box. */}
+          <div className="rounded-xl bg-surface">
             <label className="flex min-h-11 items-center gap-3 px-4">
               <span className="w-24 shrink-0 text-body text-label">Username</span>
               {/* Phones capitalise the first letter of a text field by default,
@@ -57,29 +59,31 @@ export default function LoginPage({ onLoggedIn }) {
               />
             </label>
 
-            <div className="flex min-h-11 items-center gap-3 pl-4 pr-1">
-              <label className="flex min-w-0 flex-1 items-center gap-3">
-                <span className="w-24 shrink-0 text-body text-label">Password</span>
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  required
-                  className="min-h-11 min-w-0 flex-1 bg-transparent text-body text-label"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </label>
-              {/* Lets you check what you typed on a phone keyboard before
-                  submitting, instead of retyping after a failed attempt. */}
-              <button
-                type="button"
-                onClick={() => setShowPassword((shown) => !shown)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                aria-pressed={showPassword}
-                className="flex size-11 shrink-0 items-center justify-center rounded-lg text-label-2 hover:text-label"
-              >
-                {showPassword ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
-              </button>
+            <div className="pl-4">
+              <div className="flex min-h-11 items-center gap-3 border-t-[0.5px] border-separator pr-1">
+                <label className="flex min-w-0 flex-1 items-center gap-3">
+                  <span className="w-24 shrink-0 text-body text-label">Password</span>
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    required
+                    className="min-h-11 min-w-0 flex-1 bg-transparent text-body text-label"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                </label>
+                {/* Lets you check what you typed on a phone keyboard before
+                    submitting, instead of retyping after a failed attempt. */}
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((shown) => !shown)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
+                  className="flex size-11 shrink-0 items-center justify-center rounded-lg text-label-2 hover:text-label"
+                >
+                  {showPassword ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
+                </button>
+              </div>
             </div>
           </div>
 
