@@ -1034,6 +1034,26 @@ const sections = {
     await until(`${CONFIRM_TITLE} === 'Discard this harvest?'`);
     await page.click({ text: 'Discard' });
     check('Discard closes it', await until(noDialogOpen));
+
+    // Back-dated entries say which day they went to (spec 7.2), as sales do.
+    const yesterday = addDays(today, -1);
+    const suffix = `· for ${formatShortDate(yesterday)}`;
+    const setDate = (form, value) => page.evaluate(`(() => {
+      const el = document.querySelector(${JSON.stringify(`${form} input[aria-label="Date"]`)});
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(value)});
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await quickAction('Expense', 'New expense');
+    await setDate(EXP, yesterday);
+    await page.click('button[form="expense-form"]');
+    check(`a back-dated expense's toast ends ${suffix}`, await until(`(${TOAST}).startsWith('Expense saved') && (${TOAST}).endsWith(${JSON.stringify(suffix)})`, 5000), await page.evaluate(TOAST));
+    await until(noDialogOpen);
+    await quickAction('Harvest', 'New harvest');
+    await page.type(inField(HAR, 'Harvested pcs'), '9');
+    await setDate(HAR, yesterday);
+    await page.click('button[form="harvest-form"]');
+    check(`a back-dated harvest's toast ends ${suffix}`, await until(`(${TOAST}).startsWith('Harvest saved') && (${TOAST}).endsWith(${JSON.stringify(suffix)})`, 5000), await page.evaluate(TOAST));
+    await until(noDialogOpen);
     await page.mouseAway();
   },
 

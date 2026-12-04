@@ -67,25 +67,27 @@ export function AddSheet({ open, initialKind, ledger, actions, today, onClose })
   const dirtyForms = KINDS.map((option) => option.value).filter((form) => dirty[form]);
   const discardTitle = dirtyForms.length > 1 ? 'Discard these entries?' : `Discard this ${dirtyForms[0] ?? kind}?`;
 
+  // A back-dated entry's toast says which day it went to, so it doesn't seem
+  // lost. Shared by all three kinds of entry.
+  const forDay = (date) => (date === today ? '' : ` · for ${formatShortDate(date)}`);
+
   // Waits for the server: nothing appears in the ledger until it confirms.
   // If it fails, the rejection reaches the form, which shows why.
   async function saveSale(payload) {
     const saved = await actions.addSale(payload);
-    // A back-dated sale says which day it went to, so it doesn't seem lost.
-    const forDay = saved.date === today ? '' : ` · for ${formatShortDate(saved.date)}`;
-    toast(`Sale saved · ${formatCurrency(saleTotal(saved))}${forDay}`);
+    toast(`Sale saved · ${formatCurrency(saleTotal(saved))}${forDay(saved.date)}`);
     onClose();
   }
 
   async function saveExpense(payload) {
     const saved = await actions.addExpense(payload);
-    toast(`Expense saved · ${formatCurrency(expenseTotal(saved))}`);
+    toast(`Expense saved · ${formatCurrency(expenseTotal(saved))}${forDay(saved.date)}`);
     onClose();
   }
 
   async function saveHarvest(payload) {
     const saved = await actions.addHarvest(payload);
-    toast(`Harvest saved · ${formatCount(saved.harvested - saved.rejected)} good eggs`);
+    toast(`Harvest saved · ${formatCount(saved.harvested - saved.rejected)} good eggs${forDay(saved.date)}`);
     onClose();
   }
 
