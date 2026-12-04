@@ -403,6 +403,14 @@ export function BarButton({ children, onClick, type = 'button', form, emphasis =
   );
 }
 
+// Done, for a sheet's top bar: closes the sheet the same careful way its
+// other ways of closing do. A component of its own because useSheet() only
+// reaches the sheet from inside it (see AddSheet's CancelButton).
+export function DoneButton() {
+  const { requestClose } = useSheet();
+  return <BarButton onClick={requestClose} emphasis>Done</BarButton>;
+}
+
 // The height of the part of the screen the owner can see, kept current while
 // the sheet is open. On iPhone the keyboard covers the page instead of
 // shrinking it, so CSS viewport units still count the hidden part;

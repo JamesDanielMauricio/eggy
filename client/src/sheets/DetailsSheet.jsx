@@ -4,7 +4,7 @@ import { Banner } from '../components/Banner';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { KindTile } from '../components/KindTile';
 import { InsetList, ListRow } from '../components/ListGroup';
-import { BarButton, Sheet, useSheet } from '../components/Sheet';
+import { BarButton, DoneButton, Sheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
 import { errorMessage } from '../lib/api';
 import { activityEntries } from '../lib/activity';
@@ -26,13 +26,6 @@ function entryOf(kind, record) {
   const only = { sales: [], expenses: [], harvests: [] };
   only[COLLECTIONS[kind]] = [record];
   return activityEntries(only)[0];
-}
-
-// Done, in the sheet's top bar. A component of its own because useSheet()
-// only reaches the sheet from inside it (see AddSheet's CancelButton).
-function DoneButton() {
-  const { requestClose } = useSheet();
-  return <BarButton onClick={requestClose} emphasis>Done</BarButton>;
 }
 
 // The note is the one value that can be long, so it gets a row of its own:

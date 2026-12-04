@@ -1,5 +1,5 @@
 import { LogOut } from 'lucide-react';
-import { Sheet } from '../components/Sheet';
+import { DoneButton, Sheet } from '../components/Sheet';
 
 // The username's first letter in a grey circle: the account's picture.
 // Decorative, because the text beside it (or the button's label) says who.
@@ -24,10 +24,12 @@ export function AccountButton({ username, onClick }) {
 
 // Who's signed in, and the way out. Only three things, so on phones the
 // sheet is just tall enough for them (fitContent) rather than nearly the
-// whole screen.
+// whole screen. Done in the top bar comes first, so the sheet opens with
+// focus on it rather than on Log out, and a screen reader on a phone finds a
+// control that closes the sheet.
 export function AccountSheet({ open, onClose, username, onLogout }) {
   return (
-    <Sheet open={open} onClose={onClose} title="Account" fitContent>
+    <Sheet open={open} onClose={onClose} title="Account" trailing={<DoneButton />} fitContent>
       <div className="flex flex-col items-center gap-3 pt-6 pb-8 text-center">
         <Initial name={username} className="size-14 text-title3" />
         <p className="text-body">Signed in as <span className="font-semibold">{username}</span></p>

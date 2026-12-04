@@ -349,6 +349,14 @@ const sections = {
 
     await openAccountSheet();
     check('the Account button opens the account sheet', norm(await page.evaluate(`document.querySelector(${JSON.stringify(SHEET)})?.textContent`)).includes('Signed in as demo'));
+    // A dialog opens with focus on its first control. That's Done in the top
+    // bar, rather than Log out, so a keyboard doesn't land on the way out,
+    // and a screen reader finds a control that closes the sheet.
+    const accountFocus = await page.evaluate(`(() => {
+      const el = document.activeElement;
+      return { text: el?.textContent.trim() ?? null, topBar: !!el?.closest(${JSON.stringify(SHEET)}) && !el.closest('.sheet-body') };
+    })()`);
+    check('the account sheet opens with focus on Done in its top bar, not on Log out', accountFocus.text === 'Done' && accountFocus.topBar, JSON.stringify(accountFocus));
     // The account sheet holds three things (the initial, who's signed in and
     // Log out), so its panel is only as tall as they are, instead of filling
     // 92% of the screen with blank space. All three must still be in view.
@@ -385,6 +393,13 @@ const sections = {
     await openAccountSheet();
     await page.evaluate(`document.querySelector(${JSON.stringify(SHEET)}).dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
     check('a click on the backdrop closes the sheet', await until(noDialogOpen));
+
+    await openAccountSheet();
+    const accountDone = await page.evaluate(`[...document.querySelectorAll(${JSON.stringify(`${SHEET} button`)})].some((b) => b.textContent.trim() === 'Done')`);
+    if (accountDone) await page.click({ text: 'Done' });
+    else await page.press('Escape'); // a failed run still closes it
+    check('Done closes the account sheet, and focus goes back to the Account button', accountDone && (await until(noDialogOpen)) && (await page.evaluate(`document.activeElement?.getAttribute('aria-label') === 'Account'`)));
+    await until(noDialogOpen);
 
     await openAccountSheet();
     await page.drag(`${SHEET} .sheet-body`, 0, 200);
