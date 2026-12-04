@@ -19,7 +19,7 @@ const POPOVER_GAP = 8;
 // Quick to start and gentle to land, the same curve as the screen slide.
 const EASE_OUT = [0.22, 1, 0.36, 1];
 
-const HEADER_BUTTON = '-my-2.5 flex min-h-11 shrink-0 items-center justify-center rounded-full text-tint enabled:hover:opacity-70 enabled:active:opacity-50 disabled:opacity-30';
+const HEADER_BUTTON = '-my-2.5 flex min-h-11 shrink-0 items-center justify-center rounded-full text-tint not-aria-disabled:hover:opacity-70 not-aria-disabled:active:opacity-50 aria-disabled:opacity-30';
 
 // Judged in centavos, the way formatCurrency rounds: a net of −0.001 shows
 // as ₱0.00, so it mustn't be called a loss or drawn in the loss colour.
@@ -92,7 +92,10 @@ export function ProfitChart({
           right, instead of being drawn over it.
           The arrow buttons are 44px wide in px, not rem: they hold only an
           icon, which keeps its size as the text grows. In rem they doubled
-          with 200% text, and the group no longer fitted a 360px phone. */}
+          with 200% text, and the group no longer fitted a 360px phone.
+          At the ends they're aria-disabled rather than disabled, and ignore
+          the press: a disabled button drops keyboard focus to the page, so
+          › pressed onto the last period sent the next Tab back to the top. */}
       <div className="flex flex-wrap items-center">
         <h2 className="min-w-0 flex-auto text-title3">{title}</h2>
         <div className="ml-auto flex items-center">
@@ -100,12 +103,12 @@ export function ProfitChart({
             {asTable ? <ChartColumn size={17} aria-hidden="true" /> : <Table2 size={17} aria-hidden="true" />}
             {asTable ? 'Chart' : 'Table'}
           </button>
-          <button type="button" aria-label="Previous period" onClick={onPrev} disabled={!canPrev} className={`${HEADER_BUTTON} w-[44px]`}>
+          <button type="button" aria-label="Previous period" onClick={canPrev ? onPrev : undefined} aria-disabled={!canPrev || undefined} className={`${HEADER_BUTTON} w-[44px]`}>
             <ChevronLeft size={20} aria-hidden="true" />
           </button>
           {/* Pulled into the card's padding so its glyph lines up with the
               right edge of the plot and the tick labels. */}
-          <button type="button" aria-label="Next period" onClick={onNext} disabled={!canNext} className={`${HEADER_BUTTON} -mr-[12px] w-[44px]`}>
+          <button type="button" aria-label="Next period" onClick={canNext ? onNext : undefined} aria-disabled={!canNext || undefined} className={`${HEADER_BUTTON} -mr-[12px] w-[44px]`}>
             <ChevronRight size={20} aria-hidden="true" />
           </button>
         </div>

@@ -1,5 +1,6 @@
 import { Search, X } from 'lucide-react';
 import { useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { ActivityRow } from '../components/ActivityRow';
 import { LargeTitle } from '../components/LargeTitle';
 import { InsetList } from '../components/ListGroup';
@@ -45,7 +46,22 @@ export function Activity({ ledger, today, state, onStateChange, onOpenEntry, not
   // hundreds of rows at once.
   const changeFilter = (next) => onStateChange({ ...state, filter: next, limit: PAGE_SIZE });
   const changeQuery = (next) => onStateChange({ ...state, query: next, limit: PAGE_SIZE });
-  const clearSearch = () => changeQuery('');
+  // Both clear buttons go away with the search they clear, so focus moves to
+  // the field rather than falling to the page.
+  const clearSearch = () => {
+    changeQuery('');
+    searchRef.current?.focus();
+  };
+
+  // Show more hands focus to the first row it brings in, where the owner was
+  // heading. The new rows are drawn at once (flushSync) so there's a row to
+  // focus; and on the last page the button itself goes, which would have
+  // dropped focus to the page.
+  const listRef = useRef(null);
+  function showMore() {
+    flushSync(() => onStateChange({ ...state, limit: limit + PAGE_SIZE }));
+    listRef.current?.querySelectorAll('.activity-row')[limit]?.focus();
+  }
 
   return (
     <>
@@ -71,10 +87,7 @@ export function Activity({ ledger, today, state, onStateChange, onOpenEntry, not
           <button
             type="button"
             aria-label="Clear search"
-            onClick={() => {
-              clearSearch();
-              searchRef.current?.focus();
-            }}
+            onClick={clearSearch}
             className="absolute right-0 top-0 grid size-11 place-items-center text-label-2"
           >
             <X size={17} aria-hidden="true" />
@@ -129,7 +142,7 @@ export function Activity({ ledger, today, state, onStateChange, onOpenEntry, not
           )}
         </div>
       ) : (
-        <>
+        <div ref={listRef}>
           {groups.map((group) => (
             <section key={group.date} className="day-group mt-6">
               {/* The day's net never splits between its sign and the
@@ -148,13 +161,13 @@ export function Activity({ ledger, today, state, onStateChange, onOpenEntry, not
           {hasMore && (
             <button
               type="button"
-              onClick={() => onStateChange({ ...state, limit: limit + PAGE_SIZE })}
+              onClick={showMore}
               className="mt-6 flex min-h-11 w-full items-center justify-center rounded-xl bg-surface text-body text-tint active:bg-fill"
             >
               Show more
             </button>
           )}
-        </>
+        </div>
       )}
     </>
   );

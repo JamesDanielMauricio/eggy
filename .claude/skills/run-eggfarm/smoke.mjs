@@ -895,8 +895,8 @@ const sections = {
     check('tapping the first bar names its month on the card', (await text('.balance-period')) === periodName('monthly', firstBar, today), await text('.balance-period'));
     const firstNet = formatCurrency(periodSummary(L, 'monthly', firstBar).net);
     check("and the hero shows that month's net", (await text(hero)).includes(firstNet), `${await text(hero)} vs ${firstNet}`);
-    const prevDisabled = await page.evaluate(`document.querySelector('button[aria-label="Previous period"]')?.disabled ?? null`);
-    check(`Previous period is ${firstBar === first ? 'disabled at the first month with entries' : 'enabled before it'}`, prevDisabled === (firstBar === first), String(prevDisabled));
+    const prevDisabled = await page.evaluate(`document.querySelector('button[aria-label="Previous period"]')?.getAttribute('aria-disabled') === 'true'`);
+    check(`Previous period is ${firstBar === first ? 'unavailable (aria-disabled) at the first month with entries' : 'available before it'}`, prevDisabled === (firstBar === first), String(prevDisabled));
 
     // The keys move the selection, and focus goes with it.
     await focusPressed();
@@ -909,6 +909,25 @@ const sections = {
     await page.sleep(300);
     check('End presses the current month again', (await pressed()) === month, String(await pressed()));
     check('and focus follows it there', (await focused()) === month, String(await focused()));
+
+    // › pressed from the keyboard onto the current month, the end: it stays
+    // focused and says it's unavailable, and a further press does nothing.
+    // A disabled button drops focus to the page, so the next Tab started
+    // again from the top.
+    const NEXT = 'button[aria-label="Next period"]';
+    await page.click('button[aria-label="Previous period"]');
+    await page.sleep(300);
+    await page.evaluate(`document.querySelector(${JSON.stringify(NEXT)}).focus()`);
+    await page.press('Enter');
+    await page.sleep(300);
+    const atEnd = await page.evaluate(`(() => {
+      const button = document.querySelector(${JSON.stringify(NEXT)});
+      return { focused: document.activeElement === button ? 'Next period' : document.activeElement === document.body ? 'the page' : document.activeElement?.tagName, unavailable: button.getAttribute('aria-disabled'), opacity: getComputedStyle(button).opacity };
+    })()`);
+    check('› pressed onto the current month keeps focus, and says it\'s unavailable, drawn at 30%', (await pressed()) === month && atEnd.focused === 'Next period' && atEnd.unavailable === 'true' && atEnd.opacity === '0.3', JSON.stringify(atEnd));
+    await page.press('Enter');
+    await page.sleep(300);
+    check('and pressing it again there changes nothing', (await pressed()) === month && (await text('.balance-period')) === periodName('monthly', month, today), String(await pressed()));
 
     // Day: a week of bars; Home jumps to the first day with entries.
     await page.click({ text: 'Day' });
@@ -1817,11 +1836,32 @@ const sections = {
     check('the All view with no search has no totals line', !(await exists('.activity-totals')));
     await page.mouseAway();
     await shot('18-activity-all');
+    // Show more, from the keyboard. Focus moves to the first row it brings
+    // in, where the owner was heading. The button goes once the last page is
+    // in, and focus used to fall to the page with it.
     if (E.length > 30) {
-      await page.click({ text: 'Show more' });
+      await page.evaluate(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Show more').focus()`);
+      await page.press('Enter');
       await rowsBecome(Math.min(60, E.length));
     }
     check(`Show more brings it to ${Math.min(60, E.length)} rows`, (await rowCount()) === Math.min(60, E.length), String(await rowCount()));
+    const FOCUSED_ROW = `(() => {
+      const el = document.activeElement;
+      return { row: [...document.querySelectorAll(${JSON.stringify(ROWS)})].indexOf(el) + 1, focused: el === document.body ? 'the page' : el?.textContent.trim().slice(0, 40) };
+    })()`;
+    const afterMore = await page.evaluate(FOCUSED_ROW);
+    check('and focus moves to row 31, the first it brought in', E.length <= 30 || afterMore.row === 31, JSON.stringify(afterMore));
+    // The same from the last page's press, which takes the button away.
+    const SHOW_MORE = `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Show more')`;
+    let lastPress = null;
+    for (let i = 0; i < 10 && (await page.evaluate(`!!${SHOW_MORE}`)); i++) {
+      const before = await rowCount();
+      await page.evaluate(`${SHOW_MORE}.focus()`);
+      await page.press('Enter');
+      await rowsBecome(Math.min(before + 30, E.length));
+      lastPress = { before, ...(await page.evaluate(FOCUSED_ROW)), gone: !(await page.evaluate(`!!${SHOW_MORE}`)) };
+    }
+    check('and from the last page\'s press, which takes Show more away, to the first row it brought in', lastPress === null || (lastPress.gone && lastPress.row === lastPress.before + 1), JSON.stringify(lastPress));
 
     // Ruling R36: a new filter or search starts at the first page again.
     await page.click(chip('sales'));
@@ -1873,6 +1913,9 @@ const sections = {
     await page.click('.empty-state button');
     await rowsBecome(Math.min(30, E.length));
     check('Clear search empties the field', (await searchValue()) === '', String(await searchValue()));
+    // It goes with the empty list it sits in, so focus moves to the field,
+    // as the x sends it, rather than falling to the page.
+    check('and puts focus back in the field', await until(`document.activeElement === document.querySelector(${JSON.stringify(SEARCH)})`), await page.evaluate(`document.activeElement === document.body ? 'the page' : document.activeElement?.tagName`));
     check('and brings the rows back', (await rowCount()) === Math.min(30, E.length), String(await rowCount()));
     check('the clear button goes with the text', !(await exists('button[aria-label="Clear search"]')));
     await page.type(SEARCH, 'zzzz');
