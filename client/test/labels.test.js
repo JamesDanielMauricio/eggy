@@ -21,6 +21,7 @@ test('periodName names the balance card period', () => {
 test('short and long names', () => {
   assert.equal(periodShortName('daily', '2026-12-04'), 'Fri, Dec 4');
   assert.equal(periodShortName('weekly', '2026-W49'), 'Nov 30–Dec 6');
+  assert.equal(periodShortName('weekly', '2026-W01'), 'Dec 29–Jan 4');
   assert.equal(periodShortName('monthly', '2026-12'), 'Dec 2026');
   assert.equal(periodShortName('yearly', '2026'), '2026');
   assert.equal(periodLongName('daily', '2026-12-04'), 'Friday, December 4, 2026');
@@ -35,6 +36,7 @@ test('periodPhrase fits after "No sales"', () => {
   assert.equal(periodPhrase('daily', '2026-12-02', TODAY), 'on Wed, Dec 2');
   assert.equal(periodPhrase('weekly', '2026-W49', TODAY), 'this week');
   assert.equal(periodPhrase('weekly', '2026-W48', TODAY), 'in the week of Nov 23');
+  assert.equal(periodPhrase('weekly', '2026-W01', TODAY), 'in the week of Dec 29, 2025');
   assert.equal(periodPhrase('monthly', '2026-12', TODAY), 'in December 2026');
   assert.equal(periodPhrase('yearly', '2026', TODAY), 'in 2026');
 });

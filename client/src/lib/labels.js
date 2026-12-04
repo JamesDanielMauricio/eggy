@@ -27,13 +27,15 @@ const isSameYearAs = (dateStr, today) => yearOf(dateStr) === yearOf(today);
 // Weekly ranges are written by hand rather than with Intl's formatRange,
 // which separates the dates with thin spaces ("Nov 23 – 29"). Building them
 // from pieces gives the tight "Nov 23–29" the design calls for.
-// Year rule: a range across New Year needs both years to be unambiguous;
-// otherwise the year is only shown when `today` is given and differs.
+// Year rule: with a `today`, a range across New Year shows both years to be
+// unambiguous; without one (short names) no year is ever shown, so it reads
+// "Dec 29–Jan 4". Otherwise the year is only shown when it differs from
+// today's.
 function weekRange(value, today) {
   const { from, to } = periodRange('weekly', value);
   const start = parseDateLocal(from);
   const end = parseDateLocal(to);
-  if (start.getFullYear() !== end.getFullYear()) {
+  if (today && start.getFullYear() !== end.getFullYear()) {
     return `${monthDayYear.format(start)}${EN_DASH}${monthDayYear.format(end)}`;
   }
   const sameMonth = start.getMonth() === end.getMonth();
