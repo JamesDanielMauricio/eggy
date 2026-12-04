@@ -252,6 +252,31 @@ const sections = {
 
     check('the toast region is ready', await exists('[role="status"]'));
 
+    // The scroll-edge fade: from the screen's bottom edge to just above the
+    // bar, in the page's own ground colour, under the bar and over the page,
+    // across the whole width, and never in the way of a tap.
+    const fade = await page.evaluate(`(() => {
+      const el = document.querySelector('.scroll-edge-fade');
+      const nav = document.querySelector(${JSON.stringify(TABS)});
+      if (!el || !nav) return null;
+      const f = el.getBoundingClientRect();
+      const n = nav.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      return {
+        bottom: Math.round(innerHeight - f.bottom),
+        above: Math.round(n.top - f.top),
+        fullWidth: Math.round(f.width) === document.documentElement.clientWidth,
+        under: Number(style.zIndex) < Number(getComputedStyle(nav).zIndex),
+        taps: style.pointerEvents,
+        ground: style.backgroundImage.includes(getComputedStyle(document.body).backgroundColor),
+      };
+    })()`);
+    check(
+      'a ground-colour fade runs from the screen\'s bottom edge to just above the bar, under it, letting taps through',
+      !!fade && fade.bottom === 0 && fade.above > 0 && fade.above <= 16 && fade.fullWidth && fade.under && fade.taps === 'none' && fade.ground,
+      JSON.stringify(fade),
+    );
+
     // The first load fails (no signal), and the owner switches away and comes
     // back. The app reloads the ledger on its return. Until a load has really
     // succeeded, that reload must show the loading skeleton and then the

@@ -29,32 +29,57 @@ export function TabBar({ tab, onOverview, onActivity, onAdd }) {
   // pressed or focused; the bar sits outside it now, so it does the same.
   const present = useIsPresent();
   return createPortal(
-    <nav
-      aria-label="Tabs"
-      inert={!present}
-      className="fixed inset-x-4 z-30 mx-auto grid grid-cols-3 items-center rounded-full border-[0.5px] border-separator bg-surface/80 px-2 shadow-[0_4px_16px_rgba(0,0,0,0.08)] backdrop-blur-xl md:max-w-[400px]"
-      style={{ bottom: TAB_BAR_BOTTOM, minHeight: TAB_BAR_HEIGHT }}
-    >
-      <TabLink href="/" label="Overview" icon={Wallet} current={tab === 'overview'} onSelect={onOverview} />
-      {/* The + is 56px in px, not rem: it holds only an icon, which keeps
-          its size when the phone's text gets larger. In rem it doubled with
-          200% text and spread over the "Overview" and "Activity" labels.
-          Its soft blue shadow is for light mode only, like the balance
-          card's: on the dark bar a blue shadow reads as a glow, so there it
-          lifts the button with a plain dark shadow instead. */}
-      <div className="flex justify-center">
-        <button
-          type="button"
-          aria-label="Add entry"
-          onClick={onAdd}
-          className="flex size-[56px] items-center justify-center rounded-full bg-brand text-white shadow-[0_4px_12px_rgba(10,91,216,0.35)] hover:brightness-110 active:brightness-90 dark:shadow-[0_4px_12px_rgba(0,0,0,0.5)]"
-        >
-          <Plus size={24} aria-hidden="true" />
-        </button>
-      </div>
-      <TabLink href="#activity" label="Activity" icon={List} current={tab === 'activity'} onSelect={onActivity} />
-    </nav>,
+    <>
+      <ScrollEdgeFade />
+      <nav
+        aria-label="Tabs"
+        inert={!present}
+        className="fixed inset-x-4 z-30 mx-auto grid grid-cols-3 items-center rounded-full border-[0.5px] border-separator bg-surface/80 px-2 shadow-[0_4px_16px_rgba(0,0,0,0.08)] backdrop-blur-xl md:max-w-[400px]"
+        style={{ bottom: TAB_BAR_BOTTOM, minHeight: TAB_BAR_HEIGHT }}
+      >
+        <TabLink href="/" label="Overview" icon={Wallet} current={tab === 'overview'} onSelect={onOverview} />
+        {/* The + is 56px in px, not rem: it holds only an icon, which keeps
+            its size when the phone's text gets larger. In rem it doubled with
+            200% text and spread over the "Overview" and "Activity" labels.
+            Its soft blue shadow is for light mode only, like the balance
+            card's: on the dark bar a blue shadow reads as a glow, so there it
+            lifts the button with a plain dark shadow instead. */}
+        <div className="flex justify-center">
+          <button
+            type="button"
+            aria-label="Add entry"
+            onClick={onAdd}
+            className="flex size-[56px] items-center justify-center rounded-full bg-brand text-white shadow-[0_4px_12px_rgba(10,91,216,0.35)] hover:brightness-110 active:brightness-90 dark:shadow-[0_4px_12px_rgba(0,0,0,0.5)]"
+          >
+            <Plus size={24} aria-hidden="true" />
+          </button>
+        </div>
+        <TabLink href="#activity" label="Activity" icon={List} current={tab === 'activity'} onSelect={onActivity} />
+      </nav>
+    </>,
     document.body,
+  );
+}
+
+// The scroll-edge effect under the floating bar: towards the bottom of the
+// screen the page fades into its own ground colour, so whatever scrolls
+// under and beside the bar is calmed instead of showing as crisp fragments
+// around it. Solid from the screen's edge up to the bar's middle (the strip
+// it floats over, the home indicator's included, and the text beside its
+// rounded ends), then thinning to nothing just above it. It sits over the
+// page and under the bar (z-20, the compact title bar's layer at the top),
+// at every width, and lets every tap through. The loading skeleton draws it
+// too, so it's already in place when the real bar arrives.
+export function ScrollEdgeFade() {
+  return (
+    <div
+      aria-hidden="true"
+      className="scroll-edge-fade pointer-events-none fixed inset-x-0 bottom-0 z-20"
+      style={{
+        height: `calc(${TAB_BAR_BOTTOM} + ${TAB_BAR_HEIGHT} + 0.75rem)`,
+        background: `linear-gradient(to top, var(--bg) calc(${TAB_BAR_BOTTOM} + ${TAB_BAR_HEIGHT} / 2), transparent)`,
+      }}
+    />
   );
 }
 

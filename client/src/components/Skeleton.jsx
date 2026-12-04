@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import { OVERVIEW_COLUMN, OVERVIEW_GRID, OVERVIEW_WIDE_WIDTH } from '../screens/Overview';
-import { TAB_BAR_BOTTOM, TAB_BAR_CLEARANCE, TAB_BAR_HEIGHT } from './TabBar';
+import { ScrollEdgeFade, TAB_BAR_BOTTOM, TAB_BAR_CLEARANCE, TAB_BAR_HEIGHT } from './TabBar';
 
 const BLOCK = 'bg-fill motion-safe:animate-pulse';
 
@@ -59,17 +59,22 @@ export function OverviewSkeleton() {
           It's drawn into <body> like the real bar (see TabBar), so the two
           sit in exactly the same place and the swap can't be seen. Outside
           the busy region now, so it's hidden from screen readers itself. The
-          smoke test finds it by its class. */}
+          smoke test finds it by its class. The fade under it is the real
+          bar's too, so nothing changes at the bottom of the screen when the
+          Overview arrives. */}
       {createPortal(
-        <div
-          aria-hidden="true"
-          className="tab-bar-outline fixed inset-x-4 z-30 mx-auto grid grid-cols-3 items-center justify-items-center rounded-full border-[0.5px] border-separator bg-surface/80 px-2 md:max-w-[400px]"
-          style={{ bottom: TAB_BAR_BOTTOM, minHeight: TAB_BAR_HEIGHT }}
-        >
-          <div className={`${BLOCK} size-6 rounded-md`} />
-          <div className={`${BLOCK} size-14 rounded-full`} />
-          <div className={`${BLOCK} size-6 rounded-md`} />
-        </div>,
+        <>
+          <ScrollEdgeFade />
+          <div
+            aria-hidden="true"
+            className="tab-bar-outline fixed inset-x-4 z-30 mx-auto grid grid-cols-3 items-center justify-items-center rounded-full border-[0.5px] border-separator bg-surface/80 px-2 md:max-w-[400px]"
+            style={{ bottom: TAB_BAR_BOTTOM, minHeight: TAB_BAR_HEIGHT }}
+          >
+            <div className={`${BLOCK} size-6 rounded-md`} />
+            <div className={`${BLOCK} size-14 rounded-full`} />
+            <div className={`${BLOCK} size-6 rounded-md`} />
+          </div>
+        </>,
         document.body,
       )}
     </div>
