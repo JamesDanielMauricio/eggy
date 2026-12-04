@@ -166,6 +166,13 @@ export function Sheet({ open, onClose, title, leading, trailing, dirty = false, 
   // browser forced it, as above.
   function handleNativeClose(event) {
     if (event.target !== dialogRef.current) return;
+    // The browser announces a close (this event) a moment after it happens,
+    // not at once: on a slow phone, as much as half a second later. If the
+    // sheet has opened again in between, as when + is tapped the instant a
+    // sheet finishes leaving, the announcement is about the close before
+    // (handleExitComplete's), and the dialog is open again now. Treating it
+    // as news would close the sheet the owner has just opened.
+    if (dialogRef.current.open) return;
     const focused = focusBeforeForcedClose.current;
     focusBeforeForcedClose.current = null;
     if (open && busy) {

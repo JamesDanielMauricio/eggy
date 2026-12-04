@@ -27,8 +27,13 @@ export function ConfirmDialog({ open, title, message, confirmLabel, cancelLabel 
     onCancel();
   }
 
-  // A close the app didn't ask for counts as cancelling.
+  // A close the app didn't ask for counts as cancelling. The browser
+  // announces a close (this event) a moment after it happens, so if the
+  // dialog has been opened again in between (Keep editing, then Cancel again
+  // straight away), the announcement is about the close the app asked for,
+  // and the question asked again stays up.
   function handleClose() {
+    if (dialogRef.current.open) return;
     if (open) onCancel();
   }
 
