@@ -143,6 +143,15 @@ const sections = {
     await page.goto(`${mock.url}/`);
     await page.waitFor({ text: 'Sign in' });
     await shot('01-login');
+    check('the sign-in title reads Egg Farm Ledger', (await text('h1')) === 'Egg Farm Ledger', await text('h1'));
+    check("the sign-in screen says Sign in to the farm's ledger", norm(await page.evaluate('document.body.innerText')).includes("Sign in to the farm's ledger"));
+    const fields = await page.evaluate(`(() => {
+      const toggle = document.querySelector('button[aria-label="Show password"]')?.getBoundingClientRect();
+      const input = document.querySelector('input[autocomplete="username"]');
+      return { w: toggle?.width ?? 0, h: toggle?.height ?? 0, font: input ? parseFloat(getComputedStyle(input).fontSize) : 0 };
+    })()`);
+    check('the show-password button is at least 44x44', fields.w >= 44 && fields.h >= 44, `${fields.w}x${fields.h}`);
+    check('the username input text is at least 16px', fields.font >= 16, `${fields.font}px`);
     await page.type('input[autocomplete="username"]', 'demo');
     await page.type('input[autocomplete="current-password"]', 'wrong');
     await page.click('button[aria-label="Show password"]');
@@ -150,6 +159,7 @@ const sections = {
     await page.click('button[type="submit"]');
     await page.waitFor({ text: 'Wrong username or password' });
     check('a wrong password is rejected', true);
+    check('the error says Wrong username or password.', (await text('[role="alert"]')).includes('Wrong username or password.'), await text('[role="alert"]'));
     await page.type('input[autocomplete="current-password"]', 'demo');
     await watchTabBar();
     await page.click('button[type="submit"]');
