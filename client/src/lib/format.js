@@ -38,6 +38,21 @@ export function splitCurrency(amount) {
   return { sign, pesos: head.slice(sign.length), cents: text.slice(dot) };
 }
 
+// A money field's text as it reads while the field isn't being typed in:
+// grouped in thousands with two decimals, the way formatCurrency writes
+// money ("1580" reads "1,580.00"), minus the ₱, which the field draws
+// itself. Only a plain amount is rewritten (digits, at most one point and at
+// most two decimals). Anything else, such as "12.345" or a stray letter,
+// comes back exactly as typed, so the field never shows a different number
+// from the one Save will check and send. The pesos are grouped from the
+// digits themselves (as a BigInt, never a float), so no digit of a long
+// amount can change on the way.
+export function formatAmountInput(text) {
+  const match = /^(\d*)(?:\.(\d{0,2}))?$/.exec(text);
+  if (!match || !/\d/.test(text)) return text;
+  return `${whole.format(BigInt(match[1] || '0'))}.${(match[2] ?? '').padEnd(2, '0')}`;
+}
+
 // Money in a ledger row: income reads +, costs read −, and an amount that
 // rounds to nothing carries neither.
 export function formatSigned(amount) {

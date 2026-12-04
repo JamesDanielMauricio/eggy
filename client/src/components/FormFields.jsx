@@ -1,6 +1,6 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
-import { CURRENCY } from '../lib/format';
+import { CURRENCY, formatAmountInput } from '../lib/format';
 import { periodName } from '../lib/labels';
 
 // The building blocks of the entry forms, laid out like an iPhone settings
@@ -140,7 +140,12 @@ export function NumberRow({ label, value, onChange, inputRef, invalid, described
 }
 
 // An amount in pesos, right-aligned, with the ₱ in front of it. The phone
-// shows its number pad with a decimal point (inputMode="decimal").
+// shows its number pad with a decimal point (inputMode="decimal"). Away from
+// the field, the amount reads the way the app writes money everywhere else,
+// grouped in thousands ("1,580.00"); while it has focus, it shows the plain
+// digits being typed ("1580.00"). The form only ever holds the plain digits:
+// commas typed or pasted in ("1,580.00") are dropped as they arrive, so the
+// linked prices and the checks on Save read the number as they always have.
 export function MoneyRow({ label, value, onChange, inputRef, invalid, describedBy }) {
   return (
     <Row>
@@ -152,7 +157,8 @@ export function MoneyRow({ label, value, onChange, inputRef, invalid, describedB
         prefix={CURRENCY}
         placeholder="0.00"
         value={value}
-        onChange={onChange}
+        restingValue={formatAmountInput(value)}
+        onChange={(text) => onChange(text.replaceAll(',', ''))}
         invalid={invalid}
         describedBy={describedBy}
       />
@@ -170,14 +176,37 @@ export function MoneyRow({ label, value, onChange, inputRef, invalid, describedB
 // as the trays field), and its focus ring isn't a sliver around one digit.
 // Past the cap, the copy is cut off and the field scrolls its text.
 // The -mr-1 lines the text (not the field's padding) up with other rows.
-function FitInput({ inputRef, label, inputMode, prefix = '', placeholder, value, onChange, invalid, describedBy }) {
+//
+// `restingValue` is what the field shows while it doesn't have focus (a
+// money field's grouped amount); with focus it shows `value`, the text
+// being typed. Fields without one show `value` either way.
+function FitInput({ inputRef, label, inputMode, prefix = '', placeholder, value, restingValue = value, onChange, invalid, describedBy }) {
+  const [editing, setEditing] = useState(false);
+  const shown = editing ? value : restingValue;
+
+  // Focus switches the field to the plain text at once: it's written into
+  // the field here, not a moment later when React draws again, so whatever
+  // comes next (a tap placing the cursor, a select-all) happens on the text
+  // that will be edited. React then draws that same text, so it has nothing
+  // to change. If the whole amount was already selected (Tab selects it),
+  // the plain text is selected in its place.
+  function startEditing(event) {
+    const field = event.currentTarget;
+    if (field.value !== value) {
+      const wholeSelected = field.selectionStart === 0 && field.selectionEnd === field.value.length;
+      field.value = value;
+      if (wholeSelected) field.select();
+    }
+    setEditing(true);
+  }
+
   return (
     <span className="relative -mr-1 ml-auto block max-w-40 min-w-0">
       <span
         aria-hidden="true"
         className={`invisible block overflow-hidden px-1 py-1 text-body whitespace-pre tabular-nums ${prefix ? '' : 'min-w-12'}`}
       >
-        {prefix}{value || placeholder}
+        {prefix}{shown || placeholder}
       </span>
       {prefix && (
         // Grey with the placeholder, so an empty field reads "₱0.00" as one hint.
@@ -197,7 +226,9 @@ function FitInput({ inputRef, label, inputMode, prefix = '', placeholder, value,
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
         placeholder={placeholder}
-        value={value}
+        value={shown}
+        onFocus={startEditing}
+        onBlur={() => setEditing(false)}
         onChange={(event) => onChange(event.target.value)}
         className={`${FIELD} absolute inset-0 size-full px-1 text-right tabular-nums`}
       />

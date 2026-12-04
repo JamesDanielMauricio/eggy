@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  formatCount, formatCurrency, formatEggs, formatShare, formatShortDate, formatSigned, formatTick, formatTrays,
-  splitCurrency,
+  formatAmountInput, formatCount, formatCurrency, formatEggs, formatShare, formatShortDate, formatSigned, formatTick,
+  formatTrays, splitCurrency,
 } from '../src/lib/format.js';
 
 test('currency has the peso sign, thousands separators and two decimals', () => {
@@ -72,4 +72,26 @@ test('chart ticks are short pesos', () => {
   assert.equal(formatTick(500), '₱500');
   assert.equal(formatTick(0), '₱0');
   assert.equal(formatTick(1500000), '₱1.5M');
+});
+
+test('a money field at rest reads like formatCurrency, without the peso sign', () => {
+  assert.equal(formatAmountInput('1580.00'), '1,580.00');
+  assert.equal(formatAmountInput('1580'), '1,580.00');
+  assert.equal(formatAmountInput('1580.5'), '1,580.50');
+  assert.equal(formatAmountInput('1234567.89'), '1,234,567.89');
+  assert.equal(formatAmountInput('.5'), '0.50');
+  assert.equal(formatAmountInput('5.'), '5.00');
+  assert.equal(formatAmountInput('0'), '0.00');
+  assert.equal(formatAmountInput('007'), '7.00');
+  // Grouped from the digits, so a long amount keeps every one of them.
+  assert.equal(formatAmountInput('12345678901234567890.12'), '12,345,678,901,234,567,890.12');
+});
+
+test('a money field at rest leaves anything but a plain amount as typed', () => {
+  assert.equal(formatAmountInput(''), '');
+  assert.equal(formatAmountInput('.'), '.');
+  assert.equal(formatAmountInput('12.345'), '12.345');
+  assert.equal(formatAmountInput('12a'), '12a');
+  assert.equal(formatAmountInput('-5'), '-5');
+  assert.equal(formatAmountInput('1.2.3'), '1.2.3');
 });

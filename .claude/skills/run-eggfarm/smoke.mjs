@@ -13,7 +13,7 @@ import path from 'node:path';
 import { launch } from './cdp.mjs';
 import { DEFAULT_DIST, startMockApi } from './mock-api.mjs';
 import { addDays, getPeriodDefaultValue, getTodayLocal, stepPeriod } from '../../../client/src/lib/periods.js';
-import { formatCurrency, formatEggs, formatShortDate, formatSigned, formatTrays } from '../../../client/src/lib/format.js';
+import { formatAmountInput, formatCurrency, formatEggs, formatShortDate, formatSigned, formatTrays } from '../../../client/src/lib/format.js';
 import { lastExpenseDefaults, lastPerItem, lastPerTray, lastSaleDefaults } from '../../../client/src/lib/carryOver.js';
 import { salePrices } from '../../../client/src/lib/salePricing.js';
 import { periodLongName, periodName, periodShortName } from '../../../client/src/lib/labels.js';
@@ -684,7 +684,7 @@ const sections = {
     check('the + button opens the New sale sheet', await openSheet(), await text(`${SHEET} h2`));
     check('it starts on Sale', await exists('input[name="entry-type"][value="sale"]:checked'));
     check(`the size is the last sale's (${size})`, await exists(`${FORM} input[name="egg-size"][value="${size}"]:checked`));
-    check(`Per tray carries over that size's last price (${perTray})`, (await valueOf('Per tray')) === perTray, await valueOf('Per tray'));
+    check(`Per tray carries over that size's last price (${formatAmountInput(perTray)})`, (await valueOf('Per tray')) === formatAmountInput(perTray), await valueOf('Per tray'));
     const saleHint = await page.evaluate(`document.querySelector(${JSON.stringify(field('Note'))})?.placeholder`);
     check('the sale\'s note hints at the customer', saleHint === 'Customer or note', saleHint);
     const fit = await page.evaluate(`(() => {
@@ -744,14 +744,14 @@ const sections = {
     await page.type(field('Loose pcs'), '5');
     check('10 trays and 5 pcs read = 305 eggs', (await text(`${FORM} .qty-total`)) === '= 305 eggs', await text(`${FORM} .qty-total`));
     const total305 = (Number(perTray) * 305 / 30).toFixed(2);
-    check(`Total follows the carried-over price (${total305})`, (await valueOf('Total')) === total305, await valueOf('Total'));
+    check(`Total follows the carried-over price (${formatAmountInput(total305)})`, (await valueOf('Total')) === formatAmountInput(total305), await valueOf('Total'));
     const other = EGG_SIZES.find((s) => s !== size && lastPerTray(L0.sales, s) !== '');
     await page.click(sizeSegment(other));
-    check(`choosing ${other} carries its last price over (${lastPerTray(L0.sales, other)})`, (await valueOf('Per tray')) === lastPerTray(L0.sales, other), await valueOf('Per tray'));
+    check(`choosing ${other} carries its last price over (${formatAmountInput(lastPerTray(L0.sales, other))})`, (await valueOf('Per tray')) === formatAmountInput(lastPerTray(L0.sales, other)), await valueOf('Per tray'));
     await page.type(field('Per tray'), '230');
     const third = EGG_SIZES.find((s) => s !== size && s !== other);
     await page.click(sizeSegment(third));
-    check(`a typed price stays when the size changes (to ${third})`, (await valueOf('Per tray')) === '230', await valueOf('Per tray'));
+    check(`a typed price stays when the size changes (to ${third}), reading 230.00 away from the field`, (await valueOf('Per tray')) === '230.00', await valueOf('Per tray'));
 
     // Paid.
     const SWITCH = `${FORM} input[role="switch"]`;
@@ -815,7 +815,7 @@ const sections = {
     // sale. The hook behind the form refuses a second save while one runs,
     // with an error, so an error flashing up in the closing sheet would mean
     // the second tap got through to it: the form must stop it first.
-    check('a reopened sheet starts clean', (await openSheet()) && (await valueOf('Trays')) === '' && (await valueOf('Per tray')) === perTray, `Trays "${await valueOf('Trays')}", Per tray ${await valueOf('Per tray')}`);
+    check('a reopened sheet starts clean', (await openSheet()) && (await valueOf('Trays')) === '' && (await valueOf('Per tray')) === formatAmountInput(perTray), `Trays "${await valueOf('Trays')}", Per tray ${await valueOf('Per tray')}`);
     await page.type(field('Trays'), '2');
     await page.evaluate(`(() => {
       const sheet = document.querySelector(${JSON.stringify(SHEET)});
@@ -970,7 +970,7 @@ const sections = {
     check(`the item is the last expense's (${item})`, await exists(`${EXP} input[name="expense-item"][value="${item}"]:checked`));
     check('the quantity starts at 1', (await valueIn(EXP, 'Quantity')) === '1', await valueIn(EXP, 'Quantity'));
     const perItem = lastPerItem(L0.expenses, item);
-    check(`Per item carries over that item's last price (${perItem})`, (await valueIn(EXP, 'Per item')) === perItem, await valueIn(EXP, 'Per item'));
+    check(`Per item carries over that item's last price, grouped (${formatAmountInput(perItem)})`, (await valueIn(EXP, 'Per item')) === formatAmountInput(perItem), await valueIn(EXP, 'Per item'));
     const expenseHint = await page.evaluate(`document.querySelector(${JSON.stringify(inField(EXP, 'Note'))})?.placeholder`);
     check('the expense\'s note hints at the supplier, not a customer', expenseHint === 'Supplier or note', expenseHint);
     await shot('16-add-expense');
@@ -982,7 +982,18 @@ const sections = {
     await page.type(inField(EXP, 'Total'), '500');
     check('typing 500 in Total sets Per item to 250.00', (await valueIn(EXP, 'Per item')) === '250.00', await valueIn(EXP, 'Per item'));
     await page.type(inField(EXP, 'Quantity'), '4');
-    check('changing the quantity recomputes Total from Per item (1000.00)', (await valueIn(EXP, 'Total')) === '1000.00', await valueIn(EXP, 'Total'));
+    check('changing the quantity recomputes Total from Per item (1,000.00)', (await valueIn(EXP, 'Total')) === '1,000.00', await valueIn(EXP, 'Total'));
+    // Away from a money field its amount is grouped; with focus it's the
+    // plain digits to type over. Commas typed or pasted in are dropped, so a
+    // pasted "1,580.00" is still a price the linking and Save can read.
+    const focusedTotal = await page.evaluate(`(() => { const el = document.querySelector(${JSON.stringify(inField(EXP, 'Total'))}); el.focus(); return el.value; })()`);
+    check('focusing Total shows the plain digits to type (1000.00)', focusedTotal === '1000.00', focusedTotal);
+    await page.type(inField(EXP, 'Per item'), '1,580.00');
+    check('a pasted 1,580.00 is kept as the price 1580.00', (await valueIn(EXP, 'Per item')) === '1580.00', await valueIn(EXP, 'Per item'));
+    check('and Total follows it, grouped away from the field (6,320.00)', (await valueIn(EXP, 'Total')) === '6,320.00', await valueIn(EXP, 'Total'));
+    await page.press('Tab');
+    const tabbed = await page.evaluate(`(() => { const el = document.activeElement; return { label: el.getAttribute('aria-label'), value: el.value, start: el.selectionStart, end: el.selectionEnd }; })()`);
+    check('Tab into Total selects its plain digits, ready to type over', tabbed.label === 'Total' && tabbed.value === '6320.00' && tabbed.start === 0 && tabbed.end === 7, JSON.stringify(tabbed));
 
     // Validation: first rule broken, focus on its field.
     await page.type(inField(EXP, 'Quantity'), '0');
@@ -1363,9 +1374,14 @@ const sections = {
     // and another saved), so the row is found again.
     rows = await showFilter('all');
     await openRow(rows.slice(0, 30).findIndex((e) => e.kind === 'sale' && !e.pending));
+    const amountShown = await text('.details-amount');
     await pressButton('Edit');
     check('Edit opens the Edit sale form', await sheetTitleIs('Edit sale'), await title());
     check('with no entry-type segments', !(await exists('input[name="entry-type"]')));
+    // Its prices read the way money reads everywhere: the total as the
+    // details showed it, grouped in thousands.
+    const editTotal = await page.evaluate(`document.querySelector('#edit-form input[aria-label="Total"]')?.value ?? null`);
+    check('its Total reads as the details showed the amount, grouped', editTotal !== null && `₱${editTotal}` === amountShown.replace(/^[+−]/, ''), `${editTotal} vs ${amountShown}`);
     await page.type('#edit-form input[aria-label="Note"]', 'Thrown away');
     await pressButton('Cancel');
     check('Cancel with changes asks Discard your changes?', await until(`document.querySelector(${JSON.stringify(`${CONFIRM} h2`)})?.textContent === 'Discard your changes?'`, 3000));
