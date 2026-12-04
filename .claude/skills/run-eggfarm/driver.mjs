@@ -46,9 +46,6 @@ function splitFirst(str) {
 
 const mock = argv.includes('--no-mock') ? null : await startMockApi({ latency: Number(flag('latency', 0)) });
 const page = await launch({ width: Number(flag('width', 390)), height: Number(flag('height', 844)) });
-// Pin light + no-preference up front: otherwise headless Edge/Chrome follow
-// the host OS theme, and the same script would give different results per machine.
-await page.setMedia({});
 if (mock) console.log(`mock API ${mock.url} · ${mock.counts.sales} sales · screenshots → ${outDir}`);
 
 // Each command gets the rest of its line as one raw string.
@@ -60,7 +57,9 @@ const commands = {
     await page.type('input[autocomplete="username"]', user);
     await page.type('input[autocomplete="current-password"]', pass);
     await page.click('button[type="submit"]');
-    await page.waitFor('.eggy-number'); // animated figures only render once data has loaded
+    // Only the loaded app has the tab bar: the loading skeleton draws its
+    // stand-in as a plain div, so this waits for real data.
+    await page.waitFor('nav[aria-label="Tabs"]');
     await page.mouseAway();
   },
   'login-cookie': async () => page.setLoginCookie(),
@@ -73,6 +72,10 @@ const commands = {
     const [n, text] = splitFirst(more);
     await page.type(selector, text, Number(n));
   },
+  // Escape, Enter, Tab, ArrowLeft, ArrowRight, Home or End.
+  press: async (rest) => page.press(rest),
+  // The phone's Back button, then a moment for the app to react.
+  back: async () => { await page.evaluate('history.back()'); await page.sleep(300); },
   scroll: async (rest) => page.scrollTo(rest),
   'scroll-to': async (rest) => page.evaluate(`document.querySelector(${JSON.stringify(rest)}).scrollIntoView({ block: 'center', behavior: 'instant' })`),
   sleep: async (rest) => page.sleep(Number(rest)),

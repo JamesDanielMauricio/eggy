@@ -1,0 +1,171 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { CircleAlert, LoaderCircle, RefreshCw } from 'lucide-react';
+import { useLedger } from '../lib/useLedger';
+import { getPeriodDefaultValue, getTodayLocal } from '../lib/periods';
+import { Banner } from '../components/Banner';
+import { OverviewSkeleton } from '../components/Skeleton';
+import { TAB_BAR_CLEARANCE, TabBar } from '../components/TabBar';
+import { ToastProvider } from '../components/Toast';
+import { AccountButton, AccountSheet } from '../sheets/AccountSheet';
+import { Activity } from './Activity';
+import { Overview } from './Overview';
+
+// The tab lives in the address: #activity is Activity, anything else is
+// the Overview. So a reload stays on the same tab, and the phone's Back
+// button can move between them.
+const tabFromHash = () => (window.location.hash === '#activity' ? 'activity' : 'overview');
+
+// The signed-in app: the ledger, the two tabs, the sheets over them, and
+// what to show while the ledger loads or when loading fails.
+export function AppShell({ username, onLogout, initialLedger }) {
+  const ledger = useLedger(initialLedger);
+  const [tab, setTab] = useState(tabFromHash);
+  // Each tab's settings live here rather than in the tab, so they survive
+  // switching away and back while the app is open.
+  const [overview, setOverview] = useState(() => {
+    const thisMonth = getPeriodDefaultValue('monthly');
+    return { granularity: 'monthly', selected: thisMonth, windowEnd: thisMonth, view: 'chart' };
+  });
+  const [activity, setActivity] = useState({ filter: 'all', query: '', limit: 30 });
+  // null, { type: 'add', kind }, { type: 'details', key } or { type: 'account' }.
+  // One value, so only one sheet can ever be open.
+  const [sheet, setSheet] = useState(null);
+  // Worked out on every render rather than once, so an app left open past
+  // midnight moves on to the new day.
+  const today = getTodayLocal();
+
+  // Back and Forward between the tabs change the hash, so following it is
+  // all that's needed. (pushState and replaceState don't fire hashchange;
+  // showActivity and showOverview set the tab themselves.)
+  useEffect(() => {
+    const followHash = () => setTab(tabFromHash());
+    window.addEventListener('hashchange', followHash);
+    return () => window.removeEventListener('hashchange', followHash);
+  }, []);
+
+  // The tabs share the page's scroll position, so each switch starts the new
+  // tab at its top. Switches are instant, so this runs before the browser
+  // paints the new tab rather than after.
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [tab]);
+
+  // Going to Activity adds a history entry, so Back returns to the Overview.
+  function showActivity() {
+    if (tab === 'activity') return;
+    history.pushState({ tab: 'activity' }, '', '#activity');
+    setTab('activity');
+  }
+
+  // Coming back to the Overview steps back over that entry instead of adding
+  // a new one. Adding one would leave Overview → Activity → Overview in the
+  // history, and Back would then reopen the tab the owner had just left. If
+  // the app was opened straight on #activity there's no entry to step back
+  // over (Back would leave the app), so the address is rewritten in place.
+  function showOverview() {
+    if (tab === 'overview') return;
+    if (history.state?.tab === 'activity') {
+      history.back(); // the hashchange that follows switches the tab
+    } else {
+      history.replaceState(null, '', window.location.pathname);
+      setTab('overview');
+    }
+  }
+
+  const closeSheet = () => setSheet(null);
+
+  // Whether a load has ever succeeded. That decides how a failure looks: a
+  // full-screen error when there's nothing to show yet, a banner over the
+  // last good data when there is. A ref rather than state, because changing
+  // it never needs a redraw of its own: the error that makes it matter
+  // arrives with a render anyway.
+  const loadedOnce = useRef(false);
+  // On while the full-screen Retry runs. The ledger clears its error the
+  // moment a reload starts, so without this the empty tabs would flash up,
+  // and count as loaded, before any data had arrived.
+  const [retrying, setRetrying] = useState(false);
+  useEffect(() => {
+    if (!ledger.loading && !ledger.error && !retrying) loadedOnce.current = true;
+  }, [ledger.loading, ledger.error, retrying]);
+
+  function retryFirstLoad() {
+    setRetrying(true);
+    Promise.resolve(ledger.retry()).finally(() => setRetrying(false));
+  }
+
+  if (ledger.loading || retrying) return <OverviewSkeleton />;
+  if (ledger.error && !loadedOnce.current) return <LoadError message={ledger.error} onRetry={retryFirstLoad} />;
+
+  let notice = null;
+  if (ledger.error) {
+    notice = (
+      <div className="mt-3">
+        <Banner actionLabel="Retry" onAction={() => ledger.retry()}>Couldn’t refresh. Showing what was loaded before.</Banner>
+      </div>
+    );
+  } else if (ledger.syncStatus === 'slow') {
+    notice = <UpdatingPill />;
+  }
+
+  // The screens are only titles for now; they take the ledger and their
+  // state already, so building them out doesn't change this wiring.
+  return (
+    <ToastProvider>
+      <main className="mx-auto w-full px-4 md:max-w-[640px]" style={{ paddingBottom: TAB_BAR_CLEARANCE }}>
+        {tab === 'overview' ? (
+          <Overview
+            ledger={ledger}
+            today={today}
+            state={overview}
+            onStateChange={setOverview}
+            notice={notice}
+            account={<AccountButton username={username} onClick={() => setSheet({ type: 'account' })} />}
+          />
+        ) : (
+          <Activity ledger={ledger} today={today} state={activity} onStateChange={setActivity} notice={notice} />
+        )}
+      </main>
+      <TabBar
+        tab={tab}
+        onOverview={showOverview}
+        onActivity={showActivity}
+        onAdd={() => setSheet({ type: 'add', kind: 'sale' })}
+      />
+      <AccountSheet open={sheet?.type === 'account'} onClose={closeSheet} username={username} onLogout={onLogout} />
+    </ToastProvider>
+  );
+}
+
+// Appears only when a background refresh drags on (3 seconds or more), so a
+// quick refresh never makes the screen flicker. On the surface colour rather
+// than the grey fill: grey secondary text on grey is too faint to read
+// (4.1:1 in light mode, under the 4.5:1 that text needs).
+function UpdatingPill() {
+  return (
+    <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-subhead text-label-2">
+      <LoaderCircle size={17} className="motion-safe:animate-spin" aria-hidden="true" />
+      Updating…
+    </p>
+  );
+}
+
+// The first load failed, so there's nothing to show behind a banner.
+function LoadError({ message, onRetry }) {
+  return (
+    <main className="flex min-h-dvh flex-col items-center justify-center px-8 text-center">
+      <div role="alert" className="flex flex-col items-center">
+        <CircleAlert size={24} className="text-destructive" aria-hidden="true" />
+        <h1 className="mt-3 text-title3">Couldn’t load the ledger</h1>
+        <p className="mt-1 max-w-sm text-subhead text-label-2">{message}</p>
+      </div>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand px-6 text-headline text-white hover:brightness-110 active:brightness-90"
+      >
+        <RefreshCw size={17} aria-hidden="true" />
+        Retry
+      </button>
+    </main>
+  );
+}

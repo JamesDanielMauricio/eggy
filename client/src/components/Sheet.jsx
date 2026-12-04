@@ -1,0 +1,338 @@
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useDragControls, useIsPresent, useReducedMotion } from 'motion/react';
+import { LoaderCircle } from 'lucide-react';
+import { SPRING } from '../lib/motion';
+import { useMediaQuery } from '../lib/useMediaQuery';
+import { ConfirmDialog } from './ConfirmDialog';
+
+// Letting go of a dragged sheet closes it when it has travelled more than
+// CLOSE_DISTANCE px down, or is still moving faster than CLOSE_VELOCITY px/s
+// (a quick flick that covers little ground). Anything gentler reads as a
+// nudge, and the sheet springs back, so a wobbly tap on the top bar never
+// throws away the sheet.
+const CLOSE_DISTANCE = 120;
+const CLOSE_VELOCITY = 500;
+
+const INSTANT = { duration: 0 };
+
+const SheetContext = createContext({ requestClose: () => {} });
+
+// For anything inside a sheet (a Cancel button, a form) that wants to close
+// it the same careful way the sheet itself does: never mid-save, and asking
+// first when there's unsaved input.
+// The hook shares the sheet's private context, so it lives beside Sheet; the
+// only cost is a full page reload instead of a hot swap when this file
+// changes in development.
+// oxlint-disable-next-line react/only-export-components
+export function useSheet() {
+  return useContext(SheetContext);
+}
+
+// A panel that rises from the bottom of the phone (a centred dialog on wider
+// screens) over a dimmed page. Mount it once and toggle `open`: it animates,
+// manages Back, focus and scrolling around that.
+//
+// It's a native <dialog> opened with showModal(), which gives three things
+// for free: it sits above everything else on the page, the page behind can't
+// be clicked or tabbed into, and Escape asks it to close.
+export function Sheet({ open, onClose, title, leading, trailing, dirty = false, discardTitle, busy = false, children }) {
+  const dialogRef = useRef(null);
+  const titleId = useId();
+  const wide = useMediaQuery('(min-width: 768px)');
+  const visibleHeight = useVisibleHeight(open);
+  const [confirming, setConfirming] = useState(false);
+
+  // Whether the history entry this sheet pushed is the current one.
+  const entryOnTop = useRef(false);
+  // Set when the sheet steps back off its own entry, so the popstate that
+  // follows isn't mistaken for the owner pressing Back.
+  const skipNextPop = useRef(false);
+  // Whatever had focus when the sheet opened, to hand focus back on close.
+  const opener = useRef(null);
+  const pressInPanel = useRef(false);
+
+  // Every way of closing goes through here, except a Back press while the
+  // sheet can close and a close the browser forces (both handled below).
+  function requestClose() {
+    if (busy) return;
+    if (dirty) setConfirming(true);
+    else onClose();
+  }
+
+  // The popstate listener is added once, so it reads the current props from here.
+  const latest = useRef(null);
+  useLayoutEffect(() => {
+    latest.current = { dirty, busy, requestClose };
+  });
+
+  // A layout effect, so the dialog opens before the first frame is painted
+  // and the panel's rise starts from the bottom edge.
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (open) {
+      opener.current = document.activeElement;
+      pressInPanel.current = false;
+      if (!dialog.open) dialog.showModal();
+      document.documentElement.classList.add('sheet-open');
+      // The sheet gets a history entry of its own, so the phone's Back button
+      // closes the sheet instead of leaving the screen behind it.
+      history.pushState({ sheet: true }, '');
+      entryOnTop.current = true;
+    } else if (entryOnTop.current) {
+      // Closed some other way (Cancel, Escape, the backdrop, a swipe) while
+      // its entry is still current: step back off it, or the next Back press
+      // would land on a dead entry and seem to do nothing.
+      entryOnTop.current = false;
+      skipNextPop.current = true;
+      history.back();
+    }
+  }, [open]);
+
+  useEffect(() => {
+    function handlePopState() {
+      if (skipNextPop.current) {
+        skipNextPop.current = false;
+        return;
+      }
+      if (!entryOnTop.current) return; // not about this sheet (it isn't open)
+      // The owner pressed Back: the browser has already left the sheet's entry.
+      entryOnTop.current = false;
+      const { dirty, busy, requestClose } = latest.current;
+      if (dirty || busy) {
+        // The sheet can't close yet (there's input to ask about, or a save
+        // still running), so put its entry back before anything else: the
+        // owner hasn't decided to leave.
+        history.pushState({ sheet: true }, '');
+        entryOnTop.current = true;
+      }
+      requestClose();
+    }
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // If the sheet goes away while open (signing out, say), don't leave the
+  // page behind it unable to scroll.
+  useEffect(() => () => document.documentElement.classList.remove('sheet-open'), []);
+
+  // Escape, and on Android the Back button too, reach an open dialog as a
+  // `cancel` event. Cancelling it stops the browser closing the dialog
+  // itself, so the sheet's own rules decide (no closing mid-save, ask first
+  // if there's unsaved input).
+  function handleCancel(event) {
+    // React also hands this handler the cancel of a dialog nested inside the
+    // sheet, such as a ConfirmDialog in its content.
+    if (event.target !== dialogRef.current) return;
+    // Browsers stop a page from refusing to close over and over (Escape twice
+    // with no tap in between): then the event can't be cancelled, the dialog
+    // closes regardless, and handleNativeClose brings React up to date.
+    if (!event.cancelable) return;
+    event.preventDefault();
+    requestClose();
+  }
+
+  // The dialog closed and the app didn't close it (the browser forced it, as
+  // above). Tell the parent, so its `open` state matches the screen again.
+  function handleNativeClose(event) {
+    if (event.target === dialogRef.current && open) onClose();
+  }
+
+  // The dialog fills the screen, and the dimmed backdrop is drawn with
+  // pointer-events: none, so a tap beside the panel lands on the <dialog>
+  // itself and closes the sheet. But a press that starts in the panel and
+  // ends beside it (selecting text in a field, a drag) also fires its click
+  // on the dialog, the nearest element holding both ends; closing then would
+  // throw away the owner's input. So a press that begins in the panel marks
+  // the click that follows as not a backdrop tap. A press that begins on the
+  // backdrop clears the mark, in case the browser abandoned the last press
+  // (a scroll fires no click to clear it).
+  function handlePanelPointerDown() {
+    pressInPanel.current = true;
+  }
+  function handleDialogPointerDown(event) {
+    if (event.target === event.currentTarget) pressInPanel.current = false;
+  }
+  function handleDialogClick(event) {
+    const startedInPanel = pressInPanel.current;
+    pressInPanel.current = false;
+    if (event.target === event.currentTarget && !startedInPanel) requestClose();
+  }
+
+  function handleDragEnd(_event, info) {
+    if (info.offset.y > CLOSE_DISTANCE || info.velocity.y > CLOSE_VELOCITY) requestClose();
+  }
+
+  // Runs once the panel has finished leaving. Only now does the dialog really
+  // close: closing it first would snap the panel out of sight before its
+  // exit animation could play.
+  function handleExitComplete() {
+    dialogRef.current?.close();
+    document.documentElement.classList.remove('sheet-open');
+    const target = opener.current;
+    opener.current = null;
+    // Keyboard and screen reader users carry on from the button they used.
+    if (target?.isConnected) target.focus({ preventScroll: true });
+  }
+
+  return (
+    <SheetContext.Provider value={{ requestClose }}>
+      <dialog
+        ref={dialogRef}
+        aria-labelledby={titleId}
+        className="sheet fixed inset-0 m-0 size-full max-h-none max-w-none overflow-clip bg-transparent p-0 text-label backdrop:bg-transparent"
+        onCancel={handleCancel}
+        onClose={handleNativeClose}
+        onPointerDown={handleDialogPointerDown}
+        onClick={handleDialogClick}
+      >
+        <AnimatePresence onExitComplete={handleExitComplete}>
+          {open && (
+            <SheetLayer
+              key="layer"
+              wide={wide}
+              visibleHeight={visibleHeight}
+              titleId={titleId}
+              title={title}
+              leading={leading}
+              trailing={trailing}
+              onPanelPointerDown={handlePanelPointerDown}
+              onDragEnd={handleDragEnd}
+            >
+              {children}
+            </SheetLayer>
+          )}
+        </AnimatePresence>
+      </dialog>
+      <ConfirmDialog
+        open={confirming}
+        title={discardTitle}
+        confirmLabel="Discard"
+        cancelLabel="Keep editing"
+        destructive
+        onConfirm={() => { setConfirming(false); onClose(); }}
+        onCancel={() => setConfirming(false)}
+      />
+    </SheetContext.Provider>
+  );
+}
+
+// The dimmed backdrop and the panel. A component of its own so it can ask
+// whether it's on its way out (useIsPresent): a leaving panel is made inert,
+// so a second tap during its exit can't press anything in it.
+function SheetLayer({ wide, visibleHeight, titleId, title, leading, trailing, onPanelPointerDown, onDragEnd, children }) {
+  const present = useIsPresent();
+  const reduce = useReducedMotion();
+  const dragControls = useDragControls();
+  const leave = reduce ? INSTANT : { duration: 0.2, ease: 'easeIn' };
+
+  // The panel is never taller than the part of the screen that's visible
+  // (8px short of it). With an iPhone keyboard up that part shrinks, and the
+  // sheet shrinks with it, so its top bar stays on screen above the keyboard.
+  const height = visibleHeight ? `min(92dvh, ${visibleHeight - 8}px)` : '92dvh';
+
+  const panel = wide
+    ? {
+        className: 'absolute inset-0 m-auto h-fit w-[480px] max-w-[calc(100%-2rem)] rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.2)]',
+        style: { maxHeight: height },
+        initial: { opacity: 0, scale: 0.96 },
+        animate: { opacity: 1, scale: 1, transition: reduce ? INSTANT : { opacity: { duration: 0.2, ease: 'easeOut' }, scale: SPRING } },
+        exit: { opacity: 0, scale: 0.96, transition: leave },
+      }
+    : {
+        className: 'absolute inset-x-0 bottom-0 rounded-t-2xl',
+        style: { height },
+        initial: { y: '100%' },
+        animate: { y: 0, transition: reduce ? INSTANT : SPRING },
+        exit: { y: '100%', transition: leave },
+      };
+
+  return (
+    <>
+      <motion.div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-black/40 dark:bg-black/60"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1, transition: reduce ? INSTANT : { duration: 0.25, ease: 'easeOut' } }}
+        exit={{ opacity: 0, transition: leave }}
+      />
+      <motion.div
+        className={`flex flex-col bg-sheet ${panel.className}`}
+        style={panel.style}
+        initial={panel.initial}
+        animate={panel.animate}
+        exit={panel.exit}
+        inert={!present}
+        onPointerDown={onPanelPointerDown}
+        // Only the grabber and the top bar start a drag (dragListener off,
+        // dragControls started from the handle below), so scrolling the
+        // sheet's content never drags it away. The constraints pin the panel
+        // in place; the elastic lets it follow a finger downwards only, and
+        // pulls it back unless onDragEnd closes it.
+        drag="y"
+        dragListener={false}
+        dragControls={dragControls}
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={{ top: 0, bottom: 1 }}
+        onDragEnd={onDragEnd}
+      >
+        {/* touch-action: none, or the browser would treat a finger moving
+            here as a page scroll and cancel the drag. */}
+        <div className="touch-none" onPointerDown={(event) => dragControls.start(event)}>
+          <div className="sheet-grabber mx-auto mt-[5px] h-[5px] w-9 rounded-full bg-label-3" aria-hidden="true" />
+          <div className="grid min-h-11 grid-cols-[minmax(max-content,1fr)_minmax(0,max-content)_minmax(max-content,1fr)] items-center gap-2 px-4">
+            <div className="justify-self-start">{leading}</div>
+            <h2 id={titleId} className="truncate text-center text-headline">{title}</h2>
+            <div className="justify-self-end">{trailing}</div>
+          </div>
+        </div>
+        <div className="sheet-body min-h-0 flex-auto overflow-y-auto overscroll-contain px-4 pb-[max(env(safe-area-inset-bottom),1rem)]">
+          {children}
+        </div>
+      </motion.div>
+    </>
+  );
+}
+
+// A text button for the sheet's top bar, like Cancel or Save. `busy` shows a
+// save in progress: a spinner and "Saving…". It's aria-disabled rather than
+// disabled, because a disabled button drops keyboard focus (it lands on the
+// page body) and screen readers stop announcing it; the click is ignored here
+// instead, including a submit button's form submission.
+export function BarButton({ children, onClick, type = 'button', form, emphasis = false, busy = false }) {
+  function handleClick(event) {
+    if (busy) {
+      event.preventDefault();
+      return;
+    }
+    onClick?.(event);
+  }
+  return (
+    <button
+      type={type}
+      form={form}
+      aria-disabled={busy || undefined}
+      onClick={handleClick}
+      className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 text-body ${emphasis ? 'font-semibold' : ''} ${busy ? 'text-label-2' : 'text-tint hover:opacity-70 active:opacity-50'}`}
+    >
+      {busy && <LoaderCircle size={17} className="motion-safe:animate-spin" aria-hidden="true" />}
+      {busy ? 'Saving…' : children}
+    </button>
+  );
+}
+
+// The height of the part of the screen the owner can see, kept current while
+// the sheet is open. On iPhone the keyboard covers the page instead of
+// shrinking it, so CSS viewport units still count the hidden part;
+// visualViewport doesn't.
+function useVisibleHeight(active) {
+  const [height, setHeight] = useState(null);
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    if (!active || !viewport) return;
+    const update = () => setHeight(viewport.height);
+    update();
+    viewport.addEventListener('resize', update);
+    return () => viewport.removeEventListener('resize', update);
+  }, [active]);
+  return height;
+}

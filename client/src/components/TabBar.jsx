@@ -1,0 +1,59 @@
+import { List, Plus, Wallet } from 'lucide-react';
+
+// Where the floating bar sits, shared with the page padding, the toast and
+// the loading skeleton so nothing ends up hidden behind it. It rests just
+// above the iPhone's home indicator (the bottom safe area); phones without
+// one report 0 there, so it keeps at least 1rem off the edge and still floats.
+export const TAB_BAR_BOTTOM = 'max(env(safe-area-inset-bottom), 1rem)';
+export const TAB_BAR_HEIGHT = '4rem';
+// Page content stops 24px above the bar, so the bar never covers the last row.
+export const TAB_BAR_CLEARANCE = `calc(${TAB_BAR_HEIGHT} + ${TAB_BAR_BOTTOM} + 1.5rem)`;
+
+// A floating capsule: the Overview and Activity tabs either side of a raised
+// + button. The + is a button, not a tab, since it opens a sheet rather
+// than a screen. The material is translucent, so content scrolling
+// underneath shows through blurred instead of vanishing behind a slab.
+export function TabBar({ tab, onOverview, onActivity, onAdd }) {
+  return (
+    <nav
+      aria-label="Tabs"
+      className="fixed inset-x-4 z-30 mx-auto grid grid-cols-3 items-center rounded-full border-[0.5px] border-separator bg-surface/80 px-2 shadow-[0_4px_16px_rgba(0,0,0,0.08)] backdrop-blur-xl md:max-w-[400px]"
+      style={{ bottom: TAB_BAR_BOTTOM, minHeight: TAB_BAR_HEIGHT }}
+    >
+      <TabLink href="/" label="Overview" icon={Wallet} current={tab === 'overview'} onSelect={onOverview} />
+      <div className="flex justify-center">
+        <button
+          type="button"
+          aria-label="Add entry"
+          onClick={onAdd}
+          className="flex size-14 items-center justify-center rounded-full bg-brand text-white shadow-[0_4px_12px_rgba(10,91,216,0.35)] hover:brightness-110 active:brightness-90"
+        >
+          <Plus size={24} aria-hidden="true" />
+        </button>
+      </div>
+      <TabLink href="#activity" label="Activity" icon={List} current={tab === 'activity'} onSelect={onActivity} />
+    </nav>
+  );
+}
+
+// A real link, so it reads as navigation and the current tab can say so with
+// aria-current. The app handles a plain click itself, without a page load;
+// a click with a modifier key is left to the browser (open in a new tab).
+function TabLink({ href, label, icon: Icon, current, onSelect }) {
+  function handleClick(event) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    onSelect();
+  }
+  return (
+    <a
+      href={href}
+      aria-current={current ? 'page' : undefined}
+      onClick={handleClick}
+      className={`flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-full py-1 no-underline ${current ? 'text-tint' : 'text-label-2 hover:text-label'}`}
+    >
+      <Icon size={24} aria-hidden="true" />
+      <span className="text-caption2 font-medium">{label}</span>
+    </a>
+  );
+}

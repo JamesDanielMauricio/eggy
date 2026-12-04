@@ -1,0 +1,42 @@
+import { useEffect, useRef, useState } from 'react';
+
+// A tab's 34px title, with an optional button beside it (`trailing`) and
+// content under it (`below`). Once the title scrolls up out of sight, a
+// compact bar fades in at the top with the same title, as on an iPhone, so
+// the owner still knows which tab they're on. The bar is aria-hidden: the h1
+// stays in the page, and a screen reader would otherwise hear the title twice.
+export function LargeTitle({ title, trailing, below }) {
+  const headingRef = useRef(null);
+  const barRef = useRef(null);
+  const [compact, setCompact] = useState(false);
+
+  useEffect(() => {
+    // The bar itself covers the top of the screen, so the title counts as
+    // gone once it has slid fully under the bar, not under the screen edge.
+    const observer = new IntersectionObserver(
+      ([entry]) => setCompact(!entry.isIntersecting),
+      { rootMargin: `-${barRef.current.offsetHeight}px 0px 0px 0px` },
+    );
+    observer.observe(headingRef.current);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <header className="pt-[calc(env(safe-area-inset-top)+1rem)]">
+      <div
+        ref={barRef}
+        aria-hidden="true"
+        className={`compact-bar fixed inset-x-0 top-0 z-20 border-b-[0.5px] border-separator bg-surface/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl motion-safe:transition-opacity motion-safe:duration-150 motion-safe:ease-out ${compact ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+      >
+        <div className="mx-auto flex min-h-11 max-w-[640px] items-center justify-center px-12">
+          <span className="truncate text-headline">{title}</span>
+        </div>
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <h1 ref={headingRef} className="min-w-0 text-large-title">{title}</h1>
+        {trailing}
+      </div>
+      {below}
+    </header>
+  );
+}

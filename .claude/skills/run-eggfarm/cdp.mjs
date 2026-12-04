@@ -27,6 +27,19 @@ export function findBrowser() {
   return found;
 }
 
+// The keys page.press() knows. Chrome acts on a synthetic key (Tab moves
+// focus, Enter activates) only when it carries the Windows virtual key code
+// too, and a key that types a character also needs that character as `text`.
+const KEYS = {
+  Escape: { code: 'Escape', keyCode: 27 },
+  Enter: { code: 'Enter', keyCode: 13, text: '\r' },
+  Tab: { code: 'Tab', keyCode: 9 },
+  ArrowLeft: { code: 'ArrowLeft', keyCode: 37 },
+  ArrowRight: { code: 'ArrowRight', keyCode: 39 },
+  Home: { code: 'Home', keyCode: 36 },
+  End: { code: 'End', keyCode: 35 },
+};
+
 // Launches a fresh headless browser (throwaway profile) and returns a page
 // handle. Defaults to an iPhone-sized viewport, since the app is phone-first.
 export async function launch({ width = 390, height = 844, dpr = 2, mobile = true } = {}) {
@@ -71,6 +84,7 @@ export async function launch({ width = 390, height = 844, dpr = 2, mobile = true
   let nextId = 1;
   const pending = new Map();
   const consoleErrors = [];
+  let routing = null; // { from, to } while page.route() is on
   ws.onmessage = (event) => {
     const msg = JSON.parse(event.data);
     if (msg.id && pending.has(msg.id)) {
@@ -83,6 +97,12 @@ export async function launch({ width = 390, height = 844, dpr = 2, mobile = true
       consoleErrors.push(d.exception?.description || d.text);
     } else if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
       consoleErrors.push(msg.params.args.map((a) => a.value ?? a.description).join(' '));
+    } else if (msg.method === 'Fetch.requestPaused') {
+      // page.route() pauses every matching request; each must be sent on
+      // (rewritten to the other server) or it hangs forever.
+      const { requestId, request } = msg.params;
+      const url = routing && request.url.startsWith(routing.from) ? routing.to + request.url.slice(routing.from.length) : undefined;
+      send('Fetch.continueRequest', { requestId, url }).catch(() => {});
     }
   };
   const send = (method, params = {}) => new Promise((resolve, reject) => {
@@ -105,6 +125,17 @@ export async function launch({ width = 390, height = 844, dpr = 2, mobile = true
   // Emulation.setEmulatedMedia replaces the whole feature list on every call,
   // so remember both features and send both each time: setting one keeps the other.
   const media = { colorScheme: 'light', reducedMotion: 'no-preference' };
+  const applyMedia = () => send('Emulation.setEmulatedMedia', {
+    features: [
+      { name: 'prefers-color-scheme', value: media.colorScheme },
+      { name: 'prefers-reduced-motion', value: media.reducedMotion },
+    ],
+  });
+  // Pin light + no-preference up front: otherwise headless Edge/Chrome follow
+  // the host OS theme, and the same script would give different results per
+  // machine. Done here, not in each script, so the driver, smoke.mjs and
+  // timing.mjs all start from the same place.
+  await applyMedia();
 
   // `what` is a CSS selector, { text } (exact visible text or aria-label of a
   // button/link/label/input) or { textStartsWith } (e.g. "Unpaid" for the
@@ -114,6 +145,37 @@ export async function launch({ width = 390, height = 844, dpr = 2, mobile = true
     const pool = `[...document.querySelectorAll('button, a, label, summary, [role=button], input, select')]`;
     if (what.textStartsWith) return `${pool}.find((el) => el.innerText?.trim().startsWith(${JSON.stringify(what.textStartsWith)}))`;
     return `${pool}.find((el) => el.innerText?.trim() === ${JSON.stringify(what.text)} || el.getAttribute('aria-label') === ${JSON.stringify(what.text)})`;
+  };
+
+  // The centre of the target (after scrolling it into view), once it is safe
+  // to aim a real mouse at it. Waits until the target is (a) still — same
+  // position on two checks 50ms apart, (b) not covered at its centre, and
+  // (c) the page is no wider than its layout width. All three bit us: rows
+  // gliding into place were drawn over a just-opened editor's Save button for
+  // ~0.5s; and a slide-in that sticks out past the screen edge widens the
+  // mobile viewport (innerWidth AND scrollWidth both jump, so compare
+  // scrollWidth with clientWidth, which stays put), and a click aimed by CSS
+  // position lands beside the button instead.
+  const settledCentre = async (what, timeout, verb) => {
+    const probe = `(() => {
+      const el = ${finder(what)};
+      if (!el) return null;
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const r = el.getBoundingClientRect();
+      const x = r.x + r.width / 2, y = r.y + r.height / 2;
+      const top = document.elementFromPoint(x, y);
+      const root = document.documentElement;
+      return { x, y, covered: !(top === el || el.contains(top)), overflow: root.scrollWidth > root.clientWidth };
+    })()`;
+    const start = Date.now();
+    let last = null;
+    while (Date.now() - start < timeout) {
+      const box = await evaluate(probe);
+      if (box && last && !box.covered && !box.overflow && Math.abs(box.x - last.x) < 0.5 && Math.abs(box.y - last.y) < 0.5) return box;
+      last = box;
+      await sleep(50);
+    }
+    throw new Error(last ? `${JSON.stringify(what)} never settled (covered: ${last.covered}, page too wide: ${last.overflow})` : `nothing to ${verb} for ${JSON.stringify(what)}`);
   };
 
   return {
@@ -137,12 +199,17 @@ export async function launch({ width = 390, height = 844, dpr = 2, mobile = true
     async setMedia({ colorScheme, reducedMotion } = {}) {
       if (colorScheme) media.colorScheme = colorScheme;
       if (reducedMotion) media.reducedMotion = reducedMotion;
-      await send('Emulation.setEmulatedMedia', {
-        features: [
-          { name: 'prefers-color-scheme', value: media.colorScheme },
-          { name: 'prefers-reduced-motion', value: media.reducedMotion },
-        ],
-      });
+      await applyMedia();
+    },
+    // Sends the page's requests whose URL starts with `from` to the same path
+    // under `to` instead, without the page noticing. The built app calls its
+    // API at a fixed origin (client/.env's VITE_API_URL is baked in at build
+    // time), so this is how a second mock on another port gets the app's API
+    // calls. route(null) stops it.
+    async route(from, to) {
+      routing = from ? { from, to } : null;
+      if (routing) await send('Fetch.enable', { patterns: [{ urlPattern: `${from}*` }] });
+      else await send('Fetch.disable');
     },
     // Skips the sign-in form: the mock API treats `token=demo` as logged in.
     async setLoginCookie() {
@@ -162,42 +229,39 @@ export async function launch({ width = 390, height = 844, dpr = 2, mobile = true
       }
       throw new Error(`timed out after ${timeout}ms waiting for ${JSON.stringify(what)}`);
     },
-    // Real mouse events at the element's centre (after scrolling it into
-    // view), so React handlers, :active styles and motion's tap logic all fire.
-    //
-    // Waits first until the target is (a) still — same position on two
-    // checks 50ms apart, (b) not covered at its centre, and (c) the page is
-    // no wider than its layout width. All three bit us: rows gliding into
-    // place were drawn over a just-opened editor's Save button for ~0.5s; and
-    // a slide-in that sticks out past the screen edge widens the mobile
-    // viewport (innerWidth AND scrollWidth both jump, so compare scrollWidth
-    // with clientWidth, which stays put), and a click aimed by CSS position
-    // lands beside the button instead.
+    // Real mouse events at the element's centre, so React handlers, :active
+    // styles and motion's tap logic all fire. Waits for the target to settle
+    // first (see settledCentre).
     async click(what, timeout = 5000) {
-      const probe = `(() => {
-        const el = ${finder(what)};
-        if (!el) return null;
-        el.scrollIntoView({ block: 'center', behavior: 'instant' });
-        const r = el.getBoundingClientRect();
-        const x = r.x + r.width / 2, y = r.y + r.height / 2;
-        const top = document.elementFromPoint(x, y);
-        const root = document.documentElement;
-        return { x, y, covered: !(top === el || el.contains(top)), overflow: root.scrollWidth > root.clientWidth };
-      })()`;
-      const start = Date.now();
-      let last = null;
-      while (Date.now() - start < timeout) {
-        const box = await evaluate(probe);
-        if (box && last && !box.covered && !box.overflow && Math.abs(box.x - last.x) < 0.5 && Math.abs(box.y - last.y) < 0.5) {
-          for (const type of ['mousePressed', 'mouseReleased']) {
-            await send('Input.dispatchMouseEvent', { type, x: box.x, y: box.y, button: 'left', clickCount: 1 });
-          }
-          return;
-        }
-        last = box;
-        await sleep(50);
+      const { x, y } = await settledCentre(what, timeout, 'click');
+      for (const type of ['mousePressed', 'mouseReleased']) {
+        await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
       }
-      throw new Error(last ? `${JSON.stringify(what)} never settled (covered: ${last.covered}, page too wide: ${last.overflow})` : `nothing to click for ${JSON.stringify(what)}`);
+    },
+    // Presses the mouse at the element's centre, moves it by (dx, dy) in small
+    // steps and releases, the way a finger drags a sheet's grabber. The steps
+    // matter: motion starts a drag only after a few pixels of travel, and
+    // measures the release speed from the last moves.
+    async drag(what, dx, dy, steps = 10) {
+      const { x, y } = await settledCentre(what, 5000, 'drag');
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+      await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 });
+      for (let i = 1; i <= steps; i++) {
+        await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x + (dx * i) / steps, y: y + (dy * i) / steps, button: 'left', buttons: 1 });
+        await sleep(16);
+      }
+      await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x + dx, y: y + dy, button: 'left', buttons: 0, clickCount: 1 });
+    },
+    // A real key press, down then up, so the browser's own default actions
+    // run: Escape fires an open dialog's cancel event, Tab moves focus.
+    async press(key) {
+      const def = KEYS[key];
+      if (!def) throw new Error(`press knows ${Object.keys(KEYS).join(', ')}; not "${key}"`);
+      const event = { key, code: def.code, windowsVirtualKeyCode: def.keyCode, nativeVirtualKeyCode: def.keyCode };
+      await send('Input.dispatchKeyEvent', def.text
+        ? { type: 'keyDown', ...event, text: def.text, unmodifiedText: def.text }
+        : { type: 'rawKeyDown', ...event });
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', ...event });
     },
     // Focuses the nth match, selects its content and types over it.
     // Input.insertText goes through the browser's input pipeline, so React's

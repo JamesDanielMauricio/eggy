@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import { ScreenTransition } from './components/MotionUI';
+import { OverviewSkeleton } from './components/Skeleton';
 import LoginPage from './LoginPage';
-import EggFarmDashboard, { DashboardSkeleton } from './EggFarmDashboard';
+import { AppShell } from './screens/AppShell';
 import { getCurrentUser, getLedger, logout } from './lib/api';
-import { loadTrendChart } from './lib/charts';
 
 export default function App() {
   return (
@@ -31,9 +31,6 @@ function AppContent() {
     // what to show.
     const ledger = getLedger();
     ledger.catch(() => {});
-    // Same idea for the chart code: start downloading it now, so it's ready
-    // by the time there's data to draw.
-    loadTrendChart().catch(() => {});
 
     getCurrentUser()
       .then((user) => {
@@ -57,16 +54,16 @@ function AppContent() {
   }
 
   // Nearly every open is from someone already signed in, so this shows the
-  // dashboard's own loading skeleton rather than a bare spinner — it flows
-  // straight into the real dashboard instead of swapping one placeholder
+  // Overview's own loading skeleton rather than a bare spinner — it flows
+  // straight into the real Overview instead of swapping one placeholder
   // for another.
-  if (status === 'checking') return <DashboardSkeleton />;
+  if (status === 'checking') return <OverviewSkeleton />;
 
   return (
     <ScreenTransition viewKey={status}>
       {status === 'anon'
         ? <LoginPage onLoggedIn={(name) => { setUsername(name); setStatus('authed'); }} />
-        : <EggFarmDashboard username={username} onLogout={handleLogout} initialLedger={initialLedger} />}
+        : <AppShell username={username} onLogout={handleLogout} initialLedger={initialLedger} />}
     </ScreenTransition>
   );
 }
