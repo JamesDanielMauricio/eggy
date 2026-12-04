@@ -231,6 +231,20 @@ export async function launch({ width = 390, height = 844, dpr = 2, mobile = true
       failing = prefix ? { prefix, after } : null;
       await pauseRequests();
     },
+    // Slows or cuts the page's network the way a phone's connection does:
+    // `latency` ms is added to every request, `offline` fails them all. Done
+    // in the browser, so it needs nothing from the mock API. setNetwork({})
+    // puts the network back to normal.
+    async setNetwork({ offline = false, latency = 0 } = {}) {
+      await send('Network.emulateNetworkConditions', { offline, latency, downloadThroughput: -1, uploadThroughput: -1 });
+    },
+    // Fails every request matching these URL patterns ("*" is a wildcard), as
+    // if that one endpoint were down while the rest of the network works.
+    // blockUrls([]) lifts the block. (The service worker never handles
+    // /api/*, so the block reaches the ledger fetch.)
+    async blockUrls(patterns) {
+      await send('Network.setBlockedURLs', { urls: patterns });
+    },
     // Skips the sign-in form: the mock API treats `token=demo` as logged in.
     async setLoginCookie() {
       await send('Network.setCookie', { name: 'token', value: 'demo', domain: 'localhost', path: '/' });

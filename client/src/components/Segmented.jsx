@@ -1,0 +1,60 @@
+import { useId } from 'react';
+import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
+
+const HEIGHTS = { sm: 'h-9', md: 'h-10' }; // 36px for the period control, 40px for form segments
+
+// A row of exclusive choices, like iOS's segmented control. The choices are
+// native radio buttons, so the arrow keys, form semantics and screen-reader
+// announcements all come from the browser instead of being rebuilt here.
+// Each option's label is the segment, and a white (dark: grey) thumb glides
+// to the chosen one. `ariaLabel` is for an option whose visible text alone
+// wouldn't make sense read out.
+export function Segmented({ name, label, options, value, onChange, size = 'md' }) {
+  // The thumb is shared between segments through layoutId, which must be
+  // unique to this control: two Segmented controls on a screen would
+  // otherwise steal each other's thumb.
+  const groupId = useId();
+  const reduceMotion = useReducedMotion();
+
+  return (
+    <LayoutGroup id={groupId}>
+      <div role="radiogroup" aria-label={label} className={`flex w-full rounded-[9px] bg-fill ${HEIGHTS[size]}`}>
+        {options.map((option) => {
+          const selected = option.value === value;
+          return (
+            <label
+              key={option.value}
+              // The radio itself is invisible, so the ring is drawn on the
+              // segment when the radio inside has keyboard focus. Drawn
+              // inside the segment, since a ring outside would overlap its
+              // neighbours.
+              className="relative flex min-w-0 flex-1 cursor-pointer items-center justify-center rounded-[9px] text-subhead font-medium has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-tint"
+            >
+              <input
+                type="radio"
+                name={name}
+                value={option.value}
+                checked={selected}
+                onChange={() => onChange(option.value)}
+                aria-label={option.ariaLabel}
+                // Covers the whole segment so a tap anywhere on it lands on
+                // the radio; opacity-0 rather than display:none keeps it
+                // focusable.
+                className="absolute inset-0 size-full cursor-pointer opacity-0"
+              />
+              {selected && (
+                <motion.span
+                  layoutId="segmented-thumb"
+                  aria-hidden="true"
+                  className="absolute inset-0.5 rounded-[7px] bg-thumb shadow-[0_1px_3px_rgba(0,0,0,0.15)]"
+                  transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: 'easeOut' }}
+                />
+              )}
+              <span className="relative truncate px-2">{option.label}</span>
+            </label>
+          );
+        })}
+      </div>
+    </LayoutGroup>
+  );
+}

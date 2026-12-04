@@ -139,6 +139,7 @@ export function AppShell({ username, onLogout, initialLedger }) {
             today={today}
             state={overview}
             onStateChange={setOverview}
+            onAdd={(kind) => setSheet({ type: 'add', kind })}
             notice={notice}
             account={<AccountButton username={username} onClick={() => setSheet({ type: 'account' })} />}
           />

@@ -12,7 +12,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { launch } from './cdp.mjs';
 import { DEFAULT_DIST, startMockApi } from './mock-api.mjs';
-import { getTodayLocal } from '../../../client/src/lib/periods.js';
+import { getPeriodDefaultValue, getTodayLocal } from '../../../client/src/lib/periods.js';
+import { formatCurrency } from '../../../client/src/lib/format.js';
+import { periodName } from '../../../client/src/lib/labels.js';
+import { changeFor, changeText, periodSummary, unpaidSummary } from '../../../client/src/lib/summary.js';
 
 const ORDER = ['signIn', 'shell', 'overview', 'chart', 'addSale', 'addOther', 'activity', 'details', 'signOut'];
 
@@ -290,6 +293,108 @@ const sections = {
     await page.failRequests(null);
     await page.click({ text: 'Retry' });
     check('Retry once the signal is back loads the Overview', await until(`!!document.querySelector(${JSON.stringify(TABS)}) && ${heading('Overview')}`, 5000), await text('h1'));
+  },
+
+  // The top of the Overview: period control, balance card, quick actions,
+  // then the states around them. Expected figures come from the same lib
+  // functions the client uses, applied to the ledger as the client maps it.
+  async overview() {
+    const L = await ledger();
+    const month = today.slice(0, 7);
+    const s = periodSummary(L, 'monthly', month);
+    const hero = '.hero-amount';
+    const fontOf = (selector) => page.evaluate(`parseFloat(getComputedStyle(document.querySelector(${JSON.stringify(selector)})).fontSize)`);
+
+    check('Month is selected on every launch', await exists('input[name="granularity"][value="monthly"]:checked'));
+    check('the balance card names the month', (await text('.balance-period')) === periodName('monthly', month, today), await text('.balance-period'));
+    check("the hero shows the month's net profit", (await text(hero)).includes(formatCurrency(s.net)), `${await text(hero)} vs ${formatCurrency(s.net)}`);
+    check('the hero is 48px on a 390px screen', (await fontOf(hero)) === 48, `${await fontOf(hero)}px`);
+    check('Revenue shows the paid sales', (await text('.balance-revenue')) === formatCurrency(s.revenue), await text('.balance-revenue'));
+    check('Costs shows the expenses', (await text('.balance-costs')) === formatCurrency(s.costs), await text('.balance-costs'));
+    const change = changeText(changeFor(L, 'monthly', month, today));
+    check('the change pill says how the month compares', (await text('.change-pill')).includes(change.text), `${await text('.change-pill')} vs ${change.text}`);
+    check('the pill is read out in words, not symbols', (await text('.change-pill .sr-only')) === change.spoken, await text('.change-pill .sr-only'));
+    await shot('05-overview-top');
+
+    // Week: the card follows the period control.
+    await page.click({ text: 'Week' });
+    await page.sleep(400);
+    const week = periodSummary(L, 'weekly', getPeriodDefaultValue('weekly'));
+    check('Week names the period This week', (await text('.balance-period')) === 'This week', await text('.balance-period'));
+    check("Week shows the week's net profit", (await text(hero)).includes(formatCurrency(week.net)), `${await text(hero)} vs ${formatCurrency(week.net)}`);
+
+    // Quick actions.
+    const unpaid = unpaidSummary(L.sales).count;
+    const expectedLabel = unpaid > 0 ? `Unpaid sales, ${unpaid}` : 'Unpaid sales';
+    const unpaidLabel = await page.evaluate(`document.querySelector('button[aria-label^="Unpaid sales"]')?.getAttribute('aria-label')`);
+    check('the Unpaid action is named with its count', unpaidLabel === expectedLabel, `${unpaidLabel} vs ${expectedLabel}`);
+    const circles = await page.evaluate(`[...document.querySelectorAll('.quick-action')].map((el) => { const r = el.querySelector('.quick-action-circle').getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); })`);
+    check('there are four quick actions with 56px circles', circles.length === 4 && circles.every((c) => c === '56x56'), circles.join(' '));
+    const bar = await page.evaluate(`(() => { const r = document.querySelector('input[name="granularity"]').closest('label').getBoundingClientRect(); return Math.round(r.height); })()`);
+    check('the period control is 36px tall', bar === 36, `${bar}px`);
+
+    // Review Focus 1: the figure never clips, down to the smallest phone.
+    await page.setViewport(320, 640);
+    await page.sleep(200);
+    const fits = () => page.evaluate(`(() => {
+      const el = document.querySelector('.hero-amount');
+      const root = document.documentElement;
+      return { hero: el.scrollWidth <= el.clientWidth, page: root.scrollWidth <= root.clientWidth, size: parseFloat(getComputedStyle(el).fontSize) };
+    })()`);
+    for (const name of ['Day', 'Week', 'Month', 'Year']) {
+      await page.click({ text: name });
+      await page.sleep(400);
+      const fit = await fits();
+      check(`at 320px the ${name} figure fits, and so does the page`, fit.hero && fit.page, `${fit.size}px`);
+    }
+    await shot('06-overview-320');
+    await withMock({ port: 3001, days: 0 }, async () => {
+      const res = await page.evaluate(`fetch(${JSON.stringify(`${mock.url}/api/sales`)}, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eggSize: 'Large', quantity: 3000000000, pricePerEgg: 33.333, totalPrice: 99999000000, date: ${JSON.stringify(today)}, status: 'paid' }) }).then((r) => r.status)`);
+      check('the huge test sale was saved', res === 201, String(res));
+      await page.goto(`${mock.url}/`);
+      await page.waitFor(TABS);
+      await page.click({ text: 'Year' });
+      await page.sleep(400);
+      const fit = await fits();
+      check('a ₱99,999,000,000.00 profit shows in full', (await text(hero)).includes('₱99,999,000,000.00'), await text(hero));
+      check('and it fits by shrinking below 34px', fit.hero && fit.page && fit.size < 34, `${fit.size}px`);
+      await shot('07-overview-huge');
+    });
+    await page.setViewport(390, 844);
+
+    // The ledger can't load at all: the whole screen is the error.
+    await page.blockUrls(['*/api/ledger*']);
+    await page.goto(`${mock.url}/`);
+    check('a ledger that cannot load shows the full-screen error', await until(heading("Couldn't load the ledger"), 8000), await text('h1'));
+    await page.blockUrls([]);
+    await page.click({ text: 'Retry' });
+    check('Retry once it can load shows the Overview', await until(`!!document.querySelector('.hero-amount')`, 5000));
+
+    // A refresh fails after a good load: the figures stay, with a banner.
+    const jump = `(() => { const real = Date.now.bind(Date); const skew = (window.__skew || 0) + 60000; window.__skew = skew; if (!window.__realNow) window.__realNow = real; Date.now = () => window.__realNow() + window.__skew; })()`;
+    const comeBack = `document.dispatchEvent(new Event('visibilitychange'))`;
+    const heroBefore = await text(hero);
+    await page.evaluate(jump);
+    await page.blockUrls(['*/api/ledger*']);
+    await page.evaluate(comeBack);
+    check('a refresh that fails shows the banner', await until(`document.body.innerText.replace(/’/g, "'").includes("Couldn't refresh. Showing what was loaded before.")`, 5000));
+    check('the figure stays on screen beside the banner', (await text(hero)) === heroBefore && heroBefore !== '', await text(hero));
+    await shot('08-overview-refresh-failed');
+    await page.blockUrls([]);
+    await page.click({ text: 'Retry' });
+    check('Retry takes the banner away', await until(`!document.body.innerText.includes('Showing what was loaded before')`, 5000));
+
+    // A refresh that drags on shows "Updating…" until it lands. First let the
+    // Retry's own request land: a refresh already under way would absorb the
+    // next one, and slowing the network now would slow nothing.
+    await page.sleep(500);
+    await page.setNetwork({ latency: 4000 });
+    await page.evaluate(jump);
+    await page.evaluate(comeBack);
+    check('a slow refresh shows Updating…', await until(`document.body.innerText.includes('Updating…')`, 6000));
+    await page.setNetwork({});
+    check('and the pill goes once it lands', await until(`!document.body.innerText.includes('Updating…')`, 8000));
+    await page.mouseAway();
   },
 
   // Log out and back in. Watches every frame for the page growing wider than

@@ -91,6 +91,16 @@ const commands = {
     if (!['reduce', 'no-preference'].includes(rest)) throw new Error('motion takes reduce or no-preference');
     await page.setMedia({ reducedMotion: rest });
   },
+  // The phone's connection: offline on cuts it, off restores it.
+  offline: async (rest) => {
+    if (!['on', 'off'].includes(rest)) throw new Error('offline takes on or off');
+    await page.setNetwork({ offline: rest === 'on' });
+  },
+  // Blocks requests whose URL matches a pattern (e.g. */api/ledger*); off lifts it.
+  block: async (rest) => {
+    if (!rest) throw new Error('block takes a URL pattern, or off');
+    await page.blockUrls(rest === 'off' ? [] : [rest]);
+  },
   // Fails the script when the page expression is falsy.
   assert: async (rest) => {
     if (!(await page.evaluate(rest))) throw new Error(`assertion failed: ${rest}`);
