@@ -5,12 +5,14 @@ import { createPortal } from 'react-dom';
 // with the Overview's sticky left column, which holds just under the bar.
 export const COMPACT_BAR_HEIGHT = '2.75rem';
 
-// A tab's 34px title, with an optional button beside it (`trailing`) and
-// content under it (`below`). Once the title scrolls up out of sight, a
-// compact bar fades in at the top with the same title, as on an iPhone, so
-// the owner still knows which tab they're on. The bar is aria-hidden: the h1
-// stays in the page, and a screen reader would otherwise hear the title twice.
-export function LargeTitle({ title, trailing, below }) {
+// A tab's 34px title, with an optional button beside it (`trailing`),
+// something between the two (`accessory`: the Overview's period control, on
+// wide screens) and content under it (`below`). Once the title scrolls up
+// out of sight, a compact bar fades in at the top with the same title, as on
+// an iPhone, so the owner still knows which tab they're on. The bar is
+// aria-hidden: the h1 stays in the page, and a screen reader would otherwise
+// hear the title twice.
+export function LargeTitle({ title, accessory, trailing, below }) {
   const headingRef = useRef(null);
   const barRef = useRef(null);
   const [compact, setCompact] = useState(false);
@@ -44,10 +46,21 @@ export function LargeTitle({ title, trailing, below }) {
       )}
       {/* With large text the title and the button no longer fit side by
           side, so the button wraps onto a line of its own, kept at the
-          right (ml-auto), instead of being drawn over the title. */}
+          right (ml-auto), instead of being drawn over the title.
+          With an accessory between them, the title and the button each
+          take half of the room the accessory leaves (flex-1), which keeps
+          the accessory centred in the row. Neither of them can be squeezed
+          narrower than its own content (so no min-w-0 then): with large
+          text the row wraps instead, first the button onto the next line,
+          then the accessory too. Whatever wraps keeps the page's order, so
+          what's seen, the Tab key and a screen reader all go title,
+          accessory, button. The h1 keeps its place among the children
+          either way, so the compact bar's observer keeps watching the same
+          element when the accessory comes and goes. */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 ref={headingRef} className="min-w-0 text-large-title">{title}</h1>
-        {trailing && <div className="ml-auto">{trailing}</div>}
+        <h1 ref={headingRef} className={`text-large-title ${accessory ? 'flex-1' : 'min-w-0'}`}>{title}</h1>
+        {accessory}
+        {trailing && <div className={accessory ? 'flex flex-1 justify-end' : 'ml-auto'}>{trailing}</div>}
       </div>
       {below}
     </header>

@@ -813,6 +813,50 @@ const sections = {
       await shot('13-overview-empty');
     });
 
+    // Where the period control sits. Under 1100px it spans the column under
+    // the title; from 1100px it moves up into the title row, between the
+    // title and the account button, and the columns split. JavaScript moves
+    // the control and CSS splits the columns, so both sides of 1100px are
+    // checked: the two must agree on the same width. The title is measured
+    // by its words, not its box, so words spilling out of it would show.
+    const periodPlace = () => page.evaluate(`(() => {
+      const round = (r) => r && { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), width: Math.round(r.width) };
+      const box = (selector) => round(document.querySelector(selector)?.getBoundingClientRect());
+      const h1 = document.querySelector('h1');
+      const words = h1 ? document.createRange() : null;
+      words?.selectNodeContents(h1);
+      const title = round(words?.getBoundingClientRect());
+      const period = box('[role="radiogroup"][aria-label="Period"]');
+      const account = box('button[aria-label="Account"]');
+      const mainEl = document.querySelector('main');
+      const main = box('main');
+      const inner = Math.round(mainEl.getBoundingClientRect().width - 2 * parseFloat(getComputedStyle(mainEl).paddingLeft));
+      const details = box('section.details');
+      const card = box('.balance-card');
+      const all = !!(title && period && account);
+      const meets = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      const within = (a) => a.left >= main.left && a.right <= main.right;
+      return {
+        title, period, account, inner,
+        inRow: all && period.left >= title.right && account.left >= period.right && period.top < title.bottom && period.bottom > title.top,
+        under: all && period.top >= Math.max(title.bottom, account.bottom) && period.width === inner,
+        overlap: all && (meets(title, period) || meets(period, account) || meets(title, account)),
+        inside: all && within(title) && within(period) && within(account),
+        twoColumns: !!(details && card) && details.left >= card.right,
+        tooWide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    })()`);
+    const narrow = await periodPlace();
+    check('at 390px the period control stays under the title, full width', narrow.under && !narrow.twoColumns, JSON.stringify(narrow));
+    await page.setViewport(1099, 800);
+    await page.sleep(300);
+    const justUnder = await periodPlace();
+    check('at 1099px it is still under the title, with one column', justUnder.under && !justUnder.twoColumns, JSON.stringify(justUnder));
+    await page.setViewport(1100, 800);
+    await page.sleep(300);
+    const justOver = await periodPlace();
+    check('at 1100px it moves into the title row as the columns split', justOver.inRow && justOver.twoColumns, JSON.stringify(justOver));
+
     // Wide screens: two columns, with the details beside the card.
     await page.setViewport(1280, 800);
     await page.sleep(300);
@@ -829,23 +873,48 @@ const sections = {
     await page.mouseAway();
     await shot('14-overview-wide');
 
+    // The title row: the title, the period control (24rem at most, so
+    // 384px at this text size), then the account button. The page's order
+    // and the Tab key's follow what's seen.
+    const titleRow = await periodPlace();
+    check('at 1280px the period control sits in the title row, between the title and the account button', titleRow.inRow && !titleRow.overlap, JSON.stringify(titleRow));
+    check('capped at 360–400px wide', titleRow.period?.width >= 360 && titleRow.period?.width <= 400, JSON.stringify(titleRow.period));
+    const titleOrder = await page.evaluate(`(() => {
+      const follows = (a, b) => !!(a && b) && !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      const title = document.querySelector('h1');
+      const period = document.querySelector('[role="radiogroup"][aria-label="Period"]');
+      const account = document.querySelector('button[aria-label="Account"]');
+      return follows(title, period) && follows(period, account);
+    })()`);
+    check('in the page the title comes first, then the period control, then the account button', titleOrder);
+    await page.evaluate(`document.querySelector('input[name="granularity"]:checked').focus()`);
+    await page.press('Tab');
+    const afterPeriod = await page.evaluate(`document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName`);
+    check('and Tab goes from the period control to the account button', afterPeriod === 'Account', afterPeriod);
+    await page.evaluate(`document.activeElement?.blur()`);
+
     // The left column (card, actions, chart) stays in view beside the right
     // one as the page scrolls: sticky, never a scroll area of its own. At
     // 1280×800 it fits under the compact title bar, so once scrolled it holds
     // 1rem below that bar, with the chart's bottom clear of the tab bar. In
     // a window too short for it (or with large text) it scrolls on until the
     // chart's end shows above the tab bar's clearance, then holds there.
+    // chartEnd counts the chart's month labels as well as its card, and
+    // fadeTop is where the fade over the tab bar begins.
     const column = (y) => page.evaluate(`(async () => {
       window.scrollTo({ top: ${y}, behavior: 'instant' });
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       const col = document.querySelector('.balance-card').parentElement;
       const style = getComputedStyle(col);
+      const chart = [...document.querySelectorAll('article.profit-card, article.profit-card svg text')].map((el) => el.getBoundingClientRect().bottom);
       return {
         y: Math.round(scrollY),
         position: style.position,
         overflow: style.overflowY,
         top: Math.round(col.getBoundingClientRect().top),
         chartBottom: Math.round(document.querySelector('article.profit-card').getBoundingClientRect().bottom),
+        chartEnd: Math.round(Math.max(...chart)),
+        fadeTop: Math.round(document.querySelector('.scroll-edge-fade').getBoundingClientRect().top),
         barBottom: Math.round(document.querySelector('.compact-bar').getBoundingClientRect().bottom),
         tabsTop: Math.round(document.querySelector(${JSON.stringify(TABS)}).getBoundingClientRect().top),
         gap: parseFloat(getComputedStyle(document.documentElement).fontSize) * 1.5,
@@ -855,6 +924,10 @@ const sections = {
     const rest = await column(0);
     const held = await column(200);
     const pageEnd = await column(100000);
+    // With the period control up in the title row, the column starts high
+    // enough that, before any scrolling, the whole chart is clear of the
+    // fade (it once ended under the tab bar, its month labels with it).
+    check('at 1280×800 at rest the whole chart card, labels included, ends above the fade over the tab bar', rest.chartEnd <= rest.fadeTop, JSON.stringify(rest));
     check('the left column is sticky, never a scroll area of its own', rest.position === 'sticky' && rest.overflow === 'visible', JSON.stringify(rest));
     check(
       'scrolled, it holds 1rem under the compact bar, with the chart clear of the tab bar',
@@ -871,14 +944,20 @@ const sections = {
     await page.sleep(300);
     const largeText = await column(100000);
     check('with 200% text it still holds once the chart\'s end shows above the tab bar', largeText.position === 'sticky' && clearOfTabs(largeText), JSON.stringify(largeText));
+    // The title row may wrap with large text (the control drops under the
+    // title), but nothing in it may overlap or stick out of the page.
+    await column(0);
+    const largeRow = await periodPlace();
+    check('with 200% text the title row wraps rather than overflowing', !largeRow.overlap && largeRow.inside && largeRow.tooWide <= 0, JSON.stringify(largeRow));
     await page.evaluate(`document.documentElement.style.fontSize = ''`);
     await page.sleep(300);
     await column(0);
 
     // The first-load skeleton takes the same two columns within the same
-    // 1040px, so nothing jumps when the ledger arrives. The ledger request
-    // is held to keep the skeleton up while it's measured (it would fail
-    // after 10s; the reload below comes long before that).
+    // 1040px, so nothing jumps when the ledger arrives, and its period
+    // block sits in its title row, where the real control will arrive. The
+    // ledger request is held to keep the skeleton up while it's measured
+    // (it would fail after 10s; the reload below comes long before that).
     await page.failRequests(`${mock.url}/api/ledger`, { after: 10000 });
     await page.goto(`${mock.url}/`);
     const skeleton = (await until(`!!document.querySelector('[aria-busy="true"]')`, 5000)) ? await page.evaluate(`(() => {
@@ -886,13 +965,27 @@ const sections = {
       const wrap = box('[aria-busy="true"] > div');
       const card = box('.skeleton-card');
       const rows = box('.skeleton-rows');
-      return { width: wrap && Math.round(wrap.width), cardRight: card && Math.round(card.right), rowsLeft: rows && Math.round(rows.left) };
+      const title = box('.skeleton-title');
+      const period = box('.skeleton-period');
+      const account = box('.skeleton-account');
+      const inRow = !!(title && period && account) && period.left >= title.right && account.left >= period.right && period.top < title.bottom && period.bottom > title.top;
+      return {
+        width: wrap && Math.round(wrap.width), cardRight: card && Math.round(card.right), rowsLeft: rows && Math.round(rows.left),
+        periodLeft: period && Math.round(period.left), periodRight: period && Math.round(period.right), inRow,
+      };
     })()`) : null;
     check('at 1280px the loading skeleton has the two columns too', skeleton?.cardRight != null && skeleton.rowsLeft != null && skeleton.rowsLeft >= skeleton.cardRight, JSON.stringify(skeleton));
     check('within the same 1040px', skeleton?.width === 1040, JSON.stringify(skeleton));
+    check('and its period block sits in its title row, between the title and the account button', skeleton?.inRow === true, JSON.stringify(skeleton));
     await page.failRequests(null);
     await page.goto(`${mock.url}/`);
     await page.waitFor(TABS);
+    const arrived = (await periodPlace()).period;
+    check(
+      'where the real period control then arrives',
+      !!arrived && skeleton?.periodLeft != null && Math.abs(arrived.left - skeleton.periodLeft) <= 1 && Math.abs(arrived.right - skeleton.periodRight) <= 1,
+      `${JSON.stringify(arrived)} vs ${JSON.stringify(skeleton)}`,
+    );
     await page.setViewport(390, 844);
     await page.sleep(300);
   },

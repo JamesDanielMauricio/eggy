@@ -16,6 +16,7 @@ import { getPeriodDefaultValue, periodValueOf, stepPeriod } from '../lib/periods
 import { breakdown } from '../lib/rows';
 import { firstPeriodValue, nextWindowEnd, periodSeries, windowCount } from '../lib/series';
 import { allTimeProfit, changeFor, changeText, periodEntries, periodSummary, unpaidSummary } from '../lib/summary';
+import { useMediaQuery } from '../lib/useMediaQuery';
 
 const PERIODS = [
   { value: 'daily', label: 'Day' },
@@ -33,6 +34,22 @@ const PERIODS = [
 export const OVERVIEW_WIDE_WIDTH = 'min-[68.75rem]:max-w-[1040px]';
 export const OVERVIEW_GRID = 'mt-6 grid gap-6 min-[68.75rem]:grid-cols-2';
 export const OVERVIEW_COLUMN = 'flex min-w-0 flex-col gap-6';
+
+// From the same 1100px the period control moves up into the title row,
+// between the title and the account button; on phones and in the 640px
+// column it stays under the title, full width. Up there it no longer takes
+// a line of its own, so the columns start higher: on a laptop's 800px-tall
+// window the whole chart then ends above the fade over the tab bar. CSS
+// could only draw the control up there while it stayed in its old place in
+// the page, where the Tab key and a screen reader would still meet it after
+// the account button. So JavaScript renders it in the row instead
+// (useMediaQuery), and this query must say the same as the breakpoint above.
+// In the row the control is at most 24rem wide (384px at the default text
+// size): `flex: 0 1 24rem` starts it there, never grows it and lets it give
+// way when room runs short. It's in rem so it grows with larger text, and
+// its four words still fit.
+export const OVERVIEW_WIDE_QUERY = '(min-width: 68.75rem)';
+export const OVERVIEW_TITLE_PERIOD = 'flex-[0_1_24rem]';
 
 // On wide screens the left column (the card, the quick actions and the
 // chart) stays in view while the longer right column scrolls past it. It's
@@ -66,15 +83,16 @@ function useColumnHeight(ref) {
 
 // The first tab: the title, the period control that scopes everything under
 // it, the balance card, the quick actions, the profit chart, the period's
-// details and its two breakdowns. On wide screens (1100px and up) it splits
-// into two columns, the left one staying in view while the right one
-// scrolls. `onOpenEntry`, `onShowUnpaid` and `onShowActivity` are the
-// shell's: opening an entry's details, and going to Activity (on Unpaid, or
-// as it stands). `notice` is the "Updating…" pill or the refresh banner,
+// details and its two breakdowns. On wide screens (1100px and up) the period
+// control moves up beside the title, and the rest splits into two columns,
+// the left one staying in view while the right one scrolls. `onOpenEntry`,
+// `onShowUnpaid` and `onShowActivity` are the shell's: opening an entry's
+// details, and going to Activity (on Unpaid, or as it stands). `notice` is the "Updating…" pill or the refresh banner,
 // which AppShell decides on because they're about the whole ledger.
 export function Overview({ ledger, today, state, onStateChange, onAdd, onOpenEntry, onShowUnpaid, onShowActivity, account, notice }) {
   const leftColumn = useRef(null);
   useColumnHeight(leftColumn);
+  const wide = useMediaQuery(OVERVIEW_WIDE_QUERY);
   const { granularity, selected, windowEnd, view } = state;
   const summary = periodSummary(ledger, granularity, selected);
   const change = changeText(changeFor(ledger, granularity, selected, today));
@@ -115,12 +133,20 @@ export function Overview({ ledger, today, state, onStateChange, onAdd, onOpenEnt
     .filter((row) => row.value > 0)
     .map((row) => ({ name: row.name, valueText: formatCurrency(row.value), share: row.share, item: row.name }));
 
+  // One period control, rendered in one place or the other (see
+  // OVERVIEW_WIDE_QUERY): in the title row on wide screens, under the title
+  // (and under the notice, when there is one) on narrower ones.
+  const periodControl = <Segmented name="granularity" label="Period" size="sm" options={PERIODS} value={granularity} onChange={changeGranularity} />;
+
   return (
     <>
-      <LargeTitle title="Overview" trailing={account} below={notice} />
-      <div className="mt-4">
-        <Segmented name="granularity" label="Period" size="sm" options={PERIODS} value={granularity} onChange={changeGranularity} />
-      </div>
+      <LargeTitle
+        title="Overview"
+        accessory={wide ? <div className={OVERVIEW_TITLE_PERIOD}>{periodControl}</div> : null}
+        trailing={account}
+        below={notice}
+      />
+      {!wide && <div className="mt-4">{periodControl}</div>}
       <div className={OVERVIEW_GRID}>
         <div ref={leftColumn} className={`${OVERVIEW_COLUMN} ${STICKY_COLUMN}`} style={{ top: STICKY_TOP }}>
           <BalanceCard

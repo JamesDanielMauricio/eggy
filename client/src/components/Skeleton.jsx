@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
-import { OVERVIEW_COLUMN, OVERVIEW_GRID, OVERVIEW_WIDE_WIDTH } from '../screens/Overview';
+import { useMediaQuery } from '../lib/useMediaQuery';
+import { OVERVIEW_COLUMN, OVERVIEW_GRID, OVERVIEW_TITLE_PERIOD, OVERVIEW_WIDE_QUERY, OVERVIEW_WIDE_WIDTH } from '../screens/Overview';
 import { ScrollEdgeFade, TAB_BAR_BOTTOM, TAB_BAR_CLEARANCE, TAB_BAR_HEIGHT } from './TabBar';
 
 const BLOCK = 'bg-fill motion-safe:animate-pulse';
@@ -11,15 +12,37 @@ const BLOCK = 'bg-fill motion-safe:animate-pulse';
 // side by side within 1040px from 1100px. The pulse is what says
 // "loading", so reduced motion keeps the blocks still.
 export function OverviewSkeleton() {
+  // The period control's block goes where the Overview puts the control: in
+  // the title row from 1100px, under it below that (OVERVIEW_WIDE_QUERY).
+  const wide = useMediaQuery(OVERVIEW_WIDE_QUERY);
+  const title = <div className={`skeleton-title ${BLOCK} h-[2.5625rem] w-40 rounded-lg`} />;
+  const account = <div className={`skeleton-account ${BLOCK} mr-1 size-9 rounded-full`} />;
+  const period = `skeleton-period ${BLOCK} h-9 rounded-lg`;
   return (
     <div aria-busy="true">
       <p className="sr-only">Loading…</p>
       <div className={`mx-auto w-full px-4 md:max-w-[640px] ${OVERVIEW_WIDE_WIDTH}`} style={{ paddingBottom: TAB_BAR_CLEARANCE }}>
-        <div className="flex items-center justify-between pt-[calc(env(safe-area-inset-top)+1rem)]">
-          <div className={`${BLOCK} h-[2.5625rem] w-40 rounded-lg`} />
-          <div className={`${BLOCK} mr-1 size-9 rounded-full`} />
-        </div>
-        <div className={`${BLOCK} mt-4 h-9 rounded-lg`} />
+        {/* The skeleton-title, -period and -account classes are for the
+            smoke test, which checks where the period block sits. On wide
+            screens the row is built like LargeTitle's with an accessory:
+            the title's and the button's sides share the room the block
+            leaves, so the block sits centred, just where the control will
+            arrive, and with large text the row wraps the same way. */}
+        {wide ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-[calc(env(safe-area-inset-top)+1rem)]">
+            <div className="flex-1">{title}</div>
+            <div className={`${period} ${OVERVIEW_TITLE_PERIOD}`} />
+            <div className="flex flex-1 justify-end">{account}</div>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center justify-between pt-[calc(env(safe-area-inset-top)+1rem)]">
+              {title}
+              {account}
+            </div>
+            <div className={`${period} mt-4`} />
+          </>
+        )}
         {/* skeleton-card and skeleton-rows are for the smoke test, which
             checks that the columns sit side by side on wide screens. */}
         <div className={OVERVIEW_GRID}>
