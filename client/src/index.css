@@ -1,544 +1,196 @@
 @import "tailwindcss";
 
-/* Mirrors lib/theme.js — see the note there. */
+/* Colours are CSS variables, not fixed Tailwind values, so one declaration
+   per theme re-colours the whole app. Components never ask "is it dark?";
+   they use `bg-surface` and the browser swaps the value underneath. This
+   block is the light theme. */
 :root {
-  --eggy-ink: #241C13;
-  --eggy-ink-soft: #6A5F4E;
-  --eggy-muted: #7A7060;
+  --bg: #F2F2F7;
+  --surface: #FFFFFF;
+  --surface-raised: #FFFFFF;
+  --sheet: #F2F2F7;
+  --fill: rgba(120, 120, 128, 0.12);
+  --separator: rgba(60, 60, 67, 0.29);
 
-  --eggy-paper: #EDF0E2;
-  --eggy-card: #FFFDF8;
-  --eggy-card-alt: #FAF7EE;
+  --label: #000000;
+  --label-2: #6C6C70;
+  /* Placeholders only: too faint to carry content. */
+  --label-3: #8E8E93;
 
-  --eggy-barnwood: #3D2817;
-  --eggy-barnwood-deep: #2A1B0F;
-  --eggy-yolk: #E5A62E;
-  --eggy-yolk-deep: #C4881A;
-  --eggy-gold: #D9A94B;
+  --tint: #0A5BD8;
+  --brand: #0A5BD8;
+  --card-a: #1463E8;
+  --card-b: #0B4FCB;
 
-  --eggy-moss: #4D7A3E;
-  --eggy-brick: #9B4433;
-  --eggy-pending: #8F5C10;
+  --positive: #1B7D3D;
+  --pending: #C93400;
+  --destructive: #D70015;
+  --badge: #C93400;
 
-  --eggy-hairline: #EFE9DA;
-  --eggy-card-border: #E9E3D1;
-  --eggy-input-border: #DDD6C2;
+  --kind-sale: #1B7D3D;
+  --kind-expense: #5B5BD6;
+  --kind-harvest: #BB8500;
 
-  --eggy-elev-sm: 0 1px 2px rgba(61, 40, 23, 0.04), 0 1px 3px rgba(61, 40, 23, 0.06);
-  --eggy-elev-md: 0 2px 4px rgba(61, 40, 23, 0.04), 0 4px 12px rgba(61, 40, 23, 0.07);
-  --eggy-elev-lg: 0 4px 8px rgba(61, 40, 23, 0.05), 0 12px 28px rgba(61, 40, 23, 0.09);
-  --eggy-elev-xl: 0 8px 16px rgba(61, 40, 23, 0.06), 0 24px 48px rgba(61, 40, 23, 0.11);
+  --chart-profit: #1B7D3D;
+  --chart-loss: #E0315A;
+  --chart-costs: #5B5BD6;
+  --chart-grid: #E5E5EA;
+  --chart-zero: #AEAEB2;
 
-  --eggy-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --eggy-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* Not in the spec's table: the segmented control's sliding thumb. */
+  --thumb: #FFFFFF;
 }
 
-/* Tailwind theme: `--font-sans` becomes the page's default font (Tailwind's
-   base styles apply it to <html>), and `font-display` is the slab serif for
-   headings. */
-@theme {
-  --font-sans: 'Work Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-display: 'Bitter Variable', Georgia, serif;
+/* The dark theme only re-declares what differs. It follows the phone's
+   setting automatically; there is no in-app toggle. The kind colours and
+   --brand/--badge stay as they are because they sit behind white glyphs
+   and text in both themes. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000;
+    --surface: #1C1C1E;
+    --surface-raised: #2C2C2E;
+    --sheet: #1C1C1E;
+    --fill: rgba(120, 120, 128, 0.24);
+    --separator: rgba(84, 84, 88, 0.65);
+
+    --label: #FFFFFF;
+    --label-2: #98989F;
+    --label-3: #636366;
+
+    --tint: #409CFF;
+    --card-a: #0B4FCB;
+    --card-b: #083E9E;
+
+    --positive: #30D158;
+    --pending: #FF9F0A;
+    --destructive: #FF6961;
+
+    --chart-profit: #2A8F3F;
+    --chart-loss: #FF5C7C;
+    --chart-costs: #7D7AFF;
+    --chart-grid: #38383A;
+    --chart-zero: #636366;
+
+    --thumb: #636366;
+  }
 }
 
-/* The palette as Tailwind colour utilities: `text-ink`, `bg-card`,
-   `border-hairline`… `inline` makes each utility point at the variable
-   above, so there's still exactly one place each colour is defined. */
+/* Turns the variables above into Tailwind utilities (`bg-surface`,
+   `text-label-2`, `border-separator`…). Plain `@theme` would copy each
+   value into the utility at build time, freezing the light colours;
+   `inline` makes the utility say `var(--surface)` so it keeps following
+   the variable when the theme flips. Chart colours and the card gradient
+   are used as `var(--…)` directly, so they aren't listed here. */
 @theme inline {
-  --color-ink: var(--eggy-ink);
-  --color-ink-soft: var(--eggy-ink-soft);
-  --color-muted: var(--eggy-muted);
-  --color-paper: var(--eggy-paper);
-  --color-card: var(--eggy-card);
-  --color-card-alt: var(--eggy-card-alt);
-  --color-barnwood: var(--eggy-barnwood);
-  --color-yolk: var(--eggy-yolk);
-  --color-gold: var(--eggy-gold);
-  --color-moss: var(--eggy-moss);
-  --color-brick: var(--eggy-brick);
-  --color-pending: var(--eggy-pending);
-  --color-hairline: var(--eggy-hairline);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-sheet: var(--sheet);
+  --color-fill: var(--fill);
+  --color-separator: var(--separator);
+  --color-label: var(--label);
+  --color-label-2: var(--label-2);
+  --color-label-3: var(--label-3);
+  --color-tint: var(--tint);
+  --color-brand: var(--brand);
+  --color-positive: var(--positive);
+  --color-pending: var(--pending);
+  --color-destructive: var(--destructive);
+  --color-badge: var(--badge);
+  --color-kind-sale: var(--kind-sale);
+  --color-kind-expense: var(--kind-expense);
+  --color-kind-harvest: var(--kind-harvest);
+  --color-thumb: var(--thumb);
+}
+
+/* The type scale follows iOS's text styles. Sizes are in rem, not px, so
+   the browser's text-size setting scales them (px would ignore it). Each
+   `text-<name>` utility also sets its own line height and, where the style
+   has one, weight, so a single class is a whole text style. `--font-sans`
+   is the phone's own system font, so nothing is downloaded: `ui-sans-serif`
+   and `system-ui` resolve to SF Pro on iPhone, Roboto on Android and
+   Segoe UI on Windows. It's spelled out because Tailwind's newer default
+   stack starts at `-apple-system`, which skips `ui-sans-serif`. */
+@theme {
+  --font-sans: ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
+    'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+
+  --text-large-title: 2.125rem;
+  --text-large-title--line-height: 2.5625rem;
+  --text-large-title--font-weight: 700;
+
+  --text-hero: 3rem;
+  --text-hero--line-height: 3.25rem;
+  --text-hero--font-weight: 600;
+
+  --text-sheet-amount: 1.75rem;
+  --text-sheet-amount--line-height: 2.125rem;
+  --text-sheet-amount--font-weight: 700;
+
+  --text-title3: 1.25rem;
+  --text-title3--line-height: 1.5625rem;
+  --text-title3--font-weight: 600;
+
+  --text-headline: 1.0625rem;
+  --text-headline--line-height: 1.375rem;
+  --text-headline--font-weight: 600;
+
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.375rem;
+
+  --text-subhead: 0.9375rem;
+  --text-subhead--line-height: 1.25rem;
+
+  --text-footnote: 0.8125rem;
+  --text-footnote--line-height: 1.125rem;
+
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+
+  --text-caption2: 0.6875rem;
+  --text-caption2--line-height: 0.8125rem;
 }
 
 html {
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
-  /* Keeps the fixed tab bar clear of the iOS home indicator. */
-  --eggy-safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* Tells the browser to draw its own parts (scrollbars, form controls)
+     in the matching theme. */
+  color-scheme: light dark;
+  /* Always reserve the scrollbar's width, so the page doesn't shift sideways
+     when a screen grows long enough to need one. */
+  scrollbar-gutter: stable;
 }
 
 body {
-  background-color: var(--eggy-paper);
-  color: var(--eggy-ink);
-  /* Stops the rubber-band overscroll on iOS revealing white behind the app. */
-  overscroll-behavior-y: none;
+  background: var(--bg);
+  color: var(--label);
 }
 
-/* The login ↔ dashboard transition slides a full-width screen in from 14px
-   to the right. Unclipped, that made the page briefly 14px wider than the
-   phone, so mobile browsers zoomed out for a moment and taps landed in the
-   wrong place. `clip` (unlike `hidden`) doesn't create a scroll container,
-   so the sticky header and records switcher still stick. It's on #root, not
+/* Anything that sticks out sideways (a slide-in, a wide chart) makes the
+   page wider than the phone, so mobile browsers zoomed out for a moment and
+   taps landed in the wrong place. `clip` (unlike `hidden`) doesn't create a
+   scroll container, so sticky headers still stick. It's on #root, not
    body, because body's overflow is handed to the browser window, where
-   `clip` becomes `hidden`. */
+   `clip` becomes `hidden`. `100dvh` follows the visible height as mobile
+   browser toolbars come and go. */
 #root {
   overflow-x: clip;
+  min-height: 100dvh;
 }
 
-/* Removes the grey flash Safari/Chrome paint over tapped elements — it makes
-   every tap look like a mis-hit on an otherwise polished surface. */
-* {
-  -webkit-tap-highlight-color: transparent;
-}
-
-/* Everything below sits in the `components` layer so plain Tailwind utilities
-   still win over it — otherwise these unlayered rules would beat them. That
-   bit us on the currency inputs, where `.eggy-input`'s padding shorthand
-   overrode the `pl-7` that makes room for the ₱ prefix. */
-@layer components {
-
-/* ── Surfaces ─────────────────────────────────────────────────────────── */
-
-.eggy-card {
-  background-color: var(--eggy-card);
-  border: 1px solid var(--eggy-hairline);
-  border-radius: 18px;
-  box-shadow: var(--eggy-elev-md);
-  transition: box-shadow 260ms var(--eggy-ease-out), transform 260ms var(--eggy-ease-out);
-}
-
-/* Opt-in: only for cards that are actually a target (record rows), not for
-   static stat panels — a panel that lifts under the cursor but does nothing
-   when clicked reads as broken. Hover-capable pointers only, so a tap on a
-   phone doesn't leave a row stuck "lifted". */
-@media (hover: hover) {
-  .eggy-card-interactive:hover {
-    box-shadow: var(--eggy-elev-lg);
-    transform: translateY(-1px);
-  }
-}
-
-.eggy-card-flush {
-  background-color: var(--eggy-card);
-  border: 1px solid var(--eggy-hairline);
-  border-radius: 14px;
-  box-shadow: var(--eggy-elev-sm);
-}
-
-/* A recessed panel inside a card (period totals, hero split). */
-.eggy-inset {
-  background-color: var(--eggy-card-alt);
-  border: 1px solid var(--eggy-hairline);
-  border-radius: 14px;
-}
-
-/* ── Type ─────────────────────────────────────────────────────────────── */
-
-/* Small uppercase label over a figure ("NET PROFIT", "EGGS SOLD"). */
-.eggy-overline {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--eggy-muted);
-}
-
-/* Field label above an input or a group of chips. */
-.eggy-label {
-  display: block;
-  font-size: 0.75rem;
-  font-weight: 500;
-  margin-bottom: 0.375rem;
-  color: var(--eggy-ink-soft);
-}
-
-/* Small helper text under a field. */
-.eggy-hint {
-  display: block;
-  font-size: 11px;
-  margin-top: 0.25rem;
-  color: var(--eggy-muted);
-}
-
-/* ── Press feedback ───────────────────────────────────────────────────── */
-
-.eggy-press {
-  transition: transform 120ms var(--eggy-ease-out), opacity 120ms var(--eggy-ease-out),
-    background-color 160ms var(--eggy-ease-out), box-shadow 160ms var(--eggy-ease-out);
-}
-.eggy-press:active {
-  transform: scale(0.97);
-}
-
-/* ── Buttons ──────────────────────────────────────────────────────────── */
-
-.eggy-btn {
-  border-radius: 12px;
-  font-weight: 600;
-  transition: transform 120ms var(--eggy-ease-out), box-shadow 200ms var(--eggy-ease-out),
-    filter 200ms var(--eggy-ease-out);
-}
-.eggy-btn:active:not(:disabled) {
-  transform: scale(0.985);
-}
-.eggy-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.eggy-btn-primary {
-  /* A shallow gradient rather than a flat fill — it catches the eye as a
-     surface with light on it, which is most of what reads as "premium". */
-  background-image: linear-gradient(to bottom, #4A3120, var(--eggy-barnwood-deep));
-  color: #fff;
-  box-shadow: var(--eggy-elev-md), inset 0 1px 0 rgba(255, 255, 255, 0.09);
-}
-.eggy-btn-primary:hover:not(:disabled) {
-  box-shadow: var(--eggy-elev-lg), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  filter: brightness(1.07);
-}
-
-/* Dark text on yolk: white on this yellow was only 1.9–3.0:1, so "Mark
-   Paid" and "Add Pending Sale" were hard to read outdoors. 7.6:1 now. */
-.eggy-btn-accent {
-  background-image: linear-gradient(to bottom, #F2C062, #E0A43A);
-  color: var(--eggy-barnwood-deep);
-  box-shadow: var(--eggy-elev-md), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-}
-.eggy-btn-accent:hover:not(:disabled) {
-  filter: brightness(1.04);
-}
-
-.eggy-btn-quiet {
-  background-color: var(--eggy-card-alt);
-  color: var(--eggy-ink-soft);
-  border: 1px solid var(--eggy-hairline);
-}
-.eggy-btn-quiet:hover:not(:disabled) {
-  background-color: #F3EFE3;
-  color: var(--eggy-ink);
-}
-
-.eggy-btn-danger {
-  background-color: var(--eggy-brick);
-  color: #fff;
-  box-shadow: var(--eggy-elev-sm);
-}
-
-/* Icon-only actions get a real hit area and a soft hover pad, instead of a
-   bare 16px glyph that's easy to miss with a thumb. */
-.eggy-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  color: var(--eggy-muted);
-  transition: background-color 160ms var(--eggy-ease-out), color 160ms var(--eggy-ease-out),
-    transform 120ms var(--eggy-ease-out);
-}
-.eggy-icon-btn:hover:not(:disabled) {
-  background-color: var(--eggy-card-alt);
-  color: var(--eggy-ink);
-}
-.eggy-icon-btn:active:not(:disabled) {
-  transform: scale(0.92);
-}
-.eggy-icon-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-.eggy-icon-btn-danger:hover:not(:disabled) {
-  background-color: #F7E9E5;
-  color: var(--eggy-brick);
-}
-
-/* ── Inputs ───────────────────────────────────────────────────────────── */
-
-.eggy-input {
-  background-color: #fff;
-  border: 1px solid var(--eggy-input-border);
-  color: var(--eggy-ink);
-  border-radius: 11px;
-  padding: 0.625rem 0.75rem;
-  outline: none;
-  transition: border-color 160ms var(--eggy-ease-out), box-shadow 160ms var(--eggy-ease-out),
-    background-color 160ms var(--eggy-ease-out);
-}
-.eggy-input:hover:not(:focus):not(:disabled) {
-  border-color: #CDC4AC;
-}
-.eggy-input:focus {
-  border-color: var(--eggy-yolk);
-  box-shadow: 0 0 0 3px rgba(229, 166, 46, 0.22);
-}
-.eggy-input:disabled {
-  background-color: var(--eggy-card-alt);
-}
-.eggy-input::placeholder {
-  color: #B8AF9C;
-}
-
-/* iOS renders date/week/month inputs as a native widget with its own
-   internal day/month/year layout, which can ignore our `width: 100%` and
-   render wider than the box we drew — spilling past the field's own border
-   instead of matching the plain text inputs beside it. Turning off the
-   native appearance makes Safari treat it as an ordinary styled box that
-   respects our CSS width, without affecting the tap-to-open picker itself. */
-.eggy-input[type="date"],
-.eggy-input[type="week"],
-.eggy-input[type="month"] {
-  -webkit-appearance: none;
-  appearance: none;
-  min-width: 0;
-}
-
-/* Visible ring for keyboard users only, so mouse clicks don't leave a ring
-   stuck on the button afterwards. */
-.eggy-focus:focus-visible {
-  outline: 2px solid var(--eggy-yolk);
-  outline-offset: 2px;
-  border-radius: 10px;
-}
-
-/* ── Choice chips (egg size, expense item) ────────────────────────────── */
-
-/* Each chip is a real radio button, visually hidden, inside a <label> — so
-   arrow keys, screen readers and form semantics all work for free, and a
-   tap anywhere on the chip selects it. One tap instead of open-scroll-pick
-   in a native dropdown. */
-.eggy-chip {
-  display: inline-flex;
-  align-items: center;
-  min-height: 40px;
-  padding: 0 0.875rem;
-  border-radius: 999px;
-  border: 1px solid var(--eggy-input-border);
-  background-color: #fff;
-  color: var(--eggy-ink-soft);
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-  user-select: none;
-  transition: background-color 160ms var(--eggy-ease-out), border-color 160ms var(--eggy-ease-out),
-    color 160ms var(--eggy-ease-out), transform 120ms var(--eggy-ease-out);
-}
-.eggy-chip:active {
-  transform: scale(0.96);
-}
-.eggy-chip.is-active {
-  background-color: var(--eggy-barnwood);
-  border-color: var(--eggy-barnwood);
-  color: #fff;
-}
-.eggy-chip:has(input:focus-visible) {
-  outline: 2px solid var(--eggy-yolk);
+/* Keyboard focus ring. It's drawn only for keyboard navigation
+   (:focus-visible), never for taps, and is never removed. */
+:focus-visible {
+  outline: 2px solid var(--tint);
   outline-offset: 2px;
 }
-.eggy-chip:has(input:disabled) {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
 
-/* ── Segmented control (Day / Week / Month / Year, records sub-tabs) ───── */
-
-.eggy-segment {
-  background-color: var(--eggy-card-alt);
-  border: 1px solid var(--eggy-hairline);
-  border-radius: 12px;
-  padding: 3px;
-}
-.eggy-segment-item {
-  border-radius: 9px;
-  font-weight: 500;
-  color: var(--eggy-ink-soft);
-  transition: color 180ms var(--eggy-ease-out), background-color 180ms var(--eggy-ease-out),
-    box-shadow 180ms var(--eggy-ease-out);
-}
-.eggy-segment-item:hover:not(.is-active) {
-  color: var(--eggy-ink);
-}
-.eggy-segment-item.is-active {
-  color: var(--eggy-ink);
-}
-.eggy-segment-selection {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background-color: var(--eggy-card);
-  box-shadow: var(--eggy-elev-sm);
-  pointer-events: none;
-}
-.eggy-segment-count {
-  color: var(--eggy-muted);
-  font-variant-numeric: tabular-nums;
-}
-.eggy-record-segment .eggy-segment-item {
-  padding: 8px 6px;
-}
-@media (min-width: 400px) {
-  .eggy-record-segment .eggy-segment-item { font-size: 14px; }
-}
-
-/* ── Bottom tab bar ───────────────────────────────────────────────────── */
-
-.eggy-tabbar {
-  background-color: rgba(255, 253, 248, 0.86);
-  border-top: 1px solid var(--eggy-hairline);
-  box-shadow: 0 -2px 12px rgba(61, 40, 23, 0.05);
-  padding-bottom: var(--eggy-safe-bottom);
-}
-@supports (backdrop-filter: blur(12px)) {
-  .eggy-tabbar {
-    backdrop-filter: blur(14px) saturate(1.4);
-  }
-}
-
-.eggy-tab {
-  color: var(--eggy-muted);
-  transition: color 260ms var(--eggy-ease-out);
-}
-.eggy-tab .eggy-tab-icon {
-  transition: transform 340ms var(--eggy-ease-spring), background-color 260ms var(--eggy-ease-out);
-  border-radius: 10px;
-  padding: 4px 12px;
-}
-.eggy-tab.is-active {
-  color: var(--eggy-barnwood);
-}
-.eggy-tab.is-active .eggy-tab-icon {
-  transform: translateY(-1px);
-}
-.eggy-tab-selection {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: 10px;
-  background-color: rgba(229, 166, 46, 0.17);
-  pointer-events: none;
-}
-.eggy-tab.is-active svg {
-  animation: eggy-icon-settle 470ms var(--eggy-ease-out);
-}
-.eggy-tab:active .eggy-tab-icon {
-  transform: scale(0.9);
-}
-
-/* ── Motion ───────────────────────────────────────────────────────────── */
-
-@keyframes eggy-pop-in {
-  0% { opacity: 0; transform: scale(0.85) translateY(4px); }
-  60% { opacity: 1; transform: scale(1.04) translateY(0); }
-  100% { opacity: 1; transform: scale(1) translateY(0); }
-}
-.eggy-anim-pop-in {
-  animation: eggy-pop-in 420ms var(--eggy-ease-spring);
-}
-
-@keyframes eggy-rise {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: none; }
-}
-/* `backwards` holds the starting pose during the delay, then releases the
-   transform when the entrance ends so later interactions can animate it. */
-.eggy-rise {
-  animation: eggy-rise 500ms var(--eggy-ease-out) backwards;
-}
-
-/* Small, capped cascades keep the next field ready for a quick tap. */
-.eggy-form-flow > label,
-.eggy-form-flow > fieldset,
-.eggy-form-flow > div:not(.eggy-feedback-slot),
-.eggy-form-flow > button {
-  animation: eggy-rise 420ms var(--eggy-ease-out) backwards;
-  animation-delay: 100ms;
-}
-.eggy-form-flow > :nth-child(1) { animation-delay: 0ms; }
-.eggy-form-flow > :nth-child(2) { animation-delay: 25ms; }
-.eggy-form-flow > :nth-child(3) { animation-delay: 50ms; }
-.eggy-form-flow > :nth-child(4) { animation-delay: 75ms; }
-
-/* Keep currency amounts readable in the three-price row on phones. */
-.eggy-price-input { appearance: textfield; }
-.eggy-price-input::-webkit-inner-spin-button,
-.eggy-price-input::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-/* Equal-width digits for numbers that count up, so the figure doesn't
-   wobble sideways as its digits change during the animation. */
-.eggy-number { font-variant-numeric: tabular-nums; }
-.eggy-feedback-slot:empty { display: none; }
-.eggy-save-feedback {
+/* Added to <html> while a sheet is open, so the page behind it can't scroll. */
+html.sheet-open {
   overflow: hidden;
-  color: var(--eggy-moss);
 }
 
-@keyframes eggy-icon-settle {
-  0% { transform: translateY(0) scale(1); }
-  45% { transform: translateY(-2px) scale(1.08); }
-  100% { transform: translateY(0) scale(1); }
-}
-
-@keyframes eggy-fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-.eggy-fade-in {
-  animation: eggy-fade-in 390ms var(--eggy-ease-out) both;
-}
-
-/* Loading placeholder. The sheen is a separate layer that slides with
-   `transform`, which the browser runs on the compositor thread — so it keeps
-   sweeping smoothly even while the main thread is busy parsing the app or
-   rendering the dashboard (exactly when a skeleton is on screen). The old
-   version animated `background-position`, which repaints on the main thread
-   every frame and stutters under that load. Same sweep, same timing: a
-   gradient 180% of the box wide travelling right to left. */
-@keyframes eggy-shimmer {
-  from { transform: translateX(80%); }
-  to { transform: translateX(-80%); }
-}
-.eggy-skeleton {
-  position: relative;
-  overflow: hidden;
-  background-color: #EDE7D8;
-  border-radius: 8px;
-}
-.eggy-skeleton::after {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 180%;
-  background-image: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
-  animation: eggy-shimmer 1.8s ease-in-out infinite;
-}
-
-}
-/* end @layer components */
-
-/* Anyone who's asked the OS to reduce motion gets the layout without the
-   movement — required for vestibular safety, not a nice-to-have. */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-delay: 0ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-  .eggy-card-interactive:hover,
-  .eggy-btn:active:not(:disabled),
-  .eggy-press:active,
-  .eggy-icon-btn:active,
-  .eggy-chip:active,
-  .eggy-tab.is-active .eggy-tab-icon,
-  .eggy-tab:active .eggy-tab-icon {
-    transform: none;
-  }
-}
+/* There is deliberately no global "reduce motion" rule here. Animations are
+   written with Tailwind's `motion-safe:` variant, and the `motion` library
+   honours the setting through MotionConfig, so each piece opts out on its
+   own and state changes still show. */

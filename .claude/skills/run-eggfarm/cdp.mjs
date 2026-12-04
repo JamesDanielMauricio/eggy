@@ -102,6 +102,9 @@ export async function launch({ width = 390, height = 844, dpr = 2, mobile = true
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dpr, mobile });
   if (mobile) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   let viewport = { width, height };
+  // Emulation.setEmulatedMedia replaces the whole feature list on every call,
+  // so remember both features and send both each time: setting one keeps the other.
+  const media = { colorScheme: 'light', reducedMotion: 'no-preference' };
 
   // `what` is a CSS selector, { text } (exact visible text or aria-label of a
   // button/link/label/input) or { textStartsWith } (e.g. "Unpaid" for the
@@ -129,6 +132,17 @@ export async function launch({ width = 390, height = 844, dpr = 2, mobile = true
     async setViewport(w, h) {
       viewport = { width: w, height: h };
       await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: dpr, mobile });
+    },
+    // Emulates prefers-color-scheme and/or prefers-reduced-motion.
+    async setMedia({ colorScheme, reducedMotion } = {}) {
+      if (colorScheme) media.colorScheme = colorScheme;
+      if (reducedMotion) media.reducedMotion = reducedMotion;
+      await send('Emulation.setEmulatedMedia', {
+        features: [
+          { name: 'prefers-color-scheme', value: media.colorScheme },
+          { name: 'prefers-reduced-motion', value: media.reducedMotion },
+        ],
+      });
     },
     // Skips the sign-in form: the mock API treats `token=demo` as logged in.
     async setLoginCookie() {

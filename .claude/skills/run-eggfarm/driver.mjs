@@ -46,6 +46,9 @@ function splitFirst(str) {
 
 const mock = argv.includes('--no-mock') ? null : await startMockApi({ latency: Number(flag('latency', 0)) });
 const page = await launch({ width: Number(flag('width', 390)), height: Number(flag('height', 844)) });
+// Pin light + no-preference up front: otherwise headless Edge/Chrome follow
+// the host OS theme, and the same script would give different results per machine.
+await page.setMedia({});
 if (mock) console.log(`mock API ${mock.url} · ${mock.counts.sales} sales · screenshots → ${outDir}`);
 
 // Each command gets the rest of its line as one raw string.
@@ -77,6 +80,18 @@ const commands = {
   screenshot: async (rest) => console.log(`  saved ${await page.screenshot(path.join(outDir, `${rest || 'screenshot'}.png`))}`),
   eval: async (rest) => console.log(`  ${JSON.stringify(await page.evaluate(rest))}`),
   text: async () => console.log((await page.evaluate('document.body.innerText')).slice(0, 2000).replace(/^/gm, '  ')),
+  media: async (rest) => {
+    if (!['light', 'dark'].includes(rest)) throw new Error('media takes light or dark');
+    await page.setMedia({ colorScheme: rest });
+  },
+  motion: async (rest) => {
+    if (!['reduce', 'no-preference'].includes(rest)) throw new Error('motion takes reduce or no-preference');
+    await page.setMedia({ reducedMotion: rest });
+  },
+  // Fails the script when the page expression is falsy.
+  assert: async (rest) => {
+    if (!(await page.evaluate(rest))) throw new Error(`assertion failed: ${rest}`);
+  },
   errors: async () => console.log(`  console errors: ${page.consoleErrors.length ? page.consoleErrors.join(' | ') : 'none'}`),
 };
 
