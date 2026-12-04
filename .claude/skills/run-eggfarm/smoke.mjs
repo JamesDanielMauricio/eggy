@@ -246,6 +246,49 @@ const choiceShows = (segments, value) => {
 };
 const unmoved = (before, after) => before.length === after.length && before.every((s, i) => s.box === after[i].box);
 const segmentsDetail = (segments) => segments.map((s) => `${s.value}${s.chosen ? ' (chosen)' : ''} ${s.weight} ink ${Math.round(s.ink / 1000)}k [${s.box}]`).join(' | ');
+// How far a scrollbar's thumb stands out from what it's drawn on, in light
+// and then dark mode (the page goes back to light after). The app colours
+// the thumb itself, so WCAG's exception for the browser's own controls no
+// longer covers it, and it needs 3:1 like any other part of a control. The
+// thumb's colour comes from the scroller's computed scrollbar-color, and the
+// ground is the scroller's own background laid over each one beneath it,
+// down to the first solid one. `scroller` is a page expression.
+async function thumbContrast(scroller) {
+  const result = {};
+  for (const colorScheme of ['light', 'dark']) {
+    await page.setMedia({ colorScheme });
+    // <html>'s background takes 0.2s to change colour (index.css), so the
+    // page ground is read once that has finished.
+    await page.sleep(400);
+    result[colorScheme] = await page.evaluate(`(() => {
+      const el = ${scroller};
+      if (!el) return null;
+      const parse = (css) => { const [r, g, b, a = 1] = css.match(/[0-9.]+/g).map(Number); return { r, g, b, a }; };
+      const over = (top, under) => ({ r: top.r * top.a + under.r * (1 - top.a), g: top.g * top.a + under.g * (1 - top.a), b: top.b * top.a + under.b * (1 - top.a), a: 1 });
+      const lum = ({ r, g, b }) => {
+        const f = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+      };
+      const colours = getComputedStyle(el).scrollbarColor.match(/rgba?\\([^)]*\\)/g);
+      if (!colours) return { thumb: getComputedStyle(el).scrollbarColor, ratio: 0 };
+      const layers = [];
+      for (let node = el; node; node = node.parentElement) {
+        const bg = parse(getComputedStyle(node).backgroundColor);
+        if (bg.a > 0) layers.push(bg);
+        if (bg.a === 1) break;
+      }
+      const ground = layers.reverse().reduce((under, top) => over(top, under), { r: 255, g: 255, b: 255, a: 1 });
+      const thumb = over(parse(colours[0]), ground);
+      const [light, dark] = [lum(thumb), lum(ground)].sort((x, y) => y - x);
+      const rgb = ({ r, g, b }) => 'rgb(' + [r, g, b].map(Math.round).join(', ') + ')';
+      return { thumb: colours[0], ground: rgb(ground), ratio: Math.round(((light + 0.05) / (dark + 0.05)) * 100) / 100 };
+    })()`);
+  }
+  await page.setMedia({ colorScheme: 'light' });
+  await page.sleep(400);
+  return result;
+}
+const thumbClear = (result) => ['light', 'dark'].every((theme) => result[theme]?.ratio >= 3);
 
 const sections = {
   // Wrong password first, then the right one.
@@ -461,6 +504,12 @@ const sections = {
       !!fade && fade.bottom === 0 && fade.above > 0 && fade.above <= 16 && fade.fullWidth && fade.under && fade.taps === 'none' && fade.ground,
       JSON.stringify(fade),
     );
+
+    // The page's scrollbar is coloured from the palette, so its thumb must
+    // stand out 3:1 from the page in both themes. (A sheet's and the chart
+    // table's are checked where those are open.)
+    const pageThumb = await thumbContrast('document.documentElement');
+    check('the page\'s scrollbar thumb stands out 3:1 or more from the page, in light and dark mode', thumbClear(pageThumb), JSON.stringify(pageThumb));
 
     // Keyboard focus never lands under those bars. Tab scrolls each newly
     // focused control into view against the window, and the browser can't
@@ -872,6 +921,10 @@ const sections = {
     const marked = rows.filter((row) => row.endsWith('(selected)'));
     check('the selected row says so', marked.length === 1 && marked[0].startsWith(periodShortName('daily', selectedDay)), marked.join(' | '));
     check('the chart is gone while the table shows', !(await exists('svg.profit-chart')));
+    // Huge amounts would scroll the table sideways inside its card, with
+    // the scrollbar drawn on the card.
+    const tableThumb = await thumbContrast(`document.querySelector('table.profit-table')?.parentElement`);
+    check('the table\'s sideways scrollbar thumb stands out 3:1 or more from the card, in light and dark mode', thumbClear(tableThumb), JSON.stringify(tableThumb));
     await shot('10-chart-table');
     await page.click({ text: 'Chart' });
     await page.sleep(300);
@@ -1197,6 +1250,10 @@ const sections = {
     // Opening: Sale, the last sale's size, and that size's last price.
     check('the + button opens the New sale sheet', await openSheet(), await text(`${SHEET} h2`));
     check('it starts on Sale', await exists('input[name="entry-type"][value="sale"]:checked'));
+    // A sheet scrolls on its own when its form is taller than the window,
+    // with the scrollbar drawn on the sheet.
+    const sheetThumb = await thumbContrast(`document.querySelector(${JSON.stringify(`${SHEET} .sheet-body`)})`);
+    check('a sheet\'s scrollbar thumb stands out 3:1 or more from the sheet, in light and dark mode', thumbClear(sheetThumb), JSON.stringify(sheetThumb));
     const types = await segmentsOf('entry-type');
     check('the chosen type, Sale, is the one label drawn in semibold; the others are regular', choiceShows(types, 'sale'), segmentsDetail(types));
     check(`the size is the last sale's (${size})`, await exists(`${FORM} input[name="egg-size"][value="${size}"]:checked`));

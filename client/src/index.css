@@ -175,8 +175,16 @@ html {
      when a screen grows long enough to need one. */
   scrollbar-gutter: stable;
   /* Scrollbars are the browser's own surface and ship in default greys;
-     this colours the thumb from the palette and follows light and dark. */
-  scrollbar-color: var(--label-3) transparent;
+     this colours the thumb from the palette and follows light and dark.
+     Once the app picks the colour, the thumb has to stand out 3:1 from
+     what it's drawn on, like any other part of a control (WCAG 1.4.11).
+     The secondary label grey does on every ground a scrollbar appears on
+     (the page, a sheet, the chart table's card): 4.7:1 or more in light
+     mode and 5.9:1 or more in dark. The tertiary grey, used before,
+     measured 2.9:1 on the light page and 2.8:1 on a dark sheet. The
+     scrollbar-color value is inherited, so the sheets' and the table's
+     scrollbars get the same thumb. */
+  scrollbar-color: var(--label-2) transparent;
   /* The text cursor in inputs, the same reason: it inherits from here. */
   caret-color: var(--tint);
   /* The page colour, set here as well as on body because the strip the

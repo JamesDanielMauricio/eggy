@@ -314,7 +314,7 @@ Kind and chart colours.
 - **Sheet Grey** (`sheet`): the sheet's own ground.
 - **Fill** (`fill`): translucent grey for the search field, the segment track, unselected chips, the date pill, the account initial's circle, the chart's selection band, pressed rows and skeleton blocks.
 - **Hairline** (`separator`): the 0.5px lines between rows, and the edges of the tab bar, the compact bar, the popover and the alert's buttons.
-- **Label** (`label`): primary text. **Secondary Label** (`label-2`): secondary text and every placeholder. **Tertiary Label** (`label-3`): never text. It draws the scrollbar thumb, the sheet's grabber, and the switch's off track in light mode.
+- **Label** (`label`): primary text. **Secondary Label** (`label-2`): secondary text, every placeholder, and the scrollbar thumb. **Tertiary Label** (`label-3`): never text. It draws the sheet's grabber and the switch's off track in light mode.
 - **Thumb** (`thumb`): the segmented control's sliding thumb. It isn't in the spec's colour table; it was added for this control. In light mode it is white on the grey track, as on iPhone. In dark mode it is a grey one step above the track (#636366), because the selected label there is white and reads on it at 6.0:1; a white thumb would erase it. Against its track the thumb is too faint to mark the choice by itself (1.27:1 in light mode, 2.8:1 on the dark page and 2.1:1 in a dark sheet, where a state needs 3:1), so the chosen label turns semibold as well: see Segmented Control.
 - **White** (#FFFFFF): Tailwind's plain white, for everything on brand blue or a kind colour, and the switch knob.
 
@@ -547,7 +547,7 @@ Signing in and out slides the whole screen: the new one fades in from 14px to th
 
 ### Browser Surfaces
 The parts the browser draws are themed from the palette too.
-- **Scrollbars:** `scrollbar-color` gives a `label-3` thumb on a transparent track. Chromium then draws thin, rounded standard scrollbars in that grey over the page colour, in both themes. `scrollbar-gutter: stable` keeps the page from shifting when a scrollbar appears, and `<html>`'s background makes the gutter the page's own grey. The chip row hides its scrollbar.
+- **Scrollbars:** `scrollbar-color` gives a `label-2` thumb on a transparent track. Chromium then draws thin, rounded standard scrollbars in that grey over the page colour, in both themes. The value is inherited, so a sheet's scrollbar and the chart table's sideways one get the same thumb. Once the app picks the colour, WCAG's exception for the browser's own controls no longer applies and the thumb needs 3:1 against what it's drawn on (1.4.11). `label-2` gives 4.7:1 on the page and a sheet and 5.2:1 on the table's card in light mode; 7.3:1 on the page and 5.9:1 on a sheet or card in dark. `label-3`, used before, measured 2.9:1 on the light page and sheet, and 2.8:1 on a dark sheet or card. `scrollbar-gutter: stable` keeps the page from shifting when a scrollbar appears, and `<html>`'s background makes the gutter the page's own grey. The chip row hides its scrollbar.
 - **Selection:** the tint at 30%, so selected text stays readable in both themes. **Caret:** the tint.
 - **Links:** the underline sits 0.15em below the text, clear of descenders.
 - **Theme:** `color-scheme: light dark`, so the browser's own controls match; `theme-color` is #F2F2F7 in light mode and #000000 in dark, and the manifest's `theme_color` and `background_color` are #F2F2F7.
@@ -569,7 +569,7 @@ The parts the browser draws are themed from the palette too.
 - **Do** put CSS animation behind Tailwind's `motion-safe:`, and let `motion` follow `MotionConfig reducedMotion="user"`; there is deliberately no global rule that cancels motion.
 
 ### Don't:
-- **Don't** use `label-3` for any text, placeholders included (3.3:1 on white).
+- **Don't** use `label-3` for any text, placeholders included (3.3:1 on white), or for the scrollbar thumb (2.9:1 on the page).
 - **Don't** raise the change pill's wash above 14%, or move the pill up the card: the blue is lighter near the top, and even 14% measures about 4.1:1 at the card's top edge.
 - **Don't** use Unicode glyphs or emoji as icons; draw them with lucide.
 - **Don't** mark the pill's direction with red or green; they fail on blue.
