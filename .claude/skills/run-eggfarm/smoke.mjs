@@ -352,6 +352,51 @@ const sections = {
     check('the balance card names the month', (await text('.balance-period')) === periodName('monthly', month, today), await text('.balance-period'));
     check("the hero shows the month's net profit", (await text(hero)).includes(formatCurrency(s.net)), `${await text(hero)} vs ${formatCurrency(s.net)}`);
     check('the hero is 48px on a 390px screen', (await fontOf(hero)) === 48, `${await fontOf(hero)}px`);
+    // Proportional figures on screen and in the hidden copies its size is
+    // judged on, whose every digit is the font's widest: the widest of the
+    // hidden row of ten digits after them.
+    const figures = await page.evaluate(`(() => {
+      const el = document.querySelector('.hero-amount');
+      const [shown, final, start, digits] = el.querySelectorAll(':scope > span[aria-hidden="true"]');
+      const widths = [...digits.children].map((d) => d.getBoundingClientRect().width);
+      return {
+        variants: [shown, final, start, digits].map((s) => getComputedStyle(s).fontVariantNumeric),
+        row: digits.textContent,
+        widest: digits.children[widths.indexOf(Math.max(...widths))].textContent,
+        copies: [final, start].map((c) => [...new Set(c.textContent.replace(/\\D/g, ''))].join('')),
+      };
+    })()`);
+    check(
+      'the hero uses proportional figures, judged on copies whose every digit is the widest',
+      figures.variants.every((v) => v === 'proportional-nums') && figures.row === '0123456789' && figures.copies.every((d) => d === figures.widest),
+      JSON.stringify(figures),
+    );
+    // Samples the hero on every frame while `action` runs and its roll
+    // settles: its size, how far it reaches past its box, and its text.
+    async function sampleRoll(action) {
+      await page.evaluate(`(() => {
+        const el = document.querySelector('.hero-amount');
+        const shown = el.querySelector(':scope > span[aria-hidden="true"]');
+        window.__roll = [];
+        window.__rolling = true;
+        const tick = () => {
+          window.__roll.push({ size: getComputedStyle(el).fontSize, over: el.scrollWidth - el.clientWidth, text: shown.textContent });
+          if (window.__rolling) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      })()`);
+      await action();
+      await page.sleep(600);
+      const frames = await page.evaluate('(window.__rolling = false, window.__roll)');
+      const moved = frames.findIndex((f) => f.text !== frames[0].text);
+      const rolling = moved === -1 ? [] : frames.slice(moved);
+      return {
+        frames: frames.length,
+        changed: new Set(rolling.map((f) => f.text)).size,
+        sizes: [...new Set(rolling.map((f) => f.size))],
+        worst: Math.max(...frames.map((f) => f.over)),
+      };
+    }
     check('Revenue shows the paid sales', (await text('.balance-revenue')) === formatCurrency(s.revenue), await text('.balance-revenue'));
     check('Costs shows the expenses', (await text('.balance-costs')) === formatCurrency(s.costs), await text('.balance-costs'));
     const change = changeText(changeFor(L, 'monthly', month, today));
@@ -393,8 +438,10 @@ const sections = {
       return { hero: el.scrollWidth <= el.clientWidth, page: root.scrollWidth <= root.clientWidth, size: parseFloat(getComputedStyle(el).fontSize) };
     })()`);
     for (const name of ['Day', 'Week', 'Month', 'Year']) {
-      await page.click({ text: name });
-      await page.sleep(400);
+      // Every frame of the roll stays inside the card, at one size: the one
+      // the new figure gets, so nothing changes size when the roll ends.
+      const roll = await sampleRoll(() => page.click({ text: name }));
+      check(`at 320px the roll to ${name} stays inside the card, at one size`, roll.worst <= 0 && roll.sizes.length <= 1, JSON.stringify(roll));
       const fit = await fits();
       check(`at 320px the ${name} figure fits, and so does the page`, fit.hero && fit.page, `${fit.size}px`);
     }
@@ -410,6 +457,38 @@ const sections = {
       check('a ₱99,999,000,000.00 profit shows in full', (await text(hero)).includes('₱99,999,000,000.00'), await text(hero));
       check('and it fits by shrinking below 34px', fit.hero && fit.page && fit.size < 34, `${fit.size}px`);
       await shot('07-overview-huge');
+      // A second huge sale, 8 days ago: in the year but never today, so the
+      // year has a digit more than the day. Rolling down from it, the first
+      // frames would be too wide for the size the day's figure gets, so the
+      // day's figure has to arrive without them; rolling back up fits.
+      const res2 = await page.evaluate(`fetch(${JSON.stringify(`${mock.url}/api/sales`)}, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eggSize: 'Large', quantity: 3000000000, pricePerEgg: 33.333, totalPrice: 99999000000, date: ${JSON.stringify(addDays(today, -8))}, status: 'paid' }) }).then((r) => r.status)`);
+      check('a second huge sale, 8 days ago, was saved', res2 === 201, String(res2));
+      await page.goto(`${mock.url}/`);
+      await page.waitFor(TABS);
+      await page.click({ text: 'Year' });
+      await page.sleep(400);
+      const down = await sampleRoll(() => page.click({ text: 'Day' }));
+      check('from the huge year down to the day, no frame reaches past the card', down.worst <= 0 && down.sizes.length <= 1, JSON.stringify(down));
+      const up = await sampleRoll(() => page.click({ text: 'Year' }));
+      check('nor back up to the year', up.worst <= 0 && up.sizes.length <= 1, JSON.stringify(up));
+    });
+    // A figure of 4s, the widest digit in some fonts: Segoe UI's is a pixel
+    // wider at 48px than its tabular digits. Shrunk to fit, it still fits at
+    // rest, and so does every frame of the roll up to it from the day.
+    await withMock({ port: 3001, days: 0 }, async () => {
+      const sale = (totalPrice, date) => page.evaluate(`fetch(${JSON.stringify(`${mock.url}/api/sales`)}, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eggSize: 'Large', quantity: 1000000000, pricePerEgg: 4.44, totalPrice: ${totalPrice}, date: ${JSON.stringify(date)}, status: 'paid' }) }).then((r) => r.status)`);
+      const saved = [await sale(4444444444.44, today), await sale(40000000000, addDays(today, -8))];
+      check('two test sales making a year of 4s were saved', saved.every((status) => status === 201), saved.join(' '));
+      await page.goto(`${mock.url}/`);
+      await page.waitFor(TABS);
+      await page.click({ text: 'Day' });
+      await page.sleep(400);
+      const day = await fits();
+      check('a day of 4s (₱4,444,444,444.44) fits at rest', day.hero && day.page && (await text(hero)).includes('₱4,444,444,444.44'), `${day.size}px ${await text(hero)}`);
+      const up = await sampleRoll(() => page.click({ text: 'Year' }));
+      check('the roll up to a year of 4s stays inside the card, at one size', up.worst <= 0 && up.sizes.length <= 1 && up.changed > 1, JSON.stringify(up));
+      const year = await fits();
+      check('and the year of 4s (₱44,444,444,444.44) fits at rest', year.hero && year.page && (await text(hero)).includes('₱44,444,444,444.44'), `${year.size}px ${await text(hero)}`);
     });
     await page.setViewport(390, 844);
 
