@@ -31,9 +31,11 @@ function BreakdownRow({ row, colour }) {
       {row.item && <KindTile kind="expense" item={row.item} size={28} />}
       {/* The hairline between rows starts at the text, past the tile. */}
       <div className="min-w-0 flex-1 border-t-[0.5px] border-separator py-3 pr-4 group-first/row:border-t-0">
-        <div className="flex items-baseline justify-between gap-3">
+        {/* With large text the amount wraps under the name, at the right,
+            instead of running into it. */}
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
           <span className="breakdown-name min-w-0 text-body">{row.name}</span>
-          <span className="breakdown-value shrink-0 whitespace-nowrap text-body tabular-nums">{row.valueText}</span>
+          <span className="breakdown-value ml-auto shrink-0 whitespace-nowrap text-body tabular-nums">{row.valueText}</span>
         </div>
         <div className="mt-2 flex items-center gap-3">
           {/* The bar repeats the percentage beside it, so it's hidden from

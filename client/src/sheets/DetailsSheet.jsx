@@ -36,9 +36,10 @@ function DoneButton() {
 }
 
 // The note is the one value that can be long, so it gets a row of its own:
-// the value may wrap (even in the middle of an unbroken run of letters)
-// instead of pushing the page wider than the screen, as ListRow's
-// never-wrapping value would.
+// the value wraps beside the label (even in the middle of an unbroken run of
+// letters) instead of pushing the page wider than the screen. ListRow's
+// value only moves under its label when there's no room, and breaks only at
+// spaces, which is right for dates and amounts but not for a long note.
 function NoteRow({ note }) {
   return (
     <li className="group/row">

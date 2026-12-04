@@ -27,13 +27,22 @@ export function ActivityRow({ entry, onOpen }) {
         <span className="my-auto mr-3 flex">
           <KindTile kind={entry.kind} item={entry.kind === 'expense' ? entry.title : undefined} />
         </span>
-        {/* The hairline between rows starts at the text, past the tile. */}
-        <span className="flex min-w-0 flex-1 items-center gap-3 border-t-[0.5px] border-separator py-2.5 pr-4 group-first/row:border-t-0">
-          <span className="min-w-0 flex-1">
-            <span className="row-title block truncate text-body">{entry.title}</span>
-            <span className="row-subtitle block truncate text-subhead text-label-2">{entry.subtitle}</span>
+        {/* The hairline between rows starts at the text, past the tile.
+            The text keeps at least 7rem beside the amount; when large text
+            leaves less than that, the amount wraps under it, at the right,
+            instead of squeezing the title down to its first letter.
+            The title and subtitle stay on one line each, cut short with
+            "…" when too long. But once this part of the row is under 12rem
+            wide they wrap instead. A rem grows with the text size, so that
+            only happens with large text, never at the usual size, even on
+            a 320px phone (13rem there). Cut short at 200%, even "1,033
+            good · 8 rejected" lost its last part. */}
+        <span className="@container flex min-w-0 flex-1 flex-wrap items-center gap-x-3 border-t-[0.5px] border-separator py-2.5 pr-4 group-first/row:border-t-0">
+          <span className="min-w-0 flex-[1_1_7rem]">
+            <span className="row-title block truncate text-body @max-[12rem]:whitespace-normal @max-[12rem]:break-words">{entry.title}</span>
+            <span className="row-subtitle block truncate text-subhead text-label-2 @max-[12rem]:whitespace-normal @max-[12rem]:break-words">{entry.subtitle}</span>
           </span>
-          <span className="shrink-0 text-right">
+          <span className="ml-auto shrink-0 text-right">
             <span className={`block whitespace-nowrap text-body tabular-nums ${TONE_CLASS[entry.tone]}`}>{entry.amountText}</span>
             {entry.pending && <span className="block text-subhead text-pending">Unpaid</span>}
           </span>

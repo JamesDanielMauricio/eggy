@@ -128,9 +128,11 @@ export function Activity({ ledger, today, state, onStateChange, onOpenEntry, not
         <>
           {groups.map((group) => (
             <section key={group.date} className="day-group mt-6">
-              <h2 className="day-header flex items-baseline justify-between gap-3 px-4 pb-1.5 text-footnote uppercase text-label-2">
+              {/* The day's net never splits between its sign and the
+                  amount; with large text it wraps under the date instead. */}
+              <h2 className="day-header flex flex-wrap items-baseline justify-between gap-x-3 px-4 pb-1.5 text-footnote uppercase text-label-2">
                 <span>{group.label}</span>
-                {showNets && group.net !== null && <span className="day-net tabular-nums normal-case">{formatSigned(group.net)}</span>}
+                {showNets && group.net !== null && <span className="day-net ml-auto whitespace-nowrap tabular-nums normal-case">{formatSigned(group.net)}</span>}
               </h2>
               <InsetList>
                 {group.entries.map((entry) => (
