@@ -335,13 +335,18 @@ function SheetLayer({ wide, fitContent, visibleHeight, titleId, title, leading, 
         onDragEnd={onDragEnd}
       >
         {/* touch-action: none, or the browser would treat a finger moving
-            here as a page scroll and cancel the drag. */}
-        <div className="touch-none" onPointerDown={(event) => dragControls.start(event)}>
+            here as a page scroll and cancel the drag.
+            It's also a container query: when the panel is under 18rem wide
+            (never at normal text size, as 18rem is then 288px; at 200% text
+            it's 576px), the buttons and the title can't share one line, so
+            the buttons take the first line and the title gets the second to
+            itself, instead of being cut down to "New…". */}
+        <div className="@container touch-none" onPointerDown={(event) => dragControls.start(event)}>
           <div className="sheet-grabber mx-auto mt-[5px] h-[5px] w-9 rounded-full bg-label-3" aria-hidden="true" />
-          <div className="grid min-h-11 grid-cols-[minmax(max-content,1fr)_minmax(0,max-content)_minmax(max-content,1fr)] items-center gap-2 px-4">
+          <div className="grid min-h-11 grid-cols-[minmax(max-content,1fr)_minmax(0,max-content)_minmax(max-content,1fr)] items-center gap-2 px-4 @max-[18rem]:grid-cols-2">
             <div className="justify-self-start">{leading}</div>
-            <h2 id={titleId} className="truncate text-center text-headline">{title}</h2>
-            <div className="justify-self-end">{trailing}</div>
+            <h2 id={titleId} className="truncate text-center text-headline @max-[18rem]:col-span-2 @max-[18rem]:row-start-2">{title}</h2>
+            <div className="justify-self-end @max-[18rem]:col-start-2 @max-[18rem]:row-start-1">{trailing}</div>
           </div>
         </div>
         <div className="sheet-body min-h-0 flex-auto overflow-y-auto overscroll-contain px-4 pb-[max(env(safe-area-inset-bottom),1rem)]">

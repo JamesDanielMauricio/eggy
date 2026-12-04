@@ -47,10 +47,16 @@ export function FormSection({ title, footer, error, errorId, bare = false, child
 // One row. The hairline between rows starts where the text starts, as on
 // iPhone, and the first row has none above it. A row is a <label> unless
 // it holds more than one control (the stepper's buttons and field).
+//
+// When the label and its control don't fit side by side (large text), the
+// control wraps onto a line of its own under the label, kept at the right
+// (each control has ml-auto), rather than spilling past the sheet's edge.
+// That's why every row's label is flex-auto: it asks for its full width,
+// so the control is the one that moves.
 function Row({ as: Tag = 'label', children }) {
   return (
     <Tag className="group/row block pl-4">
-      <span className="flex min-h-11 items-center gap-3 border-t-[0.5px] border-separator pr-4 group-first/row:border-t-0">
+      <span className="flex min-h-11 flex-wrap items-center gap-x-3 border-t-[0.5px] border-separator pr-4 group-first/row:border-t-0">
         {children}
       </span>
     </Tag>
@@ -65,10 +71,10 @@ export function Stepper({ label, value, onChange, decreaseLabel, increaseLabel, 
   const count = Number.isNaN(parsed) ? 0 : parsed;
   return (
     <Row as="div">
-      <label htmlFor={fieldId} className="min-w-0 flex-1 text-body">{label}</label>
+      <label htmlFor={fieldId} className="min-w-0 flex-auto text-body">{label}</label>
       {/* Pulled 6px right, so the + circle (not its wider tap area) lines
           up with the other rows' values. */}
-      <span className="-mr-1.5 flex shrink-0 items-center">
+      <span className="-mr-[6px] ml-auto flex shrink-0 items-center">
         <StepButton label={decreaseLabel} disabled={count <= 0} onClick={() => onChange(String(count - 1))}>
           <Minus size={17} aria-hidden="true" />
         </StepButton>
@@ -94,9 +100,12 @@ export function Stepper({ label, value, onChange, decreaseLabel, increaseLabel, 
   );
 }
 
-// A 44px tap target around a smaller drawn circle. At 0 the − is
+// A 44px tap target around a 32px drawn circle. At 0 the − is
 // aria-disabled rather than disabled: a disabled button drops keyboard
 // focus (it lands on the page), so instead the press is ignored here.
+// Sized in px, not rem: it holds only a 17px icon, so large text has
+// nothing in it to make room for, and growing it with the text would push
+// the stepper past the edge of a phone.
 function StepButton({ label, disabled = false, onClick, children }) {
   return (
     <button
@@ -104,9 +113,9 @@ function StepButton({ label, disabled = false, onClick, children }) {
       aria-label={label}
       aria-disabled={disabled || undefined}
       onClick={disabled ? undefined : onClick}
-      className="flex size-11 shrink-0 items-center justify-center rounded-full text-tint aria-disabled:opacity-40 not-aria-disabled:hover:opacity-70 not-aria-disabled:active:opacity-50"
+      className="flex size-[44px] shrink-0 items-center justify-center rounded-full text-tint aria-disabled:opacity-40 not-aria-disabled:hover:opacity-70 not-aria-disabled:active:opacity-50"
     >
-      <span className="flex size-8 items-center justify-center rounded-full bg-fill">{children}</span>
+      <span className="flex size-[32px] items-center justify-center rounded-full bg-fill">{children}</span>
     </button>
   );
 }
@@ -115,7 +124,7 @@ function StepButton({ label, disabled = false, onClick, children }) {
 export function NumberRow({ label, value, onChange, inputRef, invalid, describedBy }) {
   return (
     <Row>
-      <span className="min-w-0 flex-1 text-body">{label}</span>
+      <span className="min-w-0 flex-auto text-body">{label}</span>
       <FitInput
         inputRef={inputRef}
         label={label}
@@ -135,7 +144,7 @@ export function NumberRow({ label, value, onChange, inputRef, invalid, described
 export function MoneyRow({ label, value, onChange, inputRef, invalid, describedBy }) {
   return (
     <Row>
-      <span className="min-w-0 flex-1 text-body">{label}</span>
+      <span className="min-w-0 flex-auto text-body">{label}</span>
       <FitInput
         inputRef={inputRef}
         label={label}
@@ -163,7 +172,7 @@ export function MoneyRow({ label, value, onChange, inputRef, invalid, describedB
 // The -mr-1 lines the text (not the field's padding) up with other rows.
 function FitInput({ inputRef, label, inputMode, prefix = '', placeholder, value, onChange, invalid, describedBy }) {
   return (
-    <span className="relative -mr-1 block max-w-40 min-w-0">
+    <span className="relative -mr-1 ml-auto block max-w-40 min-w-0">
       <span
         aria-hidden="true"
         className={`invisible block overflow-hidden px-1 py-1 text-body whitespace-pre tabular-nums ${prefix ? '' : 'min-w-12'}`}
@@ -205,8 +214,8 @@ function FitInput({ inputRef, label, inputMode, prefix = '', placeholder, value,
 export function SwitchRow({ label, checked, onChange }) {
   return (
     <Row>
-      <span className="min-w-0 flex-1 text-body">{label}</span>
-      <span className="relative flex h-[31px] w-[51px] shrink-0">
+      <span className="min-w-0 flex-auto text-body">{label}</span>
+      <span className="relative ml-auto flex h-[31px] w-[51px] shrink-0">
         <input
           type="checkbox"
           role="switch"
@@ -239,9 +248,10 @@ export function SwitchRow({ label, checked, onChange }) {
 export function DateRow({ value, onChange, today, inputRef, invalid, describedBy }) {
   return (
     <div className="group/row relative pl-4 first:rounded-t-xl last:rounded-b-xl has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-tint">
-      <span aria-hidden="true" className="flex min-h-11 items-center gap-3 border-t-[0.5px] border-separator pr-4 group-first/row:border-t-0">
-        <span className="min-w-0 flex-1 text-body">Date</span>
-        <span className="date-value shrink-0 rounded-lg bg-fill px-3 py-1.5 text-body">
+      {/* Wraps like Row (above) when large text leaves no room beside the label. */}
+      <span aria-hidden="true" className="flex min-h-11 flex-wrap items-center gap-x-3 border-t-[0.5px] border-separator pr-4 group-first/row:border-t-0">
+        <span className="min-w-0 flex-auto text-body">Date</span>
+        <span className="date-value ml-auto shrink-0 rounded-lg bg-fill px-3 py-1.5 text-body">
           {value ? periodName('daily', value, today) : 'None'}
         </span>
       </span>
@@ -273,7 +283,10 @@ function openPicker(event) {
   }
 }
 
-// An optional free-text note, such as who bought the eggs.
+// An optional free-text note, such as who bought the eggs. The field takes
+// the rest of the row, but asks for at least 8rem: with large text that
+// isn't there beside "Note", so it wraps under the label at full width,
+// rather than squeezing its hint down to "Custo".
 export function NoteRow({ value, onChange }) {
   return (
     <Row>
@@ -286,7 +299,7 @@ export function NoteRow({ value, onChange }) {
         autoComplete="off"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className={`${FIELD} -mr-1 flex-1 px-1 text-right`}
+        className={`${FIELD} -mr-1 flex-[1_1_8rem] px-1 text-right`}
       />
     </Row>
   );

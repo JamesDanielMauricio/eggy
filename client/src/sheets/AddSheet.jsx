@@ -117,8 +117,11 @@ export function AddSheet({ open, initialKind, ledger, actions, today, onClose })
             the type control with it) when the type changes. A form not
             showing is invisible but still takes its space; `inert` keeps
             it out of the tab order and away from screen readers, which
-            `hidden` would have done by removing its space too. */}
-        <div className="grid">
+            `hidden` would have done by removing its space too.
+            The column is minmax(0, 1fr), not the default auto: an auto
+            column grows to fit the widest form's longest unbreakable row,
+            which with large text pushed every form past the sheet's edge. */}
+        <div className="grid grid-cols-[minmax(0,1fr)]">
           <div className={stackedClass(kind !== 'sale')} inert={kind !== 'sale'}>
             <SaleForm
               key={`sale-${openCount}`}

@@ -87,10 +87,12 @@ export default function LoginPage({ onLoggedIn }) {
             </div>
           </div>
 
+          {/* At least 50px rather than exactly: with large text the label
+              needs more height, and a fixed height would cut it off. */}
           <button
             type="submit"
             disabled={submitting}
-            className="mt-6 flex h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-brand text-body font-semibold text-white active:opacity-80 disabled:opacity-70"
+            className="mt-6 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-brand text-body font-semibold text-white active:opacity-80 disabled:opacity-70"
           >
             {submitting && <LoaderCircle size={17} className="motion-safe:animate-spin" aria-hidden="true" />}
             {submitting ? 'Signing in…' : 'Sign in'}
