@@ -373,7 +373,16 @@ const sections = {
     );
     // Samples the hero on every frame while `action` runs and its roll
     // settles: its size, how far it reaches past its box, and its text.
+    // Sampling starts only once the figure is at rest (it reads the same as
+    // the screen-reader text): on a busy machine the previous step's roll
+    // can still be running, and its frames, at that figure's size, aren't
+    // part of this roll. It ends once the figure is at rest again.
+    const atRest = `(() => {
+      const el = document.querySelector('.hero-amount');
+      return el.querySelector(':scope > span[aria-hidden="true"]').textContent === el.querySelector('.sr-only').textContent;
+    })()`;
     async function sampleRoll(action) {
+      await until(atRest);
       await page.evaluate(`(() => {
         const el = document.querySelector('.hero-amount');
         const shown = el.querySelector(':scope > span[aria-hidden="true"]');
@@ -387,10 +396,12 @@ const sections = {
       })()`);
       await action();
       await page.sleep(600);
+      await until(atRest);
       const frames = await page.evaluate('(window.__rolling = false, window.__roll)');
       const moved = frames.findIndex((f) => f.text !== frames[0].text);
       const rolling = moved === -1 ? [] : frames.slice(moved);
       return {
+        from: frames[0]?.text,
         frames: frames.length,
         changed: new Set(rolling.map((f) => f.text)).size,
         sizes: [...new Set(rolling.map((f) => f.size))],
