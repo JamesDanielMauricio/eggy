@@ -87,21 +87,28 @@ export function ProfitChart({
       {/* The buttons' negative margins keep their 44px tap targets without
           making the header taller than its title. No gaps: the buttons'
           own padding spaces them, and on a 360px phone "Profit by month"
-          only fits on one line without them. */}
-      <div className="flex items-center">
-        <h2 className="min-w-0 flex-1 text-title3">{title}</h2>
-        <button type="button" onClick={onToggleView} className={`${HEADER_BUTTON} gap-1 px-2 text-subhead font-semibold`}>
-          {asTable ? <ChartColumn size={17} aria-hidden="true" /> : <Table2 size={17} aria-hidden="true" />}
-          {asTable ? 'Chart' : 'Table'}
-        </button>
-        <button type="button" aria-label="Previous period" onClick={onPrev} disabled={!canPrev} className={`${HEADER_BUTTON} w-11`}>
-          <ChevronLeft size={20} aria-hidden="true" />
-        </button>
-        {/* Pulled into the card's padding so its glyph lines up with the
-            right edge of the plot and the tick labels. */}
-        <button type="button" aria-label="Next period" onClick={onNext} disabled={!canNext} className={`${HEADER_BUTTON} -mr-3 w-11`}>
-          <ChevronRight size={20} aria-hidden="true" />
-        </button>
+          only fits on one line without them. When it doesn't fit (large
+          text), the buttons wrap below the title as one group, kept at the
+          right, instead of being drawn over it.
+          The arrow buttons are 44px wide in px, not rem: they hold only an
+          icon, which keeps its size as the text grows. In rem they doubled
+          with 200% text, and the group no longer fitted a 360px phone. */}
+      <div className="flex flex-wrap items-center">
+        <h2 className="min-w-0 flex-auto text-title3">{title}</h2>
+        <div className="ml-auto flex items-center">
+          <button type="button" onClick={onToggleView} className={`${HEADER_BUTTON} gap-1 px-2 text-subhead font-semibold`}>
+            {asTable ? <ChartColumn size={17} aria-hidden="true" /> : <Table2 size={17} aria-hidden="true" />}
+            {asTable ? 'Chart' : 'Table'}
+          </button>
+          <button type="button" aria-label="Previous period" onClick={onPrev} disabled={!canPrev} className={`${HEADER_BUTTON} w-[44px]`}>
+            <ChevronLeft size={20} aria-hidden="true" />
+          </button>
+          {/* Pulled into the card's padding so its glyph lines up with the
+              right edge of the plot and the tick labels. */}
+          <button type="button" aria-label="Next period" onClick={onNext} disabled={!canNext} className={`${HEADER_BUTTON} -mr-[12px] w-[44px]`}>
+            <ChevronRight size={20} aria-hidden="true" />
+          </button>
+        </div>
       </div>
       {/* Measured even while the table shows, so switching back draws the
           bars at once, at the right size. */}

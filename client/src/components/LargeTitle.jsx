@@ -38,9 +38,12 @@ export function LargeTitle({ title, trailing, below }) {
         </div>,
         document.body,
       )}
-      <div className="flex items-center justify-between gap-3">
+      {/* With large text the title and the button no longer fit side by
+          side, so the button wraps onto a line of its own, kept at the
+          right (ml-auto), instead of being drawn over the title. */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 ref={headingRef} className="min-w-0 text-large-title">{title}</h1>
-        {trailing}
+        {trailing && <div className="ml-auto">{trailing}</div>}
       </div>
       {below}
     </header>

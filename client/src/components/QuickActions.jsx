@@ -11,7 +11,11 @@ const ACTIONS = [
 // largest tap target in the app.
 export function QuickActions({ unpaidCount, onAdd, onUnpaid }) {
   return (
-    <div className="grid grid-cols-4 gap-2">
+    // Four across while each column has at least 4rem (64px at normal text
+    // size, enough on a 320px phone). The minimum is in rem, so large text,
+    // which makes the circles and labels wider, drops to fewer columns
+    // instead of overlapping them.
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(4rem,1fr))] gap-2">
       {ACTIONS.map(({ kind, label, Icon }) => (
         <Action key={kind} label={label} onClick={() => onAdd(kind)}>
           <Icon size={24} strokeWidth={2} className="text-tint" aria-hidden="true" />

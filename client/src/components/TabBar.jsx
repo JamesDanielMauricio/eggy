@@ -36,12 +36,15 @@ export function TabBar({ tab, onOverview, onActivity, onAdd }) {
       style={{ bottom: TAB_BAR_BOTTOM, minHeight: TAB_BAR_HEIGHT }}
     >
       <TabLink href="/" label="Overview" icon={Wallet} current={tab === 'overview'} onSelect={onOverview} />
+      {/* The + is 56px in px, not rem: it holds only an icon, which keeps
+          its size when the phone's text gets larger. In rem it doubled with
+          200% text and spread over the "Overview" and "Activity" labels. */}
       <div className="flex justify-center">
         <button
           type="button"
           aria-label="Add entry"
           onClick={onAdd}
-          className="flex size-14 items-center justify-center rounded-full bg-brand text-white shadow-[0_4px_12px_rgba(10,91,216,0.35)] hover:brightness-110 active:brightness-90"
+          className="flex size-[56px] items-center justify-center rounded-full bg-brand text-white shadow-[0_4px_12px_rgba(10,91,216,0.35)] hover:brightness-110 active:brightness-90"
         >
           <Plus size={24} aria-hidden="true" />
         </button>

@@ -1,7 +1,10 @@
 import { useId } from 'react';
 import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
 
-const HEIGHTS = { sm: 'h-9', md: 'h-10' }; // 36px for the period control, 40px for form segments
+// 36px for the period control, 40px for form segments. Minimums on each
+// segment rather than a fixed height on the row, so the row can grow when
+// large text wraps it onto two lines.
+const HEIGHTS = { sm: 'min-h-9', md: 'min-h-10' };
 
 // A row of exclusive choices, like iOS's segmented control. The choices are
 // native radio buttons, so the arrow keys, form semantics and screen-reader
@@ -14,6 +17,10 @@ const HEIGHTS = { sm: 'h-9', md: 'h-10' }; // 36px for the period control, 40px 
 // wide as its label plus an equal share of the room left over. That's for a
 // row of labels that differ a lot in length, like the seven egg sizes
 // ("Jumbo" beside "S"), which at equal widths would cut the long ones off.
+//
+// No segment is ever narrower than its label (min-w-max): when large text
+// makes the labels too wide for one row, the row wraps onto a second one
+// instead of cutting them down to "D…", "W…".
 export function Segmented({ name, label, options, value, onChange, size = 'md', proportional = false }) {
   // The thumb is shared between segments through layoutId, which must be
   // unique to this control: two Segmented controls on a screen would
@@ -23,7 +30,7 @@ export function Segmented({ name, label, options, value, onChange, size = 'md', 
 
   return (
     <LayoutGroup id={groupId}>
-      <div role="radiogroup" aria-label={label} className={`flex w-full rounded-[9px] bg-fill ${HEIGHTS[size]}`}>
+      <div role="radiogroup" aria-label={label} className="flex w-full flex-wrap rounded-[9px] bg-fill">
         {options.map((option) => {
           const selected = option.value === value;
           return (
@@ -33,7 +40,7 @@ export function Segmented({ name, label, options, value, onChange, size = 'md', 
               // segment when the radio inside has keyboard focus. Drawn
               // inside the segment, since a ring outside would overlap its
               // neighbours.
-              className={`relative flex min-w-0 ${proportional ? 'flex-auto' : 'flex-1'} cursor-pointer items-center justify-center rounded-[9px] text-subhead font-medium has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-tint`}
+              className={`relative flex min-w-max ${HEIGHTS[size]} ${proportional ? 'flex-auto' : 'flex-1'} cursor-pointer items-center justify-center rounded-[9px] text-subhead font-medium has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-tint`}
             >
               <input
                 type="radio"
@@ -55,7 +62,7 @@ export function Segmented({ name, label, options, value, onChange, size = 'md', 
                   transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: 'easeOut' }}
                 />
               )}
-              <span className="relative truncate px-2">{option.label}</span>
+              <span className="relative whitespace-nowrap px-2">{option.label}</span>
             </label>
           );
         })}
