@@ -1011,6 +1011,10 @@ const sections = {
       return { tile: Math.round(svg.parentElement.getBoundingClientRect().width), glyph: [Math.round(box.width), Math.round(box.height)] };
     })()`);
     check('the 28px cost tile draws its glyph at 20×20', glyph?.tile === 28 && glyph.glyph[0] === 20 && glyph.glyph[1] === 20, JSON.stringify(glyph));
+    // Every list says it's one: WebKit drops the role of a list whose
+    // bullets are styled away, and VoiceOver then never says "list, 4 items".
+    const overviewLists = await page.evaluate(`[...document.querySelectorAll('ul')].map((ul) => ul.getAttribute('role'))`);
+    check('the Overview\'s lists (its details, both breakdowns, Latest) each say role="list"', overviewLists.length >= 4 && overviewLists.every((role) => role === 'list'), `${overviewLists.length} lists: ${overviewLists.join(', ')}`);
     await page.mouseAway();
     await page.evaluate(`document.querySelector('section.details')?.scrollIntoView({ block: 'start', behavior: 'instant' })`);
     await page.sleep(300);
@@ -1970,6 +1974,11 @@ const sections = {
     const labels = await page.evaluate(`[...document.querySelectorAll(${JSON.stringify(`${SHEET} .list-row-label`)})].map((el) => el.textContent.trim())`);
     const wanted = ['Date', 'Size', 'Quantity', 'Per tray', 'Per egg', 'Total', 'Note', 'Added'];
     check('a sale lists its date, size, quantity, prices, note and when it was added', JSON.stringify(labels) === JSON.stringify(wanted), labels.join(' | '));
+    const listRoles = await page.evaluate(`({
+      sheet: [...document.querySelectorAll(${JSON.stringify(`${SHEET} ul`)})].map((ul) => ul.getAttribute('role')),
+      page: [...document.querySelectorAll('ul')].filter((ul) => !ul.closest('dialog')).map((ul) => ul.getAttribute('role')),
+    })`);
+    check('the details\' lists and Activity\'s days each say role="list"', listRoles.sheet.length >= 2 && listRoles.page.length >= 1 && [...listRoles.sheet, ...listRoles.page].every((role) => role === 'list'), JSON.stringify(listRoles));
     await shot('22-details-paid');
     check('Done closes it', await closeDetails());
 
