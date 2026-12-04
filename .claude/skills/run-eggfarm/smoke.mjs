@@ -686,6 +686,30 @@ const sections = {
       return { segments: labels.length, clipped, sheetFits: body.scrollWidth <= body.clientWidth };
     })()`);
     check('at 360px all seven sizes read in full, and nothing is wider than the sheet', narrow.segments === 7 && narrow.clipped.length === 0 && narrow.sheetFits, JSON.stringify(narrow));
+
+    // On a tall phone the panel is as tall as the form, not a fixed 92% of
+    // the screen with an empty band under the last row (spec §7.2: "as tall
+    // as its content, up to 92% of the screen"). Under the Note row there
+    // should be only the body's own bottom padding.
+    await page.setViewport(430, 932);
+    await page.sleep(300);
+    const tall = await page.evaluate(`(() => {
+      const body = document.querySelector(${JSON.stringify(`${SHEET} .sheet-body`)});
+      const panel = body.parentElement.getBoundingClientRect();
+      const note = document.querySelector(${JSON.stringify(field('Note'))}).closest('label').getBoundingClientRect();
+      return {
+        panel: Math.round(panel.height),
+        cap: Math.round(innerHeight * 0.92),
+        band: Math.round(panel.bottom - note.bottom),
+        padding: parseFloat(getComputedStyle(body).paddingBottom),
+        scrolls: body.scrollHeight > body.clientHeight + 1,
+      };
+    })()`);
+    check(
+      'at 430×932 the sheet is as tall as the form, with no empty band under Note',
+      tall.panel < tall.cap && tall.band <= tall.padding + 1 && !tall.scrolls,
+      JSON.stringify(tall),
+    );
     await page.setViewport(390, 844);
     await page.sleep(300);
 
@@ -827,6 +851,46 @@ const sections = {
     const suffix = `· for ${formatShortDate(yesterday)}`;
     check(`a back-dated sale's toast ends ${suffix}`, await until(`(${TOAST}).endsWith(${JSON.stringify(suffix)})`, 5000), await page.evaluate(TOAST));
     check('and the sheet closes', await until(noDialogOpen));
+
+    // A cleared date (Backspace on a desktop, Clear in a phone's picker)
+    // reads "None", and that must stay readable in dark mode: 4.5:1, like
+    // any text. The pill's grey is see-through, so the colour behind the
+    // text is worked out by laying each background over the one beneath
+    // it, down to the first solid one (the row).
+    await page.setMedia({ colorScheme: 'dark' });
+    await openSheet();
+    await setNative(field('Date'), '');
+    const none = await page.evaluate(`(() => {
+      const el = document.querySelector(${JSON.stringify(`${FORM} .date-value`)});
+      const parse = (css) => { const [r, g, b, a = 1] = css.match(/[0-9.]+/g).map(Number); return { r, g, b, a }; };
+      const over = (top, under) => ({
+        r: top.r * top.a + under.r * (1 - top.a),
+        g: top.g * top.a + under.g * (1 - top.a),
+        b: top.b * top.a + under.b * (1 - top.a),
+        a: 1,
+      });
+      const layers = [];
+      for (let node = el; node; node = node.parentElement) {
+        const bg = parse(getComputedStyle(node).backgroundColor);
+        if (bg.a > 0) layers.push(bg);
+        if (bg.a === 1) break;
+      }
+      const behind = layers.reverse().reduce((under, top) => over(top, under));
+      const ink = over(parse(getComputedStyle(el).color), behind);
+      const lum = ({ r, g, b }) => {
+        const f = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+      };
+      const [light, dark] = [lum(ink), lum(behind)].sort((x, y) => y - x);
+      return { text: el.textContent.trim(), ratio: Math.round(((light + 0.05) / (dark + 0.05)) * 100) / 100 };
+    })()`);
+    check('in dark mode a cleared date reads None at 4.5:1 or more', none.text === 'None' && none.ratio >= 4.5, JSON.stringify(none));
+    // The cleared date is unsaved input, so Cancel asks first.
+    await page.click({ text: 'Cancel' });
+    await until(`${CONFIRM_TITLE} === 'Discard this sale?'`);
+    await page.click({ text: 'Discard' });
+    await until(noDialogOpen);
+    await page.setMedia({ colorScheme: 'light' });
     await page.mouseAway();
   },
 

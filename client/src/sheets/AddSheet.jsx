@@ -81,6 +81,9 @@ export function AddSheet({ open, initialKind, ledger, actions, today, onClose })
       dirty={dirtyForms.length > 0}
       discardTitle={discardTitle}
       busy={saving}
+      // As tall as the form, up to the usual height, rather than always that
+      // tall, so a tall phone shows no empty band under the last row.
+      fitContent
     >
       <div className="pt-2">
         {/* Locked while a save runs, like the form itself, so the form

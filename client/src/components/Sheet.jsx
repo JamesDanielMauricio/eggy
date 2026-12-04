@@ -37,11 +37,10 @@ export function useSheet() {
 // for free: it sits above everything else on the page, the page behind can't
 // be clicked or tabbed into, and Escape asks it to close.
 //
-// `fitContent` is for a sheet with little in it, like the account sheet: on
-// phones its panel is only as tall as its content (up to the usual height)
-// instead of always that tall. Sheets with forms and details leave it off:
-// their content can be long, and a fixed height keeps the top bar in one
-// place while what's below it changes.
+// `fitContent` makes the panel, on phones, only as tall as its content (up
+// to the usual height) instead of always that tall, as the account and add
+// sheets are. Without it the panel is always that tall, which keeps the top
+// bar in one place while what's below it changes.
 export function Sheet({ open, onClose, title, leading, trailing, dirty = false, discardTitle, busy = false, fitContent = false, children }) {
   const dialogRef = useRef(null);
   const titleId = useId();

@@ -233,13 +233,15 @@ export function SwitchRow({ label, checked, onChange }) {
 // real date field is invisible and covers the whole row, so a tap anywhere
 // opens the phone's own date picker. That field is what keyboards and
 // screen readers use, so the visible text is hidden from screen readers,
-// which would otherwise read the date twice.
+// which would otherwise read the date twice. A cleared date reads "None" in
+// the same colour as a date: the secondary grey on the grey pill is too
+// faint in dark mode (3.7:1, under the 4.5:1 that text needs).
 export function DateRow({ value, onChange, today, inputRef, invalid, describedBy }) {
   return (
     <div className="group/row relative pl-4 first:rounded-t-xl last:rounded-b-xl has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-tint">
       <span aria-hidden="true" className="flex min-h-11 items-center gap-3 border-t-[0.5px] border-separator pr-4 group-first/row:border-t-0">
         <span className="min-w-0 flex-1 text-body">Date</span>
-        <span className={`date-value shrink-0 rounded-lg bg-fill px-3 py-1.5 text-body ${value ? '' : 'text-label-2'}`}>
+        <span className="date-value shrink-0 rounded-lg bg-fill px-3 py-1.5 text-body">
           {value ? periodName('daily', value, today) : 'None'}
         </span>
       </span>
