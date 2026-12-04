@@ -2,21 +2,24 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { animate, useReducedMotion } from 'motion/react';
 import { formatCurrency, splitCurrency } from '../lib/format';
 
-// The three sizes the figure steps down through, widest first.
-const SIZES = [48, 40, 34];
-const MEASURE_SIZE = 48;
+// The three sizes the figure steps down through, widest first: 48, 40 and
+// 34px at the usual text size. They're in rem, like all the app's text, so
+// the phone's text-size setting scales the figure too; in px it stayed 48px
+// while the text around it doubled.
+const SIZES = [3, 2.5, 2.125];
+const MEASURE_SIZE = 3;
 
-// The biggest size at which a text `needed` px wide (measured at 48px) fits
-// in `available` px. Text width grows in step with font size, so one
-// measurement is enough to judge every size. If even 34px is too wide the
-// figure shrinks continuously instead, so it never clips.
+// The biggest size (in rem) at which a text `needed` px wide, measured at
+// 3rem, fits in `available` px. Text width grows in step with font size, so
+// one measurement is enough to judge every size. If even the smallest step
+// is too wide the figure shrinks continuously instead, so it never clips.
 function fitSize(needed, available) {
   if (!needed || !available) return MEASURE_SIZE;
   for (const size of SIZES) {
     if ((needed * size) / MEASURE_SIZE <= available) return size;
   }
   // Rounded down, so a fraction of a pixel can't push it past the edge.
-  return Math.floor(((MEASURE_SIZE * available) / needed) * 100) / 100;
+  return Math.floor(((MEASURE_SIZE * available) / needed) * 1000) / 1000;
 }
 
 // The figure: pesos large, cents at 60% on the same baseline. A screen
@@ -58,7 +61,9 @@ export function HeroAmount({ value }) {
     }
   };
   useLayoutEffect(refit, [finalText]);
-  // And again whenever the card changes width (rotating the phone, say).
+  // And again whenever the figure's box changes size: the card getting
+  // wider or narrower (rotating the phone, say), or the text size changing,
+  // which changes the figure's height.
   useEffect(() => {
     const observer = new ResizeObserver(refit);
     observer.observe(ref.current);
@@ -69,7 +74,7 @@ export function HeroAmount({ value }) {
     <p
       ref={ref}
       className="hero-amount relative block w-full whitespace-nowrap text-hero tabular-nums"
-      style={{ fontSize: `${size}px`, lineHeight: 1.0833 }}
+      style={{ fontSize: `${size}rem`, lineHeight: 1.0833 }}
     >
       <span className="sr-only">{finalText}</span>
       <span aria-hidden="true">
@@ -79,7 +84,7 @@ export function HeroAmount({ value }) {
         ref={measureRef}
         aria-hidden="true"
         className="pointer-events-none invisible absolute left-0 top-0 block h-0 w-0 overflow-hidden whitespace-nowrap"
-        style={{ fontSize: `${MEASURE_SIZE}px` }}
+        style={{ fontSize: `${MEASURE_SIZE}rem` }}
       >
         <Figure value={value} />
       </span>
