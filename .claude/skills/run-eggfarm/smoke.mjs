@@ -13,7 +13,7 @@ import path from 'node:path';
 import { launch } from './cdp.mjs';
 import { DEFAULT_DIST, startMockApi } from './mock-api.mjs';
 import { addDays, getPeriodDefaultValue, getTodayLocal, stepPeriod } from '../../../client/src/lib/periods.js';
-import { formatCurrency, formatEggs, formatShortDate, formatTrays } from '../../../client/src/lib/format.js';
+import { formatCurrency, formatEggs, formatShortDate, formatSigned, formatTrays } from '../../../client/src/lib/format.js';
 import { lastExpenseDefaults, lastPerItem, lastPerTray, lastSaleDefaults } from '../../../client/src/lib/carryOver.js';
 import { salePrices } from '../../../client/src/lib/salePricing.js';
 import { periodLongName, periodName, periodShortName } from '../../../client/src/lib/labels.js';
@@ -21,6 +21,7 @@ import { allTimeProfit, changeFor, changeText, periodEntries, periodSummary, unp
 import { firstPeriodValue, periodSeries, windowCount } from '../../../client/src/lib/series.js';
 import { EGG_SIZES, expenseTotal, isPaid } from '../../../client/src/lib/catalog.js';
 import { breakdown } from '../../../client/src/lib/rows.js';
+import { activityEntries, activityTotals, filterActivity, groupByDay } from '../../../client/src/lib/activity.js';
 
 const ORDER = ['signIn', 'shell', 'overview', 'chart', 'addSale', 'addOther', 'activity', 'details', 'signOut'];
 
@@ -1055,6 +1056,144 @@ const sections = {
     check(`a back-dated harvest's toast ends ${suffix}`, await until(`(${TOAST}).startsWith('Harvest saved') && (${TOAST}).endsWith(${JSON.stringify(suffix)})`, 5000), await page.evaluate(TOAST));
     await until(noDialogOpen);
     await page.mouseAway();
+  },
+
+  // The Activity tab and the Overview's Latest section: the first page, Show
+  // more, the filters and their totals line, search, the empty states, what
+  // the tab remembers, and the Unpaid shortcuts. Expected values come from
+  // the lib functions the client uses, applied to the ledger as it is now
+  // (earlier sections saved entries to the same mock).
+  async activity() {
+    const E = activityEntries(await ledger());
+    const ROWS = '.activity-row';
+    const SEARCH = 'input[type="search"][aria-label="Search activity"]';
+    const chip = (value) => `label:has(input[name="activity-filter"][value="${value}"])`;
+    const isChecked = (value) => exists(`input[name="activity-filter"][value="${value}"]:checked`);
+    const rowCount = () => page.evaluate(`document.querySelectorAll(${JSON.stringify(ROWS)}).length`);
+    const rowsBecome = (n) => until(`document.querySelectorAll(${JSON.stringify(ROWS)}).length === ${n}`);
+    const totalsBecome = (line) => until(`document.querySelector('.activity-totals')?.textContent === ${JSON.stringify(line)}`);
+    const searchValue = () => page.evaluate(`document.querySelector(${JSON.stringify(SEARCH)})?.value ?? null`);
+    const onActivity = () => until(heading('Activity'));
+    const toActivity = async () => { await page.click(`${TABS} a[href="#activity"]`); await onActivity(); };
+    const toOverview = async () => { await page.click(`${TABS} a[href="/"]`); await until(heading('Overview')); };
+    const filtered = (filter, query = '') => filterActivity(E, { filter, query });
+
+    // The first page: 30 rows, and the first day's header with its net.
+    await toActivity();
+    check('Activity has a search field with the right placeholder', (await page.evaluate(`document.querySelector(${JSON.stringify(SEARCH)})?.placeholder`)) === 'Search notes, sizes, items');
+    check('All is the chosen filter on a fresh visit', await isChecked('all'));
+    check(`the first page holds ${Math.min(30, E.length)} rows`, (await rowCount()) === Math.min(30, E.length), String(await rowCount()));
+    const { groups } = groupByDay(E, { today, limit: 30 });
+    const header = await text('.day-header');
+    const expectedHeader = groups[0].net === null ? [groups[0].label] : [groups[0].label, formatSigned(groups[0].net)];
+    check('the first day header shows its label and net', expectedHeader.every((part) => header.includes(part)), `${header} vs ${expectedHeader.join(' + ')}`);
+    check('the All view with no search has no totals line', !(await exists('.activity-totals')));
+    await page.mouseAway();
+    await shot('18-activity-all');
+    if (E.length > 30) {
+      await page.click({ text: 'Show more' });
+      await rowsBecome(Math.min(60, E.length));
+    }
+    check(`Show more brings it to ${Math.min(60, E.length)} rows`, (await rowCount()) === Math.min(60, E.length), String(await rowCount()));
+
+    // Ruling R36: a new filter or search starts at the first page again.
+    await page.click(chip('sales'));
+    await rowsBecome(Math.min(30, filtered('sales').length));
+    check('choosing a chip after Show more starts again at the first page', (await rowCount()) === Math.min(30, filtered('sales').length), String(await rowCount()));
+    const salesLine = activityTotals(filtered('sales'), 'sales', false);
+    await totalsBecome(salesLine);
+    check('Sales shows its totals line', (await text('.activity-totals')) === salesLine, `${await text('.activity-totals')} vs ${salesLine}`);
+    await page.click(chip('all'));
+    await rowsBecome(Math.min(30, E.length));
+    if (E.length > 30) {
+      await page.click({ text: 'Show more' });
+      await rowsBecome(Math.min(60, E.length));
+      await page.type(SEARCH, 'e');
+      const eMatches = filtered('all', 'e').length;
+      await rowsBecome(Math.min(30, eMatches));
+      check('typing a search after Show more starts again at the first page', (await rowCount()) === Math.min(30, eMatches), `${await rowCount()} rows for ${eMatches} matches`);
+      await page.type(SEARCH, '');
+      await rowsBecome(Math.min(30, E.length));
+    }
+
+    // Unpaid.
+    await page.click(chip('unpaid'));
+    const unpaidRows = filtered('unpaid');
+    const unpaidLine = activityTotals(unpaidRows, 'unpaid', false);
+    await totalsBecome(unpaidLine);
+    check('Unpaid shows its totals line', (await text('.activity-totals')) === unpaidLine, `${await text('.activity-totals')} vs ${unpaidLine}`);
+    const unpaidAll = await page.evaluate(`[...document.querySelectorAll(${JSON.stringify(ROWS)})].every((row) => row.textContent.includes('Unpaid'))`);
+    check('every Unpaid row says Unpaid', unpaidRows.length > 0 && unpaidAll && (await rowCount()) === Math.min(30, unpaidRows.length), `${await rowCount()} rows`);
+    check('the Unpaid chip carries the count', (await text(chip('unpaid'))) === `Unpaid ${unpaidRows.length}`, await text(chip('unpaid')));
+    check('filtered lists show no day net', !(await exists('.day-header .day-net')));
+    await page.mouseAway();
+    await shot('19-activity-unpaid');
+
+    // Search.
+    await page.click(chip('all'));
+    await page.type(SEARCH, 'aling');
+    const aling = filtered('all', 'aling').length;
+    const alingLine = activityTotals(filtered('all', 'aling'), 'all', true);
+    await totalsBecome(alingLine);
+    check(`searching "aling" reads ${alingLine}`, (await text('.activity-totals')) === alingLine && /^\d[\d,]* results?$/.test(alingLine ?? ''), await text('.activity-totals'));
+    check('and shows those rows', (await rowCount()) === Math.min(30, aling), `${await rowCount()} rows for ${aling} matches`);
+    check('a Clear search button shows while the field has text', await exists('button[aria-label="Clear search"]'));
+    await page.type(SEARCH, 'zzzz');
+    await until(`document.body.innerText.includes('No results for')`);
+    check('a search with no match says so', (await text('.empty-state p')) === 'No results for "zzzz"', await text('.empty-state p'));
+    await page.mouseAway();
+    await shot('20-activity-no-results');
+    await page.click('.empty-state button');
+    await rowsBecome(Math.min(30, E.length));
+    check('Clear search empties the field', (await searchValue()) === '', String(await searchValue()));
+    check('and brings the rows back', (await rowCount()) === Math.min(30, E.length), String(await rowCount()));
+    check('the clear button goes with the text', !(await exists('button[aria-label="Clear search"]')));
+    await page.type(SEARCH, 'zzzz');
+    await until(`!!document.querySelector('button[aria-label="Clear search"]')`);
+    await page.click('button[aria-label="Clear search"]');
+    check('the x button clears it too, and puts focus back in the field', await until(`document.querySelector(${JSON.stringify(SEARCH)})?.value === '' && document.activeElement === document.querySelector(${JSON.stringify(SEARCH)})`));
+
+    // Sizes: chips 36px, search text at least 16px, rows at least 60px.
+    const sizes = await page.evaluate(`(() => {
+      const r = (el) => el.getBoundingClientRect();
+      const chips = [...document.querySelectorAll('input[name="activity-filter"]')].map((el) => Math.round(r(el.closest('label')).height));
+      const search = document.querySelector(${JSON.stringify(SEARCH)});
+      const row = document.querySelector(${JSON.stringify(ROWS)});
+      return { chips, font: parseFloat(getComputedStyle(search).fontSize), row: Math.round(r(row).height), page: document.documentElement.scrollWidth <= document.documentElement.clientWidth };
+    })()`);
+    check('the five chips are 36px tall', sizes.chips.length === 5 && sizes.chips.every((h) => h === 36), sizes.chips.join(' '));
+    check('the search text is at least 16px', sizes.font >= 16, `${sizes.font}px`);
+    check('a row is at least 60px tall, and the page is no wider than the screen', sizes.row >= 60 && sizes.page, `${sizes.row}px`);
+
+    // Memory: the filter survives a trip to the Overview.
+    await page.click(chip('expenses'));
+    await toOverview();
+    await toActivity();
+    check('the filter is remembered after a trip to the Overview', await isChecked('expenses'));
+    await page.click(chip('all'));
+
+    // Shortcuts from the Overview.
+    await toOverview();
+    await page.click('button[aria-label^="Unpaid sales"]');
+    await onActivity();
+    check('the Unpaid quick action opens Activity on Unpaid', await isChecked('unpaid'));
+    await toOverview();
+    await page.click('section.details button');
+    await onActivity();
+    check('the Unpaid (utang) row opens Activity on Unpaid', await isChecked('unpaid'));
+
+    // Latest.
+    await toOverview();
+    const latest = await page.evaluate(`[...document.querySelectorAll('section.latest .activity-row .row-title')].map((el) => el.textContent.trim())`);
+    const expectedLatest = E.slice(0, 3).map((e) => e.title);
+    check('Latest shows the three newest entries', JSON.stringify(latest) === JSON.stringify(expectedLatest), `${latest.join(' | ')} vs ${expectedLatest.join(' | ')}`);
+    await page.evaluate(`document.querySelector('section.latest')?.scrollIntoView({ block: 'center', behavior: 'instant' })`);
+    await page.mouseAway();
+    await shot('21-overview-latest');
+    await page.click({ text: 'See all' });
+    await onActivity();
+    check('See all opens Activity on All with an empty search', (await isChecked('all')) && (await searchValue()) === '', `search "${await searchValue()}"`);
+    await toOverview();
   },
 
   // Log out and back in. Watches every frame for the page growing wider than

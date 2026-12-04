@@ -52,7 +52,11 @@ export function AppShell({ username, onLogout, initialLedger }) {
   }, [tab]);
 
   // Going to Activity adds a history entry, so Back returns to the Overview.
-  function showActivity() {
+  // The tab bar calls this with nothing, so the tab shows the filter and search
+  // as the owner left them. The shortcuts (Unpaid, See all) pass the filter
+  // and search they want, which start a fresh list at its first page.
+  function showActivity(next) {
+    if (next) setActivity({ filter: next.filter, query: next.query, limit: 30 });
     if (tab === 'activity') return;
     history.pushState({ tab: 'activity' }, '', '#activity');
     setTab('activity');
@@ -148,17 +152,29 @@ export function AppShell({ username, onLogout, initialLedger }) {
             state={overview}
             onStateChange={setOverview}
             onAdd={(kind) => setSheet({ type: 'add', kind })}
+            // The details sheet arrives with its own task; until then this only
+            // records which entry was tapped.
+            onOpenEntry={(key) => setSheet({ type: 'details', key })}
+            onShowUnpaid={() => showActivity({ filter: 'unpaid', query: '' })}
+            onShowActivity={showActivity}
             notice={notice}
             account={<AccountButton username={username} onClick={() => setSheet({ type: 'account' })} />}
           />
         ) : (
-          <Activity ledger={ledger} today={today} state={activity} onStateChange={setActivity} notice={notice} />
+          <Activity
+            ledger={ledger}
+            today={today}
+            state={activity}
+            onStateChange={setActivity}
+            onOpenEntry={(key) => setSheet({ type: 'details', key })}
+            notice={notice}
+          />
         )}
       </main>
       <TabBar
         tab={tab}
         onOverview={showOverview}
-        onActivity={showActivity}
+        onActivity={() => showActivity()}
         onAdd={() => setSheet({ type: 'add', kind: 'sale' })}
       />
       <AddSheet

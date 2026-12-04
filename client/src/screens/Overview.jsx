@@ -1,3 +1,4 @@
+import { ActivityRow } from '../components/ActivityRow';
 import { BalanceCard } from '../components/BalanceCard';
 import { BreakdownList } from '../components/BreakdownList';
 import { LargeTitle } from '../components/LargeTitle';
@@ -5,6 +6,7 @@ import { InsetList, ListRow } from '../components/ListGroup';
 import { ProfitChart } from '../components/ProfitChart';
 import { QuickActions } from '../components/QuickActions';
 import { Segmented } from '../components/Segmented';
+import { activityEntries } from '../lib/activity';
 import { EGG_SIZES, expenseTotal, isPaid } from '../lib/catalog';
 import { formatCount, formatCurrency, formatEggs, formatTrays } from '../lib/format';
 import { periodName, periodPhrase } from '../lib/labels';
@@ -33,14 +35,17 @@ export const OVERVIEW_COLUMN = 'flex min-w-0 flex-col gap-6';
 // The first tab: the title, the period control that scopes everything under
 // it, the balance card, the quick actions, the profit chart, the period's
 // details and its two breakdowns. On wide screens (1100px and up) it splits
-// into two columns. `notice` is the "Updating…" pill or the refresh banner,
+// into two columns. `onOpenEntry`, `onShowUnpaid` and `onShowActivity` are the
+// shell's: opening an entry's details, and going to Activity (on Unpaid, or
+// as it stands). `notice` is the "Updating…" pill or the refresh banner,
 // which AppShell decides on because they're about the whole ledger.
-export function Overview({ ledger, today, state, onStateChange, onAdd, onShowUnpaid, account, notice }) {
+export function Overview({ ledger, today, state, onStateChange, onAdd, onOpenEntry, onShowUnpaid, onShowActivity, account, notice }) {
   const { granularity, selected, windowEnd, view } = state;
   const summary = periodSummary(ledger, granularity, selected);
   const change = changeText(changeFor(ledger, granularity, selected, today));
   const emptyLedger = ledger.sales.length + ledger.expenses.length + ledger.harvests.length === 0;
   const unpaid = unpaidSummary(ledger.sales);
+  const latest = activityEntries(ledger).slice(0, 3);
 
   // The chart's window: up to a full window of periods ending at windowEnd,
   // but never reaching back before the first period with entries. The
@@ -136,6 +141,27 @@ export function Overview({ ledger, today, state, onStateChange, onAdd, onShowUnp
           </section>
           <BreakdownList title="Sales by size" rows={sizeRows} tone="profit" emptyText={`No sales ${phrase}`} />
           <BreakdownList title="Costs by category" rows={costRows} tone="costs" emptyText={`No costs ${phrase}`} />
+          {/* The newest three entries, whatever the period: it's the quick
+              way back to what was just recorded. With none, one line. */}
+          <section className="latest">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-title3">Latest</h2>
+              {latest.length > 0 && (
+                <button type="button" onClick={() => onShowActivity?.({ filter: 'all', query: '' })} className="-mr-2 min-h-11 px-2 text-body text-tint">
+                  See all
+                </button>
+              )}
+            </div>
+            <div className="mt-2">
+              <InsetList>
+                {latest.length === 0 ? (
+                  <li className="flex min-h-11 items-center px-4 py-2.5 text-body text-label-2">No entries yet. Tap + to record a sale.</li>
+                ) : (
+                  latest.map((entry) => <ActivityRow key={entry.key} entry={entry} onOpen={onOpenEntry} />)
+                )}
+              </InsetList>
+            </div>
+          </section>
         </div>
       </div>
     </>
