@@ -98,6 +98,38 @@ const tabBarUsable = () => page.evaluate(`(() => {
   const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
   return r.height > 0 && r.bottom <= innerHeight && !!hit && nav.contains(hit);
 })()`);
+// Records where the tab bar is drawn on every frame, from just before signing
+// in until a second after the real bar first appears (the screen's slide-in
+// takes 0.36s). The loading skeleton's stand-in (.tab-bar-outline) counts as
+// the bar too, because that's what the owner sees in its place. Watched
+// because the sliding screen once carried the fixed bar along with it: it was
+// drawn near the top of the screen for a third of a second, then snapped down.
+const watchTabBar = () => page.evaluate(`(() => {
+  window.__bar = { frames: [], done: false };
+  const start = performance.now();
+  let seen = null;
+  const tick = () => {
+    const now = performance.now();
+    for (const el of document.querySelectorAll(${JSON.stringify(`${TABS}, .tab-bar-outline`)})) {
+      const r = el.getBoundingClientRect();
+      window.__bar.frames.push([r.left, r.top, r.right, r.bottom]);
+    }
+    if (seen === null && document.querySelector(${JSON.stringify(TABS)})) seen = now;
+    if ((seen !== null && now - seen > 1000) || now - start > 8000) window.__bar.done = true;
+    else requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+})()`);
+// The furthest any recorded frame was from where the bar settled (the last
+// frame), comparing all four edges.
+async function tabBarDrift() {
+  await until('window.__bar.done', 9000);
+  const frames = await page.evaluate('window.__bar.frames');
+  if (!frames.length) return { worst: Infinity, detail: 'the bar was never drawn' };
+  const settled = frames[frames.length - 1];
+  const worst = Math.max(...frames.map((frame) => Math.max(...frame.map((edge, i) => Math.abs(edge - settled[i])))));
+  return { worst, detail: `${frames.length} frames, ${Math.round(worst * 10) / 10}px from where it settled at worst` };
+}
 async function openAccountSheet() {
   await page.click('button[aria-label="Account"]');
   await page.waitFor(SHEET);
@@ -118,9 +150,12 @@ const sections = {
     await page.waitFor({ text: 'Wrong username or password' });
     check('a wrong password is rejected', true);
     await page.type('input[autocomplete="current-password"]', 'demo');
+    await watchTabBar();
     await page.click('button[type="submit"]');
     await page.waitFor(TABS);
     check('signing in opens the app', true);
+    const bar = await tabBarDrift();
+    check('the tab bar stays put from its first frame through the sign-in slide', bar.worst <= 1, bar.detail);
     await page.mouseAway();
     await shot('02-overview');
   },

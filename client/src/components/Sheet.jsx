@@ -4,6 +4,7 @@ import { LoaderCircle } from 'lucide-react';
 import { SPRING } from '../lib/motion';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { ConfirmDialog } from './ConfirmDialog';
+import { DialogToastHost } from './Toast';
 
 // Letting go of a dragged sheet closes it when it has travelled more than
 // CLOSE_DISTANCE px down, or is still moving faster than CLOSE_VELOCITY px/s
@@ -41,6 +42,11 @@ export function Sheet({ open, onClose, title, leading, trailing, dirty = false, 
   const wide = useMediaQuery('(min-width: 768px)');
   const visibleHeight = useVisibleHeight(open);
   const [confirming, setConfirming] = useState(false);
+  // Whether the <dialog> itself is open. It opens with `open`, but closes
+  // only once the panel's exit animation ends, so this, not `open`, says when
+  // toasts belong inside it: a "Saved" toast fired as the sheet closes shows
+  // above the leaving panel, where it's seen and heard.
+  const [shown, setShown] = useState(false);
 
   // Whether the history entry this sheet pushed is the current one.
   const entryOnTop = useRef(false);
@@ -73,6 +79,7 @@ export function Sheet({ open, onClose, title, leading, trailing, dirty = false, 
       opener.current = document.activeElement;
       pressInPanel.current = false;
       if (!dialog.open) dialog.showModal();
+      setShown(true);
       document.documentElement.classList.add('sheet-open');
       // The sheet gets a history entry of its own, so the phone's Back button
       // closes the sheet instead of leaving the screen behind it.
@@ -131,10 +138,13 @@ export function Sheet({ open, onClose, title, leading, trailing, dirty = false, 
     requestClose();
   }
 
-  // The dialog closed and the app didn't close it (the browser forced it, as
-  // above). Tell the parent, so its `open` state matches the screen again.
+  // The dialog closed. Usually that's handleExitComplete below; if the app
+  // didn't close it (the browser forced it, as above), also tell the parent,
+  // so its `open` state matches the screen again.
   function handleNativeClose(event) {
-    if (event.target === dialogRef.current && open) onClose();
+    if (event.target !== dialogRef.current) return;
+    setShown(false);
+    if (open) onClose();
   }
 
   // The dialog fills the screen, and the dimmed backdrop is drawn with
@@ -167,6 +177,7 @@ export function Sheet({ open, onClose, title, leading, trailing, dirty = false, 
   // exit animation could play.
   function handleExitComplete() {
     dialogRef.current?.close();
+    setShown(false);
     document.documentElement.classList.remove('sheet-open');
     const target = opener.current;
     opener.current = null;
@@ -202,6 +213,9 @@ export function Sheet({ open, onClose, title, leading, trailing, dirty = false, 
             </SheetLayer>
           )}
         </AnimatePresence>
+        {/* Outside the panel, which turns inert while it leaves, so a toast
+            here stays readable through the exit. */}
+        <DialogToastHost active={shown} />
       </dialog>
       <ConfirmDialog
         open={confirming}

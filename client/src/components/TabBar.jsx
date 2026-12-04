@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+import { useIsPresent } from 'motion/react';
 import { List, Plus, Wallet } from 'lucide-react';
 
 // Where the floating bar sits, shared with the page padding, the toast and
@@ -13,10 +15,23 @@ export const TAB_BAR_CLEARANCE = `calc(${TAB_BAR_HEIGHT} + ${TAB_BAR_BOTTOM} + 1
 // + button. The + is a button, not a tab, since it opens a sheet rather
 // than a screen. The material is translucent, so content scrolling
 // underneath shows through blurred instead of vanishing behind a slab.
+//
+// It's drawn straight into <body> (a portal), not inside the screen. Screens
+// slide in with a CSS transform, and while an element has a transform, any
+// position: fixed element inside it is placed against that element instead
+// of the window. Inside the screen, the bar rode along with the slide: on a
+// short screen it was drawn near the top of the phone for a third of a
+// second, then snapped down. The portal moves only where the bar sits in the
+// page; it still belongs to AppShell and disappears with it.
 export function TabBar({ tab, onOverview, onActivity, onAdd }) {
-  return (
+  // False while the screen this bar belongs to is on its way out (just after
+  // logging out). A leaving screen is made inert so nothing in it can be
+  // pressed or focused; the bar sits outside it now, so it does the same.
+  const present = useIsPresent();
+  return createPortal(
     <nav
       aria-label="Tabs"
+      inert={!present}
       className="fixed inset-x-4 z-30 mx-auto grid grid-cols-3 items-center rounded-full border-[0.5px] border-separator bg-surface/80 px-2 shadow-[0_4px_16px_rgba(0,0,0,0.08)] backdrop-blur-xl md:max-w-[400px]"
       style={{ bottom: TAB_BAR_BOTTOM, minHeight: TAB_BAR_HEIGHT }}
     >
@@ -32,7 +47,8 @@ export function TabBar({ tab, onOverview, onActivity, onAdd }) {
         </button>
       </div>
       <TabLink href="#activity" label="Activity" icon={List} current={tab === 'activity'} onSelect={onActivity} />
-    </nav>
+    </nav>,
+    document.body,
   );
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 // A tab's 34px title, with an optional button beside it (`trailing`) and
 // content under it (`below`). Once the title scrolls up out of sight, a
@@ -23,15 +24,20 @@ export function LargeTitle({ title, trailing, below }) {
 
   return (
     <header className="pt-[calc(env(safe-area-inset-top)+1rem)]">
-      <div
-        ref={barRef}
-        aria-hidden="true"
-        className={`compact-bar fixed inset-x-0 top-0 z-20 border-b-[0.5px] border-separator bg-surface/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl motion-safe:transition-opacity motion-safe:duration-150 motion-safe:ease-out ${compact ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
-      >
-        <div className="mx-auto flex min-h-11 max-w-[640px] items-center justify-center px-12">
-          <span className="truncate text-headline">{title}</span>
-        </div>
-      </div>
+      {/* Drawn into <body>, like the tab bar, so a sliding screen can't
+          carry it along (see TabBar). */}
+      {createPortal(
+        <div
+          ref={barRef}
+          aria-hidden="true"
+          className={`compact-bar fixed inset-x-0 top-0 z-20 border-b-[0.5px] border-separator bg-surface/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl motion-safe:transition-opacity motion-safe:duration-150 motion-safe:ease-out ${compact ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+        >
+          <div className="mx-auto flex min-h-11 max-w-[640px] items-center justify-center px-12">
+            <span className="truncate text-headline">{title}</span>
+          </div>
+        </div>,
+        document.body,
+      )}
       <div className="flex items-center justify-between gap-3">
         <h1 ref={headingRef} className="min-w-0 text-large-title">{title}</h1>
         {trailing}

@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef } from 'react';
+import { DialogToastHost } from './Toast';
 
 // A question with two answers ("Discard this sale?" — Keep editing / Discard)
 // on its own native <dialog>. showModal() puts it above anything already
@@ -57,6 +58,10 @@ export function ConfirmDialog({ open, title, message, confirmLabel, cancelLabel 
           {confirmLabel}
         </button>
       </div>
+      {/* Toasts show above this dialog while it's open (see Toast). The host
+          is position: fixed, so it sits at the usual spot near the bottom of
+          the screen, not inside this small box. */}
+      <DialogToastHost active={open} />
     </dialog>
   );
 }
