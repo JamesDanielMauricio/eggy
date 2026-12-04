@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 
 // The compact bar's height below the status bar (the safe area). Shared
 // with the Overview's sticky left column, which holds just under the bar.
-export const COMPACT_BAR_HEIGHT = '2.75rem';
+// It's defined in index.css, because the page's scroll padding needs it too.
+export const COMPACT_BAR_HEIGHT = 'var(--compact-bar-height)';
 
 // A tab's 34px title, with an optional button beside it (`trailing`),
 // something between the two (`accessory`: the Overview's period control, on

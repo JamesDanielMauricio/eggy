@@ -65,6 +65,30 @@ export const OVERVIEW_TITLE_PERIOD = 'flex-[0_1_24rem]';
 const STICKY_COLUMN = 'min-[68.75rem]:sticky min-[68.75rem]:self-start';
 const STICKY_TOP = `min(calc(env(safe-area-inset-top) + ${COMPACT_BAR_HEIGHT} + 1rem), calc(100dvh - ${TAB_BAR_CLEARANCE} - var(--column-height, 0px)))`;
 
+// Keyboard focus moving back up into the left column while it's held could
+// stop under the compact title bar. A column taller than the window (large
+// text) holds once its end shows above the tab bar, and when the browser
+// scrolls a newly focused control into view, it moves the page as if the
+// column moved with it, but a held column stays put until the page has
+// scrolled back past where it holds. So once the browser has scrolled, this
+// scrolls the rest of the way: to where the control would be if the column
+// weren't held (the column then starts at the top of its grid, since it's
+// the first thing in it), with its top on the page's scroll padding, 1rem
+// under the compact bar, as anywhere else. Keyboard focus only, so a tap
+// never moves the page; and below 1100px the column isn't sticky at all.
+function finishFocusScroll(event) {
+  const control = event.target;
+  const column = event.currentTarget;
+  if (!control.matches(':focus-visible') || getComputedStyle(column).position !== 'sticky') return;
+  requestAnimationFrame(() => {
+    const clear = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+    const top = control.getBoundingClientRect().top;
+    if (top >= clear - 0.5) return;
+    const unheld = column.parentElement.getBoundingClientRect().top + (top - column.getBoundingClientRect().top);
+    window.scrollBy({ top: unheld - clear, behavior: 'instant' });
+  });
+}
+
 // Writes the element's height into its --column-height, and keeps it up to
 // date as its content changes (a longer pill, larger text). It goes straight
 // onto the element rather than through state: only the sticky `top` reads
@@ -148,7 +172,7 @@ export function Overview({ ledger, today, state, onStateChange, onAdd, onOpenEnt
       />
       {!wide && <div className="mt-4">{periodControl}</div>}
       <div className={OVERVIEW_GRID}>
-        <div ref={leftColumn} className={`${OVERVIEW_COLUMN} ${STICKY_COLUMN}`} style={{ top: STICKY_TOP }}>
+        <div ref={leftColumn} className={`${OVERVIEW_COLUMN} ${STICKY_COLUMN}`} style={{ top: STICKY_TOP }} onFocus={finishFocusScroll}>
           <BalanceCard
             periodName={periodName(granularity, selected, today)}
             net={summary.net}

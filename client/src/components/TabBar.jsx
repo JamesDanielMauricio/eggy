@@ -3,13 +3,14 @@ import { useIsPresent } from 'motion/react';
 import { List, Plus, Wallet } from 'lucide-react';
 
 // Where the floating bar sits, shared with the page padding, the toast and
-// the loading skeleton so nothing ends up hidden behind it. It rests just
-// above the iPhone's home indicator (the bottom safe area); phones without
-// one report 0 there, so it keeps at least 1rem off the edge and still floats.
-export const TAB_BAR_BOTTOM = 'max(env(safe-area-inset-bottom), 1rem)';
-export const TAB_BAR_HEIGHT = '4rem';
+// the loading skeleton so nothing ends up hidden behind it. The values are
+// defined in index.css (just above the iPhone's home indicator, at least
+// 1rem off the bottom edge), because the page's scroll padding needs them
+// too; these name them for inline styles.
+export const TAB_BAR_BOTTOM = 'var(--tab-bar-bottom)';
+export const TAB_BAR_HEIGHT = 'var(--tab-bar-height)';
 // Page content stops 24px above the bar, so the bar never covers the last row.
-export const TAB_BAR_CLEARANCE = `calc(${TAB_BAR_HEIGHT} + ${TAB_BAR_BOTTOM} + 1.5rem)`;
+export const TAB_BAR_CLEARANCE = 'var(--tab-bar-clearance)';
 
 // A floating capsule: the Overview and Activity tabs either side of a raised
 // + button. The + is a button, not a tab, since it opens a sheet rather
@@ -69,7 +70,8 @@ export function TabBar({ tab, onOverview, onActivity, onAdd }) {
 // rounded ends), then thinning to nothing just above it. It sits over the
 // page and under the bar (z-20, the compact title bar's layer at the top),
 // at every width, and lets every tap through. The loading skeleton draws it
-// too, so it's already in place when the real bar arrives.
+// too, so it's already in place when the real bar arrives. Keyboard focus
+// never stops underneath it: see the scroll padding in index.css.
 export function ScrollEdgeFade() {
   return (
     <div

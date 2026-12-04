@@ -297,10 +297,12 @@ export async function launch({ width = 390, height = 844, dpr = 2, mobile = true
     },
     // A real key press, down then up, so the browser's own default actions
     // run: Escape fires an open dialog's cancel event, Tab moves focus.
-    async press(key) {
+    // With `shift`, Shift is held through it (8 is Shift in CDP's modifier
+    // bits), so Tab moves focus back instead.
+    async press(key, { shift = false } = {}) {
       const def = KEYS[key];
       if (!def) throw new Error(`press knows ${Object.keys(KEYS).join(', ')}; not "${key}"`);
-      const event = { key, code: def.code, windowsVirtualKeyCode: def.keyCode, nativeVirtualKeyCode: def.keyCode };
+      const event = { key, code: def.code, windowsVirtualKeyCode: def.keyCode, nativeVirtualKeyCode: def.keyCode, modifiers: shift ? 8 : 0 };
       await send('Input.dispatchKeyEvent', def.text
         ? { type: 'keyDown', ...event, text: def.text, unmodifiedText: def.text }
         : { type: 'rawKeyDown', ...event });

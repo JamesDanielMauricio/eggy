@@ -160,6 +160,53 @@ async function openAccountSheet() {
   await page.click('button[aria-label="Account"]');
   await sheetReady('Account', 'the Account button');
 }
+// Walks the keyboard focus from the element `start` (a page expression) with
+// Tab, or back with Shift+Tab (`back`), and measures where each stop's focus
+// ring lands against the bars drawn over the page: the scroll-edge fade over
+// the tab bar at the bottom, and the compact title bar at the top while it
+// shows (once the large title has slid under it). The browser scrolls each
+// newly focused control into view against the window and can't see those
+// fixed bars, which is what index.css's scroll padding is for. A ring
+// reaches its outline's offset plus width past the box of whatever draws it:
+// the focused control, or the label around a segment's or chip's hidden
+// radio. The walk ends at the tab bar, whose own links are drawn above the
+// fade, or, going back, at `start` again; `end` says which.
+async function focusWalk(start, { back = false, limit = 60 } = {}) {
+  if (!back) await page.evaluate(`${start}.focus()`);
+  const stops = [];
+  for (let i = 0; i < limit; i++) {
+    await page.press('Tab', { shift: back });
+    const stop = await page.evaluate(`new Promise((resolve) => requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (document.querySelector(${JSON.stringify(TABS)})?.contains(active)) return resolve({ end: 'tab bar' });
+      let ring = active;
+      let reach = 4;
+      for (let el = active; el && el !== document.body; el = el.parentElement) {
+        const style = getComputedStyle(el);
+        if (style.outlineStyle !== 'none') { ring = el; reach = Math.max(0, parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth)); break; }
+      }
+      const box = ring.getBoundingClientRect();
+      const top = box.top - reach;
+      const bottom = box.bottom + reach;
+      const fade = document.querySelector('.scroll-edge-fade').getBoundingClientRect();
+      const bar = document.querySelector('.compact-bar').getBoundingClientRect();
+      const barShown = document.querySelector('h1').getBoundingClientRect().bottom <= bar.bottom;
+      resolve({
+        name: (active.getAttribute('aria-label') || active.innerText || active.value || active.tagName).replace(/\\s+/g, ' ').trim().slice(0, 32),
+        isStart: active === ${start},
+        top: Math.round(top),
+        bottom: Math.round(bottom),
+        fadeTop: Math.round(fade.top),
+        barBottom: barShown ? Math.round(bar.bottom) : null,
+        hidden: bottom > fade.top + 0.5 || (barShown && top < bar.bottom - 0.5),
+      });
+    }))`);
+    if (stop.end) return { stops, end: stop.end };
+    stops.push(stop);
+    if (back && stop.isStart) return { stops, end: 'start' };
+  }
+  return { stops, end: null };
+}
 
 const sections = {
   // Wrong password first, then the right one.
@@ -375,6 +422,60 @@ const sections = {
       !!fade && fade.bottom === 0 && fade.above > 0 && fade.above <= 16 && fade.fullWidth && fade.under && fade.taps === 'none' && fade.ground,
       JSON.stringify(fade),
     );
+
+    // Keyboard focus never lands under those bars. Tab scrolls each newly
+    // focused control into view against the window, and the browser can't
+    // see the fixed bars over the page: near the end of Activity's list the
+    // next row stopped in the strip under the fade and the tab bar, its ring
+    // hidden, and on the way back up with Shift+Tab rows stopped under the
+    // compact title bar. Walked down and back up Activity (to Show more) and
+    // the Overview, in a desktop window and on a phone, and the Overview
+    // again with 200% text, where its left column is taller than the window
+    // and held in place: going back up into it, the browser's own scroll
+    // left a quick action under the compact bar, because it scrolls as if
+    // the column moved with the page.
+    const SEARCH_FIELD = `document.querySelector('input[type="search"]')`;
+    // The Overview's first stop in page order. A radio is a stop only when
+    // it's the chosen one.
+    const FIRST_STOP = `[...document.querySelectorAll('main button, main a[href], main input')].find((el) => (el.type !== 'radio' || el.checked) && el.getClientRects().length > 0)`;
+    const hiddenStops = (walk) => walk.stops.filter((stop) => stop.hidden);
+    const walkDetail = (walk) => `${walk.stops.length} stops, ended at ${walk.end ?? 'the step limit'}${hiddenStops(walk).length ? `; ${hiddenStops(walk).length} hidden, first ${JSON.stringify(hiddenStops(walk).slice(0, 2))}` : ''}`;
+    const toTop = () => page.evaluate(`window.scrollTo({ top: 0, behavior: 'instant' })`);
+    for (const [width, height] of [[1280, 800], [390, 844]]) {
+      const size = `${width}×${height}`;
+      await page.setViewport(width, height);
+      await page.click(`${TABS} a[href="#activity"]`);
+      await until(`${heading('Activity')} && document.querySelectorAll('.activity-row').length >= 30`);
+      await toTop();
+      const down = await focusWalk(SEARCH_FIELD);
+      check(
+        `at ${size}, Tab down Activity to Show more keeps every focus ring clear of the fade and the tab bar`,
+        down.end === 'tab bar' && down.stops.at(-1)?.name === 'Show more' && hiddenStops(down).length === 0,
+        walkDetail(down),
+      );
+      const up = await focusWalk(SEARCH_FIELD, { back: true });
+      check('and Shift+Tab back up to the search field keeps every ring clear of the compact title bar too', up.end === 'start' && hiddenStops(up).length === 0, walkDetail(up));
+      await page.click(`${TABS} a[href="/"]`);
+      await until(`${heading('Overview')} && !!document.querySelector('.hero-amount')`);
+      await toTop();
+      const overviewDown = await focusWalk(FIRST_STOP);
+      check(`at ${size}, Tab down the Overview keeps every ring clear of the fade and the tab bar`, overviewDown.end === 'tab bar' && hiddenStops(overviewDown).length === 0, walkDetail(overviewDown));
+      const overviewUp = await focusWalk(FIRST_STOP, { back: true });
+      check('and Shift+Tab back up keeps every ring clear of the compact title bar too', overviewUp.end === 'start' && hiddenStops(overviewUp).length === 0, walkDetail(overviewUp));
+      if (width === 1280) {
+        await page.evaluate(`document.documentElement.style.fontSize = '200%'`);
+        await page.sleep(300);
+        await toTop();
+        const large = await focusWalk(FIRST_STOP);
+        check('with 200% text too, Tab down the Overview keeps every ring clear of the fade and the tab bar', large.end === 'tab bar' && hiddenStops(large).length === 0, walkDetail(large));
+        const largeUp = await focusWalk(FIRST_STOP, { back: true });
+        check('and Shift+Tab back up, into the held left column, keeps every ring clear of the compact title bar too', largeUp.end === 'start' && hiddenStops(largeUp).length === 0, walkDetail(largeUp));
+        await page.evaluate(`document.documentElement.style.fontSize = ''`);
+        await page.sleep(300);
+      }
+    }
+    await page.evaluate(`document.activeElement?.blur()`);
+    await toTop();
 
     // The first load fails (no signal), and the owner switches away and comes
     // back. The app reloads the ledger on its return. Until a load has really
