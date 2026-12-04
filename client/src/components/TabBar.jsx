@@ -38,13 +38,16 @@ export function TabBar({ tab, onOverview, onActivity, onAdd }) {
       <TabLink href="/" label="Overview" icon={Wallet} current={tab === 'overview'} onSelect={onOverview} />
       {/* The + is 56px in px, not rem: it holds only an icon, which keeps
           its size when the phone's text gets larger. In rem it doubled with
-          200% text and spread over the "Overview" and "Activity" labels. */}
+          200% text and spread over the "Overview" and "Activity" labels.
+          Its soft blue shadow is for light mode only, like the balance
+          card's: on the dark bar a blue shadow reads as a glow, so there it
+          lifts the button with a plain dark shadow instead. */}
       <div className="flex justify-center">
         <button
           type="button"
           aria-label="Add entry"
           onClick={onAdd}
-          className="flex size-[56px] items-center justify-center rounded-full bg-brand text-white shadow-[0_4px_12px_rgba(10,91,216,0.35)] hover:brightness-110 active:brightness-90"
+          className="flex size-[56px] items-center justify-center rounded-full bg-brand text-white shadow-[0_4px_12px_rgba(10,91,216,0.35)] hover:brightness-110 active:brightness-90 dark:shadow-[0_4px_12px_rgba(0,0,0,0.5)]"
         >
           <Plus size={24} aria-hidden="true" />
         </button>
