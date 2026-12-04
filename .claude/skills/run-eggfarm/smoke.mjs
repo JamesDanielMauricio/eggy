@@ -640,6 +640,52 @@ const sections = {
     await page.mouseAway();
     await shot('14-overview-wide');
 
+    // The left column (card, actions, chart) stays in view beside the right
+    // one as the page scrolls: sticky, never a scroll area of its own. At
+    // 1280×800 it fits under the compact title bar, so once scrolled it holds
+    // 1rem below that bar, with the chart's bottom clear of the tab bar. In
+    // a window too short for it (or with large text) it scrolls on until the
+    // chart's end shows above the tab bar's clearance, then holds there.
+    const column = (y) => page.evaluate(`(async () => {
+      window.scrollTo({ top: ${y}, behavior: 'instant' });
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const col = document.querySelector('.balance-card').parentElement;
+      const style = getComputedStyle(col);
+      return {
+        y: Math.round(scrollY),
+        position: style.position,
+        overflow: style.overflowY,
+        top: Math.round(col.getBoundingClientRect().top),
+        chartBottom: Math.round(document.querySelector('article.profit-card').getBoundingClientRect().bottom),
+        barBottom: Math.round(document.querySelector('.compact-bar').getBoundingClientRect().bottom),
+        tabsTop: Math.round(document.querySelector(${JSON.stringify(TABS)}).getBoundingClientRect().top),
+        gap: parseFloat(getComputedStyle(document.documentElement).fontSize) * 1.5,
+      };
+    })()`);
+    const clearOfTabs = (m) => Math.abs(m.chartBottom - (m.tabsTop - m.gap)) <= 1;
+    const rest = await column(0);
+    const held = await column(200);
+    const pageEnd = await column(100000);
+    check('the left column is sticky, never a scroll area of its own', rest.position === 'sticky' && rest.overflow === 'visible', JSON.stringify(rest));
+    check(
+      'scrolled, it holds 1rem under the compact bar, with the chart clear of the tab bar',
+      Math.abs(held.top - (held.barBottom + 16)) <= 1 && held.chartBottom <= held.tabsTop - held.gap,
+      JSON.stringify(held),
+    );
+    check('and it stays there to the end of the page', pageEnd.y > held.y && pageEnd.top === held.top, JSON.stringify(pageEnd));
+    await page.setViewport(1100, 700);
+    await page.sleep(300);
+    const shortWindow = await column(100000);
+    check('in a short window it holds once the chart\'s end shows above the tab bar', shortWindow.position === 'sticky' && clearOfTabs(shortWindow), JSON.stringify(shortWindow));
+    await page.setViewport(1280, 800);
+    await page.evaluate(`document.documentElement.style.fontSize = '200%'`);
+    await page.sleep(300);
+    const largeText = await column(100000);
+    check('with 200% text it still holds once the chart\'s end shows above the tab bar', largeText.position === 'sticky' && clearOfTabs(largeText), JSON.stringify(largeText));
+    await page.evaluate(`document.documentElement.style.fontSize = ''`);
+    await page.sleep(300);
+    await column(0);
+
     // The first-load skeleton takes the same two columns within the same
     // 1040px, so nothing jumps when the ledger arrives. The ledger request
     // is held to keep the skeleton up while it's measured (it would fail

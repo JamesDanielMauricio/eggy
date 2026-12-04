@@ -1,11 +1,13 @@
+import { useLayoutEffect, useRef } from 'react';
 import { ActivityRow } from '../components/ActivityRow';
 import { BalanceCard } from '../components/BalanceCard';
 import { BreakdownList } from '../components/BreakdownList';
-import { LargeTitle } from '../components/LargeTitle';
+import { COMPACT_BAR_HEIGHT, LargeTitle } from '../components/LargeTitle';
 import { InsetList, ListRow } from '../components/ListGroup';
 import { ProfitChart } from '../components/ProfitChart';
 import { QuickActions } from '../components/QuickActions';
 import { Segmented } from '../components/Segmented';
+import { TAB_BAR_CLEARANCE } from '../components/TabBar';
 import { activityEntries } from '../lib/activity';
 import { EGG_SIZES, expenseTotal, isPaid } from '../lib/catalog';
 import { formatCount, formatCurrency, formatEggs, formatTrays } from '../lib/format';
@@ -32,14 +34,47 @@ export const OVERVIEW_WIDE_WIDTH = 'min-[68.75rem]:max-w-[1040px]';
 export const OVERVIEW_GRID = 'mt-6 grid gap-6 min-[68.75rem]:grid-cols-2';
 export const OVERVIEW_COLUMN = 'flex min-w-0 flex-col gap-6';
 
+// On wide screens the left column (the card, the quick actions and the
+// chart) stays in view while the longer right column scrolls past it. It's
+// sticky: it scrolls with the page until it reaches the place where it
+// holds, then stays there. A column that fits on the screen holds 1rem
+// under the compact title bar. A taller one (a short window, or large text)
+// holds only once its end shows above the tab bar's clearance, so its
+// bottom is never out of reach and it never needs a scroll area of its own.
+// Whichever of those two `top`s is smaller is the one that applies; the
+// column's height comes from useColumnHeight below. self-start keeps the
+// column only as tall as its content, which leaves it room to move. Below
+// 1100px it isn't sticky, and `top` does nothing.
+const STICKY_COLUMN = 'min-[68.75rem]:sticky min-[68.75rem]:self-start';
+const STICKY_TOP = `min(calc(env(safe-area-inset-top) + ${COMPACT_BAR_HEIGHT} + 1rem), calc(100dvh - ${TAB_BAR_CLEARANCE} - var(--column-height, 0px)))`;
+
+// Writes the element's height into its --column-height, and keeps it up to
+// date as its content changes (a longer pill, larger text). It goes straight
+// onto the element rather than through state: only the sticky `top` reads
+// it, so the Overview never has to re-render for it. A layout effect, so the
+// height is there before the first paint.
+function useColumnHeight(ref) {
+  useLayoutEffect(() => {
+    const column = ref.current;
+    const observer = new ResizeObserver(([entry]) => {
+      column.style.setProperty('--column-height', `${entry.contentRect.height}px`);
+    });
+    observer.observe(column);
+    return () => observer.disconnect();
+  }, [ref]);
+}
+
 // The first tab: the title, the period control that scopes everything under
 // it, the balance card, the quick actions, the profit chart, the period's
 // details and its two breakdowns. On wide screens (1100px and up) it splits
-// into two columns. `onOpenEntry`, `onShowUnpaid` and `onShowActivity` are the
+// into two columns, the left one staying in view while the right one
+// scrolls. `onOpenEntry`, `onShowUnpaid` and `onShowActivity` are the
 // shell's: opening an entry's details, and going to Activity (on Unpaid, or
 // as it stands). `notice` is the "Updating…" pill or the refresh banner,
 // which AppShell decides on because they're about the whole ledger.
 export function Overview({ ledger, today, state, onStateChange, onAdd, onOpenEntry, onShowUnpaid, onShowActivity, account, notice }) {
+  const leftColumn = useRef(null);
+  useColumnHeight(leftColumn);
   const { granularity, selected, windowEnd, view } = state;
   const summary = periodSummary(ledger, granularity, selected);
   const change = changeText(changeFor(ledger, granularity, selected, today));
@@ -87,7 +122,7 @@ export function Overview({ ledger, today, state, onStateChange, onAdd, onOpenEnt
         <Segmented name="granularity" label="Period" size="sm" options={PERIODS} value={granularity} onChange={changeGranularity} />
       </div>
       <div className={OVERVIEW_GRID}>
-        <div className={OVERVIEW_COLUMN}>
+        <div ref={leftColumn} className={`${OVERVIEW_COLUMN} ${STICKY_COLUMN}`} style={{ top: STICKY_TOP }}>
           <BalanceCard
             periodName={periodName(granularity, selected, today)}
             net={summary.net}

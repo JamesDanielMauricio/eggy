@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+// The compact bar's height below the status bar (the safe area). Shared
+// with the Overview's sticky left column, which holds just under the bar.
+export const COMPACT_BAR_HEIGHT = '2.75rem';
+
 // A tab's 34px title, with an optional button beside it (`trailing`) and
 // content under it (`below`). Once the title scrolls up out of sight, a
 // compact bar fades in at the top with the same title, as on an iPhone, so
@@ -32,7 +36,7 @@ export function LargeTitle({ title, trailing, below }) {
           aria-hidden="true"
           className={`compact-bar fixed inset-x-0 top-0 z-20 border-b-[0.5px] border-separator bg-surface/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl motion-safe:transition-opacity motion-safe:duration-150 motion-safe:ease-out ${compact ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
         >
-          <div className="mx-auto flex min-h-11 max-w-[640px] items-center justify-center px-12">
+          <div className="mx-auto flex max-w-[640px] items-center justify-center px-12" style={{ minHeight: COMPACT_BAR_HEIGHT }}>
             <span className="truncate text-headline">{title}</span>
           </div>
         </div>,
