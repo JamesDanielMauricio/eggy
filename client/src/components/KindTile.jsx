@@ -13,7 +13,10 @@ const KINDS = {
 const EXPENSE_GLYPHS = { Feeds: Wheat, 'Fly Trap': Bug, 'Medicines/Vitamins': Pill, Others: Package };
 
 // A round tile with a white glyph on the kind's colour. It's decoration
-// (aria-hidden): the text beside it always says what the entry is.
+// (aria-hidden): the text beside it always says what the entry is. The
+// glyph is 20px on every tile, the app's one icon size for tiles. On the
+// small 28px tile that still fits: lucide draws inside a 24-unit box with
+// about 2px of air on each side, so the drawing itself is about 17px.
 export function KindTile({ kind, item, size = 36 }) {
   const { Glyph: kindGlyph, background } = KINDS[kind];
   const Glyph = kind === 'expense' ? (EXPENSE_GLYPHS[item] ?? kindGlyph) : kindGlyph;
@@ -23,7 +26,7 @@ export function KindTile({ kind, item, size = 36 }) {
       className={`grid shrink-0 place-items-center rounded-full text-white ${background}`}
       style={{ width: size, height: size }}
     >
-      <Glyph size={size <= 28 ? 16 : 20} strokeWidth={2} />
+      <Glyph size={20} strokeWidth={2} />
     </span>
   );
 }

@@ -8,7 +8,7 @@ import { TAB_BAR_CLEARANCE, TabBar } from '../components/TabBar';
 import { ToastProvider } from '../components/Toast';
 import { AccountButton, AccountSheet } from '../sheets/AccountSheet';
 import { Activity } from './Activity';
-import { Overview } from './Overview';
+import { OVERVIEW_WIDE_WIDTH, Overview } from './Overview';
 
 // The tab lives in the address: #activity is Activity, anything else is
 // the Overview. So a reload stays on the same tab, and the phone's Back
@@ -132,11 +132,12 @@ export function AppShell({ username, onLogout, initialLedger }) {
   // 1040px for its two columns; Activity stays narrow, because a list reads
   // best that way. The 1100px is written as 68.75rem (the same width at the
   // default text size) because Tailwind can only order breakpoints that use
-  // one unit: a px one came out before md's 48rem, and md's cap won.
+  // one unit: a px one came out before md's 48rem, and md's cap won. The wide
+  // width comes from Overview.jsx, which shares it with the loading skeleton.
   return (
     <ToastProvider>
       <main
-        className={`mx-auto w-full px-4 md:max-w-[640px] ${tab === 'overview' ? 'min-[68.75rem]:max-w-[1040px]' : ''}`}
+        className={`mx-auto w-full px-4 md:max-w-[640px] ${tab === 'overview' ? OVERVIEW_WIDE_WIDTH : ''}`}
         style={{ paddingBottom: TAB_BAR_CLEARANCE }}
       >
         {tab === 'overview' ? (

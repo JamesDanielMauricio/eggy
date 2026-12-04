@@ -1,32 +1,58 @@
 import { createPortal } from 'react-dom';
+import { OVERVIEW_COLUMN, OVERVIEW_GRID, OVERVIEW_WIDE_WIDTH } from '../screens/Overview';
 import { TAB_BAR_BOTTOM, TAB_BAR_CLEARANCE, TAB_BAR_HEIGHT } from './TabBar';
 
 const BLOCK = 'bg-fill motion-safe:animate-pulse';
 
 // The Overview's shape in grey blocks, shown while the ledger loads (and
 // while the app checks the sign-in), so the real screen arrives in the same
-// places instead of jumping into them. The pulse is what says "loading",
-// so reduced motion keeps the blocks still.
+// places instead of jumping into them. The layout classes come from the
+// Overview itself, so the two can't drift apart: one column on phones, two
+// side by side within 1040px from 1100px. The pulse is what says
+// "loading", so reduced motion keeps the blocks still.
 export function OverviewSkeleton() {
   return (
     <div aria-busy="true">
       <p className="sr-only">Loading…</p>
-      <div className="mx-auto w-full px-4 md:max-w-[640px]" style={{ paddingBottom: TAB_BAR_CLEARANCE }}>
+      <div className={`mx-auto w-full px-4 md:max-w-[640px] ${OVERVIEW_WIDE_WIDTH}`} style={{ paddingBottom: TAB_BAR_CLEARANCE }}>
         <div className="flex items-center justify-between pt-[calc(env(safe-area-inset-top)+1rem)]">
           <div className={`${BLOCK} h-[2.5625rem] w-40 rounded-lg`} />
           <div className={`${BLOCK} mr-1 size-9 rounded-full`} />
         </div>
         <div className={`${BLOCK} mt-4 h-9 rounded-lg`} />
-        <div className={`${BLOCK} mt-6 h-48 rounded-[20px]`} />
-        <div className="mt-6 grid grid-cols-4 gap-2">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="flex flex-col items-center gap-2">
-              <div className={`${BLOCK} size-14 rounded-full`} />
-              <div className={`${BLOCK} h-3 w-12 rounded`} />
+        {/* skeleton-card and skeleton-rows are for the smoke test, which
+            checks that the columns sit side by side on wide screens. */}
+        <div className={OVERVIEW_GRID}>
+          {/* The card, the four quick actions and the chart. */}
+          <div className={OVERVIEW_COLUMN}>
+            <div className={`skeleton-card ${BLOCK} h-48 rounded-[20px]`} />
+            <div className="grid grid-cols-4 gap-2">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="flex flex-col items-center gap-2">
+                  <div className={`${BLOCK} size-14 rounded-full`} />
+                  <div className={`${BLOCK} h-3 w-12 rounded`} />
+                </div>
+              ))}
             </div>
-          ))}
+            <div className={`${BLOCK} h-64 rounded-xl`} />
+          </div>
+          {/* Some list rows: a heading and its list, twice, where the details
+              and the first breakdown will be. Beside the card on wide screens
+              and under the chart on phones. A 2px gap between the rows lets
+              the page show through, as the hairlines do in the real list. */}
+          <div className={`skeleton-rows ${OVERVIEW_COLUMN}`}>
+            {[5, 4].map((rows, group) => (
+              <div key={group}>
+                <div className={`${BLOCK} h-[1.5625rem] w-28 rounded-md`} />
+                <div className="mt-2 flex flex-col gap-0.5 overflow-hidden rounded-xl">
+                  {Array.from({ length: rows }, (_, i) => (
+                    <div key={i} className={`${BLOCK} h-[3.25rem]`} />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
-        <div className={`${BLOCK} mt-6 h-64 rounded-xl`} />
       </div>
       {/* The tab bar's outline as a plain div, not a nav: the test driver
           waits for the real nav, which only appears once data has loaded.

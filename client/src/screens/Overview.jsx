@@ -20,6 +20,16 @@ const PERIODS = [
   { value: 'yearly', label: 'Year' },
 ];
 
+// The Overview's layout, written once and shared with AppShell (the page
+// width) and the loading skeleton (all three), so the grey blocks sit
+// exactly where the real ones will arrive. One column on phones; from
+// 1100px (68.75rem: AppShell says why it's rem) the page widens to 1040px
+// and splits in two, with the money and the chart on the left and the
+// period's detail on the right.
+export const OVERVIEW_WIDE_WIDTH = 'min-[68.75rem]:max-w-[1040px]';
+export const OVERVIEW_GRID = 'mt-6 grid gap-6 min-[68.75rem]:grid-cols-2';
+export const OVERVIEW_COLUMN = 'flex min-w-0 flex-col gap-6';
+
 // The first tab: the title, the period control that scopes everything under
 // it, the balance card, the quick actions, the profit chart, the period's
 // details and its two breakdowns. On wide screens (1100px and up) it splits
@@ -71,11 +81,8 @@ export function Overview({ ledger, today, state, onStateChange, onAdd, onShowUnp
       <div className="mt-4">
         <Segmented name="granularity" label="Period" size="sm" options={PERIODS} value={granularity} onChange={changeGranularity} />
       </div>
-      {/* One column on phones; side by side from 1100px (68.75rem, see
-          AppShell), with the money and the chart on the left and the
-          period's detail on the right. */}
-      <div className="mt-6 grid gap-6 min-[68.75rem]:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-6">
+      <div className={OVERVIEW_GRID}>
+        <div className={OVERVIEW_COLUMN}>
           <BalanceCard
             periodName={periodName(granularity, selected, today)}
             net={summary.net}
@@ -101,7 +108,7 @@ export function Overview({ ledger, today, state, onStateChange, onAdd, onShowUnp
             empty={emptyLedger}
           />
         </div>
-        <div className="flex min-w-0 flex-col gap-6">
+        <div className={OVERVIEW_COLUMN}>
           <section className="details">
             <h2 className="text-title3">Details</h2>
             <div className="mt-2">

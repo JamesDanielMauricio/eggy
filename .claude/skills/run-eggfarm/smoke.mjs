@@ -546,6 +546,15 @@ const sections = {
       JSON.stringify(costRows) === JSON.stringify(costs.map((row) => ({ name: row.name, value: formatCurrency(row.value) }))) && amounts.every((n, i) => i === 0 || n <= amounts[i - 1]),
       costRows.map((row) => `${row.name} ${row.value}`).join(' | '),
     );
+    // Every tile draws its glyph at 20px, the small 28px cost tile included.
+    const glyph = await page.evaluate(`(() => {
+      const section = [...document.querySelectorAll('section')].find((el) => el.querySelector('h2')?.textContent.trim() === 'Costs by category');
+      const svg = section?.querySelector('li > span[aria-hidden="true"] > svg');
+      if (!svg) return null;
+      const box = svg.getBoundingClientRect();
+      return { tile: Math.round(svg.parentElement.getBoundingClientRect().width), glyph: [Math.round(box.width), Math.round(box.height)] };
+    })()`);
+    check('the 28px cost tile draws its glyph at 20×20', glyph?.tile === 28 && glyph.glyph[0] === 20 && glyph.glyph[1] === 20, JSON.stringify(glyph));
     await page.mouseAway();
     await page.evaluate(`document.querySelector('section.details')?.scrollIntoView({ block: 'start', behavior: 'instant' })`);
     await page.sleep(300);
@@ -579,6 +588,25 @@ const sections = {
     check('and the Overview widens to 1040px for them', wide?.mainWidth === 1040, JSON.stringify(wide));
     await page.mouseAway();
     await shot('14-overview-wide');
+
+    // The first-load skeleton takes the same two columns within the same
+    // 1040px, so nothing jumps when the ledger arrives. The ledger request
+    // is held to keep the skeleton up while it's measured (it would fail
+    // after 10s; the reload below comes long before that).
+    await page.failRequests(`${mock.url}/api/ledger`, { after: 10000 });
+    await page.goto(`${mock.url}/`);
+    const skeleton = (await until(`!!document.querySelector('[aria-busy="true"]')`, 5000)) ? await page.evaluate(`(() => {
+      const box = (selector) => document.querySelector(selector)?.getBoundingClientRect() ?? null;
+      const wrap = box('[aria-busy="true"] > div');
+      const card = box('.skeleton-card');
+      const rows = box('.skeleton-rows');
+      return { width: wrap && Math.round(wrap.width), cardRight: card && Math.round(card.right), rowsLeft: rows && Math.round(rows.left) };
+    })()`) : null;
+    check('at 1280px the loading skeleton has the two columns too', skeleton?.cardRight != null && skeleton.rowsLeft != null && skeleton.rowsLeft >= skeleton.cardRight, JSON.stringify(skeleton));
+    check('within the same 1040px', skeleton?.width === 1040, JSON.stringify(skeleton));
+    await page.failRequests(null);
+    await page.goto(`${mock.url}/`);
+    await page.waitFor(TABS);
     await page.setViewport(390, 844);
     await page.sleep(300);
   },
