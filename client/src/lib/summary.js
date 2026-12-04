@@ -179,21 +179,25 @@ export function changeFor({ sales, expenses }, g, value, today) {
   };
 }
 
-// The pill's wording. The arrow and the words both carry the direction, so it
-// never depends on colour alone.
+// The pill's wording: `text` is what the pill shows, `spoken` what a screen
+// reader hears instead, and `direction` ('up', 'down', or null when there is
+// no rise or fall to show) picks the arrow icon the card draws beside the
+// text. The arrow and the spoken words both carry the direction, so it never
+// depends on colour alone. The arrow isn't part of `text`: a typed ▲ drew as
+// a solid font triangle, out of place beside the app's line icons.
 export function changeText({ delta, label, phrase, spoken, hasEntries }) {
   if (!hasEntries) {
     // `spoken` has no preposition ("October 2026"), so borrow the one from `phrase`.
     const preposition = /^(on|in) /.exec(phrase)?.[1];
-    return { text: `No entries ${phrase}`, spoken: `No entries ${preposition ? `${preposition} ` : ''}${spoken}` };
+    return { text: `No entries ${phrase}`, spoken: `No entries ${preposition ? `${preposition} ` : ''}${spoken}`, direction: null };
   }
   // Judged after rounding to centavos: a delta that would display as ₱0.00 must not
-  // read "▲ ₱0.00", which would claim a rise that the number itself denies.
-  if (Math.round(delta * 100) === 0) return { text: `Same as ${label}`, spoken: `Same as ${spoken}` };
+  // show an up arrow beside "₱0.00", which would claim a rise the number itself denies.
+  if (Math.round(delta * 100) === 0) return { text: `Same as ${label}`, spoken: `Same as ${spoken}`, direction: null };
   const amount = formatCurrency(Math.abs(delta));
   return delta > 0
-    ? { text: `▲ ${amount} vs ${label}`, spoken: `Up ${amount} compared with ${spoken}` }
-    : { text: `▼ ${amount} vs ${label}`, spoken: `Down ${amount} compared with ${spoken}` };
+    ? { text: `${amount} vs ${label}`, spoken: `Up ${amount} compared with ${spoken}`, direction: 'up' }
+    : { text: `${amount} vs ${label}`, spoken: `Down ${amount} compared with ${spoken}`, direction: 'down' };
 }
 
 // Utang is all-time, not per period: money owed stays owed whichever month is selected.

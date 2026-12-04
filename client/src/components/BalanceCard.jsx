@@ -1,11 +1,15 @@
+import { ArrowDown, ArrowUp } from 'lucide-react';
 import { HeroAmount } from './HeroAmount';
 import { formatCurrency } from '../lib/format';
+
+const ARROWS = { up: ArrowUp, down: ArrowDown };
 
 // The Overview's headline: the selected period's profit, how it compares
 // with the one before, and what came in and went out. It's for reading
 // only, so nothing on it responds to a tap. All text is white because the
 // card is always blue (in light and dark), and white on it passes contrast.
 export function BalanceCard({ periodName, net, change, revenue, costs, emptyLedger }) {
+  const Arrow = ARROWS[change?.direction];
   return (
     <section
       aria-label="Net profit"
@@ -29,7 +33,12 @@ export function BalanceCard({ periodName, net, change, revenue, costs, emptyLedg
           // the blue behind the pill's white text, and at 18% that came to
           // 4.3:1 in light mode, under the 4.5:1 that 13px text needs. At
           // 14% it's at least 4.6:1 where the gradient is lightest.
-          <p className="change-pill rounded-full bg-white/14 px-3 py-1 text-footnote font-semibold">
+          // The arrow is a line icon like the rest of the app's glyphs. It's
+          // 1em, so it always matches the pill's text, large text included,
+          // with a slightly heavier stroke to sit with the semibold letters.
+          // Hidden from screen readers, which hear "Up" or "Down" instead.
+          <p className="change-pill inline-flex items-center gap-1 rounded-full bg-white/14 px-3 py-1 text-footnote font-semibold">
+            {Arrow && <Arrow className="size-[1em] shrink-0" strokeWidth={2.5} aria-hidden="true" />}
             <span aria-hidden="true">{change.text}</span>
             <span className="sr-only">{change.spoken}</span>
           </p>

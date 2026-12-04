@@ -332,6 +332,14 @@ const sections = {
     const change = changeText(changeFor(L, 'monthly', month, today));
     check('the change pill says how the month compares', (await text('.change-pill')).includes(change.text), `${await text('.change-pill')} vs ${change.text}`);
     check('the pill is read out in words, not symbols', (await text('.change-pill .sr-only')) === change.spoken, await text('.change-pill .sr-only'));
+    // The arrow is a hidden line icon (lucide's arrow-up or arrow-down), not a
+    // typed ▲ or ▼, and it points the way the period moved.
+    const arrow = await page.evaluate(`[...document.querySelectorAll('.change-pill svg')].map((el) => ({ name: el.getAttribute('class'), hidden: el.getAttribute('aria-hidden') }))`);
+    check(
+      'the pill\'s arrow is a hidden line icon pointing the way the month moved',
+      (change.direction ? arrow.length === 1 && arrow[0].name.includes(`lucide-arrow-${change.direction}`) && arrow[0].hidden === 'true' : arrow.length === 0) && !/[▲▼]/.test(await text('.change-pill')),
+      `${change.direction}: ${JSON.stringify(arrow)}`,
+    );
     await shot('05-overview-top');
 
     // Week: the card follows the period control.

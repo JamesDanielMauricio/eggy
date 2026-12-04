@@ -77,15 +77,15 @@ test('changeFor measures the current period so far against its comparison', () =
     { delta: -800, label: 'Oct', phrase: 'in Oct', spoken: 'October 2026', hasEntries: false });
 });
 
-test('changeText words the pill; the arrow and words carry the direction', () => {
+test('changeText words the pill; the arrow icon and the spoken words carry the direction', () => {
   assert.deepEqual(changeText({ delta: 5120, label: 'Nov', phrase: 'in Nov', spoken: 'November 2026', hasEntries: true }),
-    { text: '▲ ₱5,120.00 vs Nov', spoken: 'Up ₱5,120.00 compared with November 2026' });
+    { text: '₱5,120.00 vs Nov', spoken: 'Up ₱5,120.00 compared with November 2026', direction: 'up' });
   assert.deepEqual(changeText({ delta: -1050, label: 'Nov 1–4', phrase: 'in Nov 1–4', spoken: 'November 1 to 4', hasEntries: true }),
-    { text: '▼ ₱1,050.00 vs Nov 1–4', spoken: 'Down ₱1,050.00 compared with November 1 to 4' });
+    { text: '₱1,050.00 vs Nov 1–4', spoken: 'Down ₱1,050.00 compared with November 1 to 4', direction: 'down' });
   assert.deepEqual(changeText({ delta: 0.001, label: 'Nov', phrase: 'in Nov', spoken: 'November 2026', hasEntries: true }),
-    { text: 'Same as Nov', spoken: 'Same as November 2026' });
+    { text: 'Same as Nov', spoken: 'Same as November 2026', direction: null });
   assert.deepEqual(changeText({ delta: 300, label: 'yesterday', phrase: 'yesterday', spoken: 'yesterday', hasEntries: false }),
-    { text: 'No entries yesterday', spoken: 'No entries yesterday' });
+    { text: 'No entries yesterday', spoken: 'No entries yesterday', direction: null });
 });
 
 test('unpaid is all-time; all-time profit leaves utang out', () => {
@@ -106,7 +106,7 @@ test('comparison labels add the year only across a year boundary', () => {
 
 test('changeText reads a same-as and a no-entries stretch with the right preposition', () => {
   assert.deepEqual(changeText({ delta: 0, label: 'last week', phrase: 'last week', spoken: 'last week', hasEntries: true }),
-    { text: 'Same as last week', spoken: 'Same as last week' });
+    { text: 'Same as last week', spoken: 'Same as last week', direction: null });
   assert.deepEqual(changeText({ delta: 1, label: 'Oct', phrase: 'in Oct', spoken: 'October 2026', hasEntries: false }),
-    { text: 'No entries in Oct', spoken: 'No entries in October 2026' });
+    { text: 'No entries in Oct', spoken: 'No entries in October 2026', direction: null });
 });
