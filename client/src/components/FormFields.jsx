@@ -18,10 +18,10 @@ import { periodName } from '../lib/labels';
 // placeholder text needs the same 4.5:1 contrast as any other text.
 const FIELD = 'min-w-0 rounded-md bg-transparent py-1 text-body text-label placeholder:text-label-2';
 
-// Whole-number fields keep only digits, so a count can't be typed as a
-// decimal or a negative, and "Enter a quantity greater than 0" is always
-// the right thing to say about one.
-const wholeNumber = (text) => text.replace(/\D/g, '');
+// The count fields (the stepper's and NumberRow's) keep their text as typed
+// or pasted. Dropping what isn't a digit turned "2.5" into "25", ten times
+// the eggs and the total, without a word; left as it is, a count that isn't
+// a whole number fails the form's check on Save, which names the field.
 
 // A titled group of rows: the 13px uppercase header, the rows on their
 // raised surface, then an optional footer, and the error Save found in
@@ -89,7 +89,7 @@ export function Stepper({ label, value, onChange, decreaseLabel, increaseLabel, 
           aria-describedby={describedBy}
           placeholder="0"
           value={value}
-          onChange={(event) => onChange(wholeNumber(event.target.value))}
+          onChange={(event) => onChange(event.target.value)}
           className={`${FIELD} w-12 text-center tabular-nums`}
         />
         <StepButton label={increaseLabel} onClick={() => onChange(String(count + 1))}>
@@ -131,7 +131,7 @@ export function NumberRow({ label, value, onChange, inputRef, invalid, described
         inputMode="numeric"
         placeholder="0"
         value={value}
-        onChange={(text) => onChange(wholeNumber(text))}
+        onChange={onChange}
         invalid={invalid}
         describedBy={describedBy}
       />

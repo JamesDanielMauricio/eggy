@@ -1404,6 +1404,27 @@ const sections = {
     check('which is marked invalid and described by the message', marked.invalid === 'true' && marked.described, JSON.stringify(marked));
     check('the sheet stays open', await exists(SHEET));
 
+    // A count keeps the text it's given. "2.5" used to lose its point and
+    // become 25, ten times the eggs and the total, with nothing said. Typed
+    // key by key (Trays) or pasted in one go (Loose pcs), it now stays as
+    // it is, and Save's check refuses it with the quantity message.
+    await page.type(field('Trays'), '2');
+    for (const key of ['.', '5']) await page.send('Input.insertText', { text: key });
+    await page.type(field('Loose pcs'), '1.5');
+    const counts = { trays: await valueOf('Trays'), pcs: await valueOf('Loose pcs') };
+    check('a count typed or pasted as 2.5 keeps its point', counts.trays === '2.5' && counts.pcs === '1.5', JSON.stringify(counts));
+    let refused = false;
+    // Only then is Save pressed: a failed run holds 25 trays, a valid sale.
+    if (counts.trays === '2.5' && counts.pcs === '1.5') {
+      const salesBefore = (await ledger()).sales.length;
+      await page.click(SAVE);
+      refused = (await until(`document.activeElement?.getAttribute('aria-label') === 'Trays'`))
+        && (await text(`${FORM} .field-error`)) === QTY_ERROR && (await exists(SHEET)) && (await ledger()).sales.length === salesBefore;
+    }
+    check('and Save refuses it with the quantity message, saving nothing', refused, await text(`${FORM} .field-error`));
+    await setNative(field('Trays'), '');
+    await setNative(field('Loose pcs'), '');
+
     // Review Focus 2: unsaved input is never thrown away without asking.
     await page.type(field('Trays'), '7');
     await back();
