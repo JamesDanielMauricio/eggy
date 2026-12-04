@@ -392,6 +392,9 @@ const sections = {
     await page.blockUrls(['*/api/ledger*']);
     await page.goto(`${mock.url}/`);
     check('a ledger that cannot load shows the full-screen error', await until(heading("Couldn't load the ledger"), 8000), await text('h1'));
+    // Under the heading, the cause and the way out, not the heading again.
+    const errorBody = await text('[role="alert"] p');
+    check('its message says why and what to do', errorBody === "Your records are kept online and didn't come through this time. Check your connection, then retry.", errorBody);
     await page.blockUrls([]);
     await page.click({ text: 'Retry' });
     check('Retry once it can load shows the Overview', await until(`!!document.querySelector('.hero-amount')`, 5000));

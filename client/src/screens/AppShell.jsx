@@ -216,14 +216,24 @@ function UpdatingPill() {
   );
 }
 
-// The first load failed, so there's nothing to show behind a banner.
+// The words useLedger gives a failed load that brought no reason of its own:
+// no connection, or a server error without a message. Under the heading they
+// only said the same thing twice, so the screen says instead what happened
+// and what to do, in words true of both cases.
+const NO_REASON = 'Could not load your records. Please retry.';
+const NO_REASON_BODY = 'Your records are kept online and didn’t come through this time. Check your connection, then retry.';
+
+// The first load failed, so there's nothing to show behind a banner. A
+// failure that has its own words (the session ran out, or the server said
+// what went wrong) still shows them as they are. text-pretty keeps a lone
+// word ("retry.") off the message's last line.
 function LoadError({ message, onRetry }) {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center px-8 text-center">
       <div role="alert" className="flex flex-col items-center">
         <CircleAlert size={24} className="text-destructive" aria-hidden="true" />
         <h1 className="mt-3 text-title3">Couldn’t load the ledger</h1>
-        <p className="mt-1 max-w-sm text-subhead text-label-2">{message}</p>
+        <p className="mt-1 max-w-sm text-subhead text-pretty text-label-2">{message === NO_REASON ? NO_REASON_BODY : message}</p>
       </div>
       <button
         type="button"
