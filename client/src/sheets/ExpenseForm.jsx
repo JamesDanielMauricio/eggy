@@ -165,7 +165,7 @@ export function ExpenseForm({ id, expense, expenses, today, onSubmit, onDirtyCha
             invalid={invalid('date')}
             describedBy={described('date')}
           />
-          <NoteRow value={note} onChange={setNote} />
+          <NoteRow value={note} onChange={setNote} placeholder="Supplier or note" />
         </FormSection>
       </fieldset>
     </form>

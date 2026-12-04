@@ -682,6 +682,8 @@ const sections = {
     check('it starts on Sale', await exists('input[name="entry-type"][value="sale"]:checked'));
     check(`the size is the last sale's (${size})`, await exists(`${FORM} input[name="egg-size"][value="${size}"]:checked`));
     check(`Per tray carries over that size's last price (${perTray})`, (await valueOf('Per tray')) === perTray, await valueOf('Per tray'));
+    const saleHint = await page.evaluate(`document.querySelector(${JSON.stringify(field('Note'))})?.placeholder`);
+    check('the sale\'s note hints at the customer', saleHint === 'Customer or note', saleHint);
     const fit = await page.evaluate(`(() => {
       const body = document.querySelector(${JSON.stringify(`${SHEET} .sheet-body`)});
       return { scroll: body.scrollHeight, client: body.clientHeight };
@@ -944,6 +946,8 @@ const sections = {
     check('the quantity starts at 1', (await valueIn(EXP, 'Quantity')) === '1', await valueIn(EXP, 'Quantity'));
     const perItem = lastPerItem(L0.expenses, item);
     check(`Per item carries over that item's last price (${perItem})`, (await valueIn(EXP, 'Per item')) === perItem, await valueIn(EXP, 'Per item'));
+    const expenseHint = await page.evaluate(`document.querySelector(${JSON.stringify(inField(EXP, 'Note'))})?.placeholder`);
+    check('the expense\'s note hints at the supplier, not a customer', expenseHint === 'Supplier or note', expenseHint);
     await shot('16-add-expense');
 
     await page.click(`${EXP} label:has(input[name="expense-item"][value="Fly Trap"])`);

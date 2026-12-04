@@ -283,11 +283,13 @@ function openPicker(event) {
   }
 }
 
-// An optional free-text note, such as who bought the eggs. The field takes
-// the rest of the row, but asks for at least 8rem: with large text that
-// isn't there beside "Note", so it wraps under the label at full width,
-// rather than squeezing its hint down to "Custo".
-export function NoteRow({ value, onChange }) {
+// An optional free-text note, such as who bought the eggs. Its hint names
+// what usually goes in it for this kind of entry: the customer for a sale
+// (the default), the supplier for an expense. The field takes the rest of
+// the row, but asks for at least 8rem: with large text that isn't there
+// beside "Note", so it wraps under the label at full width, rather than
+// squeezing its hint down to "Custo".
+export function NoteRow({ value, onChange, placeholder = 'Customer or note' }) {
   return (
     <Row>
       <span className="shrink-0 text-body">Note</span>
@@ -295,7 +297,7 @@ export function NoteRow({ value, onChange }) {
         type="text"
         aria-label="Note"
         maxLength={500}
-        placeholder="Customer or note"
+        placeholder={placeholder}
         autoComplete="off"
         value={value}
         onChange={(event) => onChange(event.target.value)}
