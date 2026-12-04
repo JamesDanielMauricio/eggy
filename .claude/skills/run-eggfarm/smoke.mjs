@@ -14,7 +14,7 @@ import { launch } from './cdp.mjs';
 import { DEFAULT_DIST, startMockApi } from './mock-api.mjs';
 import { addDays, getPeriodDefaultValue, getTodayLocal, stepPeriod } from '../../../client/src/lib/periods.js';
 import { formatCurrency, formatEggs, formatShortDate, formatTrays } from '../../../client/src/lib/format.js';
-import { lastPerTray, lastSaleDefaults } from '../../../client/src/lib/carryOver.js';
+import { lastExpenseDefaults, lastPerItem, lastPerTray, lastSaleDefaults } from '../../../client/src/lib/carryOver.js';
 import { salePrices } from '../../../client/src/lib/salePricing.js';
 import { periodLongName, periodName, periodShortName } from '../../../client/src/lib/labels.js';
 import { allTimeProfit, changeFor, changeText, periodEntries, periodSummary, unpaidSummary } from '../../../client/src/lib/summary.js';
@@ -891,6 +891,149 @@ const sections = {
     await page.click({ text: 'Discard' });
     await until(noDialogOpen);
     await page.setMedia({ colorScheme: 'light' });
+    await page.mouseAway();
+  },
+
+  // Recording an expense and a harvest, from the Overview's quick actions.
+  // The expense's three prices stay linked (a Per item change sets Total, a
+  // Total change sets Per item); the harvest shows the good eggs as it is
+  // typed; and the three forms keep their input while the owner switches
+  // type, without the sheet changing size under their finger (ruling R34).
+  async addOther() {
+    const L0 = await ledger();
+    const item = lastExpenseDefaults(L0.expenses).item;
+    const EXP = '#expense-form';
+    const HAR = '#harvest-form';
+    const TOAST = `([...document.querySelectorAll('.toast')].pop()?.textContent ?? '').trim()`;
+    const CONFIRM_TITLE = `document.querySelector('dialog.confirm[open] h2')?.textContent`;
+    const valueIn = (form, label) => page.evaluate(`document.querySelector(${JSON.stringify(`${form} input[aria-label="${label}"]`)})?.value ?? null`);
+    const inField = (form, label) => `${form} input[aria-label="${label}"]`;
+    async function quickAction(label, title) {
+      await page.evaluate(`[...document.querySelectorAll('button.quick-action')].find((b) => b.textContent.trim().startsWith(${JSON.stringify(label)})).click()`);
+      const opened = await until(`document.querySelector(${JSON.stringify(`${SHEET} h2`)})?.textContent === ${JSON.stringify(title)}`, 5000);
+      await page.sleep(400); // let the panel finish rising before aiming at it
+      return opened;
+    }
+    const setType = (value) => page.click(`label:has(input[name="entry-type"][value="${value}"])`);
+
+    // Expense.
+    check('the Expense quick action opens New expense', await quickAction('Expense', 'New expense'), await text(`${SHEET} h2`));
+    check('the Expense type is selected', await exists('input[name="entry-type"][value="expense"]:checked'));
+    check(`the item is the last expense's (${item})`, await exists(`${EXP} input[name="expense-item"][value="${item}"]:checked`));
+    check('the quantity starts at 1', (await valueIn(EXP, 'Quantity')) === '1', await valueIn(EXP, 'Quantity'));
+    const perItem = lastPerItem(L0.expenses, item);
+    check(`Per item carries over that item's last price (${perItem})`, (await valueIn(EXP, 'Per item')) === perItem, await valueIn(EXP, 'Per item'));
+    await shot('16-add-expense');
+
+    await page.click(`${EXP} label:has(input[name="expense-item"][value="Fly Trap"])`);
+    await page.type(inField(EXP, 'Quantity'), '2');
+    await page.type(inField(EXP, 'Per item'), '150');
+    check('2 at ₱150 per item reads a Total of 300.00', (await valueIn(EXP, 'Total')) === '300.00', await valueIn(EXP, 'Total'));
+    await page.type(inField(EXP, 'Total'), '500');
+    check('typing 500 in Total sets Per item to 250.00', (await valueIn(EXP, 'Per item')) === '250.00', await valueIn(EXP, 'Per item'));
+    await page.type(inField(EXP, 'Quantity'), '4');
+    check('changing the quantity recomputes Total from Per item (1000.00)', (await valueIn(EXP, 'Total')) === '1000.00', await valueIn(EXP, 'Total'));
+
+    // Validation: first rule broken, focus on its field.
+    await page.type(inField(EXP, 'Quantity'), '0');
+    await page.click('button[form="expense-form"]');
+    const QTY_ERROR = 'Enter a whole-number quantity greater than 0.';
+    check('Save with quantity 0 says what to fix', await until(`document.querySelector(${JSON.stringify(`${EXP} .field-error`)})?.textContent === ${JSON.stringify(QTY_ERROR)}`), await text(`${EXP} .field-error`));
+    check('and focuses Quantity, marked invalid', await until(`document.activeElement?.getAttribute('aria-label') === 'Quantity' && document.activeElement.getAttribute('aria-invalid') === 'true'`));
+    await page.type(inField(EXP, 'Quantity'), '2');
+    await page.type(inField(EXP, 'Per item'), '');
+    await page.click('button[form="expense-form"]');
+    check('an empty Per item says what to fix', await until(`document.querySelector(${JSON.stringify(`${EXP} .field-error`)})?.textContent === 'Enter a valid price of 0 or more.'`), await text(`${EXP} .field-error`));
+    check('and focuses Per item', await until(`document.activeElement?.getAttribute('aria-label') === 'Per item'`));
+    await page.type(inField(EXP, 'Per item'), '250');
+    check('Total follows Per item again (500.00)', (await valueIn(EXP, 'Total')) === '500.00', await valueIn(EXP, 'Total'));
+
+    await page.click('button[form="expense-form"]');
+    check('Save confirms "Expense saved · ₱500.00"', await until(`(${TOAST}) === 'Expense saved · ₱500.00'`, 5000), await page.evaluate(TOAST));
+    check('and the sheet closes', await until(noDialogOpen));
+    const L1 = await ledger();
+    const savedExpense = L1.expenses.find((e) => !L0.expenses.some((o) => o.id === e.id));
+    check('exactly one expense was saved, with the right values', L1.expenses.length === L0.expenses.length + 1 && savedExpense?.item === 'Fly Trap' && savedExpense.quantity === 2 && savedExpense.price === 250 && savedExpense.date === today, JSON.stringify(savedExpense));
+
+    // The three forms keep their input, and the sheet holds still. Heights
+    // are read on each type: a form hidden with display:none would give the
+    // panel the height of whichever form showed.
+    await page.click('button[aria-label="Add entry"]');
+    await until(`document.querySelector(${JSON.stringify(`${SHEET} h2`)})?.textContent === 'New sale'`, 5000);
+    await page.sleep(400);
+    await page.type(inField('#sale-form', 'Trays'), '4');
+    const geometry = () => page.evaluate(`(() => {
+      const body = document.querySelector(${JSON.stringify(`${SHEET} .sheet-body`)});
+      const panel = body.parentElement.getBoundingClientRect();
+      const control = document.querySelector('[aria-label="Entry type"]').getBoundingClientRect();
+      return { height: panel.height, top: panel.top, control: control.top };
+    })()`);
+    const onSale = await geometry();
+    await setType('expense');
+    check('switching to Expense changes the title', await until(`document.querySelector(${JSON.stringify(`${SHEET} h2`)})?.textContent === 'New expense'`), await text(`${SHEET} h2`));
+    await page.sleep(300);
+    const onExpense = await geometry();
+    await setType('harvest');
+    await page.sleep(300);
+    const onHarvest = await geometry();
+    check(
+      'the panel is the same height on Sale, Expense and Harvest',
+      Math.abs(onSale.height - onExpense.height) <= 1 && Math.abs(onSale.height - onHarvest.height) <= 1,
+      `${onSale.height} / ${onExpense.height} / ${onHarvest.height}px`,
+    );
+    check(
+      'and the type control stays where it was',
+      Math.abs(onSale.control - onExpense.control) <= 1 && Math.abs(onSale.control - onHarvest.control) <= 1,
+      `${onSale.control} / ${onExpense.control} / ${onHarvest.control}px`,
+    );
+    const reachable = await page.evaluate(`(() => {
+      const out = (selector) => !!document.querySelector(selector)?.closest('[inert]') && getComputedStyle(document.querySelector(selector)).visibility === 'hidden';
+      return { sale: out('#sale-form'), expense: out('#expense-form'), harvest: out('#harvest-form') };
+    })()`);
+    check('only the showing form is reachable (the others are inert and invisible)', reachable.sale && reachable.expense && !reachable.harvest, JSON.stringify(reachable));
+    await setType('sale');
+    await page.sleep(300);
+    check('switching type keeps input: Trays still reads 4', (await valueIn('#sale-form', 'Trays')) === '4', await valueIn('#sale-form', 'Trays'));
+    await page.click({ text: 'Cancel' });
+    check('Cancel asks before discarding', await until(`${CONFIRM_TITLE} === 'Discard this sale?'`), String(await page.evaluate(CONFIRM_TITLE)));
+    await page.click({ text: 'Discard' });
+    check('Discard closes it', await until(noDialogOpen));
+
+    // Harvest.
+    check('the Harvest quick action opens New harvest', await quickAction('Harvest', 'New harvest'), await text(`${SHEET} h2`));
+    await page.type(inField(HAR, 'Harvested trays'), '34');
+    await page.type(inField(HAR, 'Harvested pcs'), '12');
+    await page.type(inField(HAR, 'Rejected pcs'), '24');
+    const good = await text(`${HAR} .good-eggs`);
+    check('34 trays + 12 pcs less 24 rejected reads the good eggs', good === 'Good eggs: 1,008 (33 trays + 18 pcs)', good);
+    await shot('17-add-harvest');
+    await page.click('button[form="harvest-form"]');
+    check('Save confirms "Harvest saved · 1,008 good eggs"', await until(`(${TOAST}) === 'Harvest saved · 1,008 good eggs'`, 5000), await page.evaluate(TOAST));
+    check('and the sheet closes', await until(noDialogOpen));
+    const L2 = await ledger();
+    const savedHarvest = L2.harvests.find((h) => !L1.harvests.some((o) => o.id === h.id));
+    check('exactly one harvest was saved, with the right values', L2.harvests.length === L1.harvests.length + 1 && savedHarvest?.harvested === 1032 && savedHarvest.rejected === 24, JSON.stringify(savedHarvest));
+
+    // Harvest validation.
+    await quickAction('Harvest', 'New harvest');
+    await page.type(inField(HAR, 'Harvested pcs'), '5');
+    await page.type(inField(HAR, 'Rejected pcs'), '6');
+    await page.click('button[form="harvest-form"]');
+    check('rejected over harvested says so', await until(`document.querySelector(${JSON.stringify(`${HAR} .field-error`)})?.textContent === 'Rejected eggs cannot exceed harvested eggs.'`), await text(`${HAR} .field-error`));
+    check('the sheet stays open and saved nothing', (await exists(SHEET)) && (await ledger()).harvests.length === L2.harvests.length);
+
+    // A failed save keeps what was typed, in both forms.
+    await page.setNetwork({ offline: true });
+    await page.type(inField(HAR, 'Rejected pcs'), '1');
+    await page.click('button[form="harvest-form"]');
+    check('an offline harvest save shows the error in the sheet', await until(`!!document.querySelector(${JSON.stringify(`${SHEET} [role="alert"]`)})`, 5000), await text(`${SHEET} [role="alert"]`));
+    check('in the app\'s own words', (await text(`${SHEET} [role="alert"]`)) === 'Could not save your harvest. Please try again.', await text(`${SHEET} [role="alert"]`));
+    check('with Harvested pcs still 5', (await valueIn(HAR, 'Harvested pcs')) === '5', await valueIn(HAR, 'Harvested pcs'));
+    await page.setNetwork({ offline: false });
+    await page.click({ text: 'Cancel' });
+    await until(`${CONFIRM_TITLE} === 'Discard this harvest?'`);
+    await page.click({ text: 'Discard' });
+    check('Discard closes it', await until(noDialogOpen));
     await page.mouseAway();
   },
 

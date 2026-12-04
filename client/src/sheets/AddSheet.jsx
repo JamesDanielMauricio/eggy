@@ -2,8 +2,11 @@ import { useState } from 'react';
 import { BarButton, Sheet, useSheet } from '../components/Sheet';
 import { Segmented } from '../components/Segmented';
 import { useToast } from '../components/Toast';
-import { formatCurrency, formatShortDate } from '../lib/format';
+import { expenseTotal } from '../lib/catalog';
+import { formatCount, formatCurrency, formatShortDate } from '../lib/format';
 import { saleTotal } from '../lib/salePricing';
+import { ExpenseForm } from './ExpenseForm';
+import { HarvestForm } from './HarvestForm';
 import { SaleForm } from './SaleForm';
 
 const KINDS = [
@@ -13,6 +16,9 @@ const KINDS = [
 ];
 const TITLES = { sale: 'New sale', expense: 'New expense', harvest: 'New harvest' };
 const NOTHING_DIRTY = { sale: false, expense: false, harvest: false };
+
+// Every form sits in the same grid cell; the one not showing is invisible.
+const stackedClass = (hidden) => `[grid-area:1/1] ${hidden ? 'invisible' : ''}`;
 
 // Cancel, in the sheet's top bar. It's a component of its own because
 // useSheet() only reaches the sheet from inside it: called in AddSheet's
@@ -71,6 +77,18 @@ export function AddSheet({ open, initialKind, ledger, actions, today, onClose })
     onClose();
   }
 
+  async function saveExpense(payload) {
+    const saved = await actions.addExpense(payload);
+    toast(`Expense saved · ${formatCurrency(expenseTotal(saved))}`);
+    onClose();
+  }
+
+  async function saveHarvest(payload) {
+    const saved = await actions.addHarvest(payload);
+    toast(`Harvest saved · ${formatCount(saved.harvested - saved.rejected)} good eggs`);
+    onClose();
+  }
+
   return (
     <Sheet
       open={open}
@@ -91,20 +109,47 @@ export function AddSheet({ open, initialKind, ledger, actions, today, onClose })
         <fieldset disabled={saving} className="min-w-0">
           <Segmented name="entry-type" label="Entry type" options={KINDS} value={kind} onChange={setKind} />
         </fieldset>
-        {/* All three forms stay mounted while the sheet is open, with the
-            ones not showing hidden, so switching type and back loses
-            nothing. The expense and harvest forms will fill the other two
-            slots. */}
-        <SaleForm
-          key={`sale-${openCount}`}
-          id="sale-form"
-          sales={ledger.sales}
-          today={today}
-          onSubmit={saveSale}
-          onDirtyChange={markDirty('sale')}
-          onSavingChange={setSaving}
-          hidden={kind !== 'sale'}
-        />
+        {/* All three forms stay mounted while the sheet is open, so switching
+            type and back loses nothing. They share one grid cell, so the
+            sheet is as tall as the tallest form and doesn't jump (taking
+            the type control with it) when the type changes. A form not
+            showing is invisible but still takes its space; `inert` keeps
+            it out of the tab order and away from screen readers, which
+            `hidden` would have done by removing its space too. */}
+        <div className="grid">
+          <div className={stackedClass(kind !== 'sale')} inert={kind !== 'sale'}>
+            <SaleForm
+              key={`sale-${openCount}`}
+              id="sale-form"
+              sales={ledger.sales}
+              today={today}
+              onSubmit={saveSale}
+              onDirtyChange={markDirty('sale')}
+              onSavingChange={setSaving}
+            />
+          </div>
+          <div className={stackedClass(kind !== 'expense')} inert={kind !== 'expense'}>
+            <ExpenseForm
+              key={`expense-${openCount}`}
+              id="expense-form"
+              expenses={ledger.expenses}
+              today={today}
+              onSubmit={saveExpense}
+              onDirtyChange={markDirty('expense')}
+              onSavingChange={setSaving}
+            />
+          </div>
+          <div className={stackedClass(kind !== 'harvest')} inert={kind !== 'harvest'}>
+            <HarvestForm
+              key={`harvest-${openCount}`}
+              id="harvest-form"
+              today={today}
+              onSubmit={saveHarvest}
+              onDirtyChange={markDirty('harvest')}
+              onSavingChange={setSaving}
+            />
+          </div>
+        </div>
       </div>
     </Sheet>
   );
