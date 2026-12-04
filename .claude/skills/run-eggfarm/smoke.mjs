@@ -328,6 +328,15 @@ const sections = {
   async shell() {
     const current = `${TABS} a[aria-current="page"]`;
     check('Overview is the current tab', (await text(current)) === 'Overview', await text(current));
+    // Phones paint their own flash over whatever is tapped (Android's is a
+    // see-through blue), on top of the app's pressed states. Tailwind's base
+    // styles switch it off on <html>, and every element inherits that; this
+    // pins it, as nothing in index.css says so.
+    const tapFlash = await page.evaluate(`(() => {
+      const picks = ['button[aria-label="Account"]', 'label:has(input[name="granularity"])', 'button.quick-action', ${JSON.stringify(`${TABS} a`)}, 'button[aria-label="Add entry"]'];
+      return picks.map((selector) => { const el = document.querySelector(selector); return el ? getComputedStyle(el).webkitTapHighlightColor : 'missing: ' + selector; });
+    })()`);
+    check('tapping draws no grey flash: the tap highlight is transparent on buttons, segments, tabs and the +', tapFlash.every((colour) => colour === 'rgba(0, 0, 0, 0)'), [...new Set(tapFlash)].join(' | '));
     check('the title reads Overview', (await text('h1')) === 'Overview', await text('h1'));
 
     await page.click(`${TABS} a[href="#activity"]`);
