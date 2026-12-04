@@ -1,4 +1,8 @@
-const CACHE_NAME = 'eggy-static-v1';
+// Bump this number whenever an unhashed file changes (/favicon.svg, the icons,
+// the manifest). The worker serves those cache-first, so an installed copy
+// would keep the old icon forever. The activate step below deletes every
+// cache with a different name, which is what makes the new files load.
+const CACHE_NAME = 'eggy-static-v2';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

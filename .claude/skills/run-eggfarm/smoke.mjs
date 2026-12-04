@@ -299,6 +299,18 @@ const sections = {
     await page.failRequests(null);
     await page.click({ text: 'Retry' });
     check('Retry once the signal is back loads the Overview', await until(`!!document.querySelector(${JSON.stringify(TABS)}) && ${heading('Overview')}`, 5000), await text('h1'));
+
+    // The installed-app files. The manifest's colours match the new light
+    // theme, it offers a maskable icon (so Android doesn't crop the egg), and
+    // every icon file it names, plus the iOS one, is really served as a PNG.
+    const manifest = await page.evaluate(`fetch('/manifest.webmanifest').then((r) => r.json())`);
+    check('the manifest theme_color is #F2F2F7', manifest.theme_color === '#F2F2F7', manifest.theme_color);
+    check('the manifest background_color is #F2F2F7', manifest.background_color === '#F2F2F7', manifest.background_color);
+    check('the manifest has a maskable icon', manifest.icons.some((icon) => icon.purpose === 'maskable'));
+    for (const url of [...manifest.icons.map((icon) => icon.src), '/apple-touch-icon.png']) {
+      const res = await page.evaluate(`fetch(${JSON.stringify(url)}).then((r) => ({ status: r.status, type: r.headers.get('content-type') }))`);
+      check(`${url} is served as a PNG`, res.status === 200 && res.type === 'image/png', `${res.status} ${res.type}`);
+    }
   },
 
   // The top of the Overview: period control, balance card, quick actions,
