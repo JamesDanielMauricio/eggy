@@ -164,6 +164,10 @@ html {
   scrollbar-color: var(--label-3) transparent;
   /* The text cursor in inputs, the same reason: it inherits from here. */
   caret-color: var(--tint);
+  /* The page colour, set here as well as on body because the strip the
+     scrollbar keeps free shows this element's background and nothing else.
+     The sheet-dimmed rule below darkens it. */
+  background-color: var(--bg);
 }
 
 body {
@@ -205,6 +209,44 @@ a {
 /* Added to <html> while a sheet is open, so the page behind it can't scroll. */
 html.sheet-open {
   overflow: hidden;
+}
+
+/* A sheet's dim covers the page but can't reach the strip a desktop
+   scrollbar keeps free (scrollbar-gutter above): nothing drawn on the page
+   can paint there, only <html>'s background. So while the dim is up
+   (Sheet.jsx adds sheet-dimmed as it opens and removes it as it starts to
+   close), that background darkens by as much as the dim does: black at 40%,
+   60% in dark (bg-black/40 dark:bg-black/60 in Sheet.jsx), and more again
+   under a confirm dialog's backdrop (ConfirmDialog.jsx: black at 20%, 40% in
+   dark). Otherwise a bright stripe stays down the right edge. */
+html.sheet-dimmed {
+  background-color: color-mix(in srgb, var(--bg) 60%, black);
+}
+
+html.sheet-dimmed:has(dialog.confirm[open]) {
+  background-color: color-mix(in srgb, var(--bg) 48%, black);
+}
+
+@media (prefers-color-scheme: dark) {
+  html.sheet-dimmed {
+    background-color: color-mix(in srgb, var(--bg) 40%, black);
+  }
+
+  html.sheet-dimmed:has(dialog.confirm[open]) {
+    background-color: color-mix(in srgb, var(--bg) 24%, black);
+  }
+}
+
+/* The strip fades with the dim (in 0.25s, out in 0.2s); with reduced motion
+   the dim appears at once, and so does this. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    transition: background-color 0.2s ease-in;
+  }
+
+  html.sheet-dimmed {
+    transition: background-color 0.25s ease-out;
+  }
 }
 
 /* There is deliberately no global "reduce motion" rule here. Animations are

@@ -65,6 +65,8 @@ export function Sheet({ open, onClose, title, leading, trailing, dirty = false, 
   // refuse, so a busy sheet can put focus back when it opens itself again
   // (handleNativeClose).
   const focusBeforeForcedClose = useRef(null);
+  // Whether this sheet put sheet-dimmed on <html>, so only it takes it off.
+  const dimmed = useRef(false);
 
   // Every way of closing goes through here, except a Back press while the
   // sheet can close and a close the browser forces (both handled below).
@@ -89,12 +91,22 @@ export function Sheet({ open, onClose, title, leading, trailing, dirty = false, 
       pressInPanel.current = false;
       if (!dialog.open) dialog.showModal();
       setShown(true);
-      document.documentElement.classList.add('sheet-open');
+      // sheet-dimmed darkens the strip beside the page that the dim can't
+      // cover (see index.css). It comes off as the dim starts to fade, below,
+      // while sheet-open stays until the panel has gone.
+      document.documentElement.classList.add('sheet-open', 'sheet-dimmed');
+      dimmed.current = true;
       // The sheet gets a history entry of its own, so the phone's Back button
       // closes the sheet instead of leaving the screen behind it.
       history.pushState({ sheet: true }, '');
       entryOnTop.current = true;
-    } else if (entryOnTop.current) {
+      return;
+    }
+    if (dimmed.current) {
+      dimmed.current = false;
+      document.documentElement.classList.remove('sheet-dimmed');
+    }
+    if (entryOnTop.current) {
       // Closed some other way (Cancel, Escape, the backdrop, a swipe) while
       // its entry is still current: step back off it, or the next Back press
       // would land on a dead entry and seem to do nothing.
@@ -129,7 +141,7 @@ export function Sheet({ open, onClose, title, leading, trailing, dirty = false, 
 
   // If the sheet goes away while open (signing out, say), don't leave the
   // page behind it unable to scroll.
-  useEffect(() => () => document.documentElement.classList.remove('sheet-open'), []);
+  useEffect(() => () => document.documentElement.classList.remove('sheet-open', 'sheet-dimmed'), []);
 
   // Escape, and on Android the Back button too, reach an open dialog as a
   // `cancel` event. Cancelling it stops the browser closing the dialog
