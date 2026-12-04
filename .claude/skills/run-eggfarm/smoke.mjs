@@ -12,10 +12,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { launch } from './cdp.mjs';
 import { DEFAULT_DIST, startMockApi } from './mock-api.mjs';
-import { getPeriodDefaultValue, getTodayLocal } from '../../../client/src/lib/periods.js';
-import { formatCurrency } from '../../../client/src/lib/format.js';
-import { periodName } from '../../../client/src/lib/labels.js';
-import { changeFor, changeText, periodSummary, unpaidSummary } from '../../../client/src/lib/summary.js';
+import { getPeriodDefaultValue, getTodayLocal, stepPeriod } from '../../../client/src/lib/periods.js';
+import { formatCurrency, formatEggs, formatTrays } from '../../../client/src/lib/format.js';
+import { periodLongName, periodName, periodShortName } from '../../../client/src/lib/labels.js';
+import { allTimeProfit, changeFor, changeText, periodEntries, periodSummary, unpaidSummary } from '../../../client/src/lib/summary.js';
+import { firstPeriodValue, periodSeries, windowCount } from '../../../client/src/lib/series.js';
+import { EGG_SIZES, expenseTotal, isPaid } from '../../../client/src/lib/catalog.js';
+import { breakdown } from '../../../client/src/lib/rows.js';
 
 const ORDER = ['signIn', 'shell', 'overview', 'chart', 'addSale', 'addOther', 'activity', 'details', 'signOut'];
 
@@ -395,6 +398,189 @@ const sections = {
     await page.setNetwork({});
     check('and the pill goes once it lands', await until(`!document.body.innerText.includes('Updating…')`, 8000));
     await page.mouseAway();
+  },
+
+  // The rest of the Overview: the profit chart (bars, selecting, keys, the
+  // table, the mouse popover), the details list, the two breakdowns, the
+  // empty ledger and the two-column layout. Expected figures come from the
+  // lib functions the client uses, as in `overview`. Starts on Month with
+  // the current month selected, which is where `overview` leaves the app.
+  async chart() {
+    const L = await ledger();
+    const month = today.slice(0, 7);
+    const first = firstPeriodValue(L, 'monthly', month);
+    const count = windowCount('monthly', month, first);
+    const BARS = 'button[data-period]';
+    const PRESSED = `${BARS}[aria-pressed="true"]`;
+    const bar = (period) => `${BARS}[data-period="${period}"]`;
+    const bars = () => page.evaluate(`[...document.querySelectorAll(${JSON.stringify(BARS)})].map((el) => el.dataset.period)`);
+    const pressed = () => page.evaluate(`document.querySelector(${JSON.stringify(PRESSED)})?.dataset.period ?? null`);
+    const focused = () => page.evaluate(`document.activeElement?.dataset?.period ?? null`);
+    const focusPressed = () => page.evaluate(`document.querySelector(${JSON.stringify(PRESSED)})?.focus()`);
+    // How a bar is read out: "November 2026: profit ₱12,300.00", or "loss"
+    // below zero. The sign is judged in centavos, as formatCurrency rounds.
+    const barName = (g, p) => `${periodLongName(g, p.value)}: ${Math.round(p.net * 100) < 0 ? `loss ${formatCurrency(-p.net)}` : `profit ${formatCurrency(p.net)}`}`;
+    const hero = '.hero-amount';
+
+    check('the profit chart is drawn', await exists('svg.profit-chart'));
+    const shown = await bars();
+    check(`the chart has one bar per month in its window (${count})`, shown.length === count, `${shown.length} bars: ${shown.join(' ')}`);
+    const series = periodSeries(L.sales, L.expenses, 'monthly', month, count);
+    const pressedName = await page.evaluate(`document.querySelector(${JSON.stringify(PRESSED)})?.getAttribute('aria-label') ?? null`);
+    check('the pressed bar is the current month', (await pressed()) === month, String(await pressed()));
+    check('the pressed bar is named with its profit or loss', pressedName === barName('monthly', series[series.length - 1]), `${pressedName} vs ${barName('monthly', series[series.length - 1])}`);
+    const tabStops = await page.evaluate(`[...document.querySelectorAll(${JSON.stringify(BARS)})].filter((el) => el.tabIndex === 0).map((el) => el.dataset.period)`);
+    check('only the pressed bar is a tab stop', tabStops.length === 1 && tabStops[0] === month, tabStops.join(' '));
+    await page.mouseAway();
+    await page.evaluate(`document.querySelector('article.profit-card')?.scrollIntoView({ block: 'center', behavior: 'instant' })`);
+    await page.sleep(300); // the compact title bar fades in as the page scrolls
+    await shot('09-chart');
+
+    // Tapping a bar selects its period, and the card above follows.
+    const firstBar = shown[0];
+    await page.click(bar(firstBar));
+    await page.sleep(400);
+    check('tapping the first bar names its month on the card', (await text('.balance-period')) === periodName('monthly', firstBar, today), await text('.balance-period'));
+    const firstNet = formatCurrency(periodSummary(L, 'monthly', firstBar).net);
+    check("and the hero shows that month's net", (await text(hero)).includes(firstNet), `${await text(hero)} vs ${firstNet}`);
+    const prevDisabled = await page.evaluate(`document.querySelector('button[aria-label="Previous period"]')?.disabled ?? null`);
+    check(`Previous period is ${firstBar === first ? 'disabled at the first month with entries' : 'enabled before it'}`, prevDisabled === (firstBar === first), String(prevDisabled));
+
+    // The keys move the selection, and focus goes with it.
+    await focusPressed();
+    await page.press('ArrowRight');
+    await page.sleep(300);
+    const next = stepPeriod('monthly', firstBar, 1);
+    check('ArrowRight presses the next month', (await pressed()) === next, String(await pressed()));
+    check('and focus follows it', (await focused()) === next, String(await focused()));
+    await page.press('End');
+    await page.sleep(300);
+    check('End presses the current month again', (await pressed()) === month, String(await pressed()));
+    check('and focus follows it there', (await focused()) === month, String(await focused()));
+
+    // Day: a week of bars; Home jumps to the first day with entries.
+    await page.click({ text: 'Day' });
+    await page.sleep(400);
+    const days = await bars();
+    check('Day shows 7 bars', days.length === 7, `${days.length} bars`);
+    const firstDay = firstPeriodValue(L, 'daily', today);
+    await focusPressed();
+    await page.press('Home');
+    await page.sleep(400);
+    check('Home presses the first day with entries', (await pressed()) === firstDay, `${await pressed()} vs ${firstDay}`);
+    check('and focus follows it', (await focused()) === firstDay, String(await focused()));
+
+    // The table holds the same periods, newest first.
+    const inWindow = await bars();
+    const selectedDay = await pressed();
+    await page.click({ text: 'Table' });
+    await page.sleep(300);
+    // No-break spaces read as plain ones: the table holds each day number
+    // to its month with one, so a long week only wraps at its dash.
+    const rows = await page.evaluate(`[...document.querySelectorAll('table.profit-table tbody tr')].map((tr) => tr.querySelector('th').textContent.replace(/’/g, "'").replace(/\\u00a0/g, ' ').trim())`);
+    const periods = rows.map((row) => row.replace(/\s*\(selected\)$/, ''));
+    const expectedRows = [...inWindow].reverse().map((value) => periodShortName('daily', value));
+    check('Table shows a row per bar, newest first', JSON.stringify(periods) === JSON.stringify(expectedRows), `${periods.join(' | ')} vs ${expectedRows.join(' | ')}`);
+    const marked = rows.filter((row) => row.endsWith('(selected)'));
+    check('the selected row says so', marked.length === 1 && marked[0].startsWith(periodShortName('daily', selectedDay)), marked.join(' | '));
+    check('the chart is gone while the table shows', !(await exists('svg.profit-chart')));
+    await shot('10-chart-table');
+    await page.click({ text: 'Chart' });
+    await page.sleep(300);
+    check('Chart brings the bars back', await exists('svg.profit-chart'));
+
+    // A mouse resting on a bar opens its popover; leaving closes it.
+    const hovered = inWindow[inWindow.length - 1];
+    await page.hover(bar(hovered));
+    check('hovering a bar with the mouse opens its popover', await until(`!!document.querySelector('.chart-popover')`, 2000));
+    check('the popover names the period', (await text('.chart-popover')).includes(periodShortName('daily', hovered)), `${await text('.chart-popover')} vs ${periodShortName('daily', hovered)}`);
+    // A moment to paint: captured straight after the check, the image can
+    // still show the frame from before the popover opened.
+    await page.sleep(200);
+    await shot('11-chart-popover');
+    await page.mouseAway();
+    check('and it closes when the mouse leaves', await until(`!document.querySelector('.chart-popover')`, 2000));
+
+    // Details, for the current month.
+    await page.click({ text: 'Month' });
+    await page.sleep(400);
+    const s = periodSummary(L, 'monthly', month);
+    const detail = (label) => page.evaluate(`(() => {
+      const row = [...document.querySelectorAll('section.details li')].find((li) => li.querySelector('.list-row-label')?.textContent.trim() === ${JSON.stringify(label)});
+      if (!row) return null;
+      return { value: row.querySelector('.list-row-value')?.textContent.trim() ?? null, sub: row.querySelector('.list-row-sub')?.textContent.trim() ?? null };
+    })()`);
+    const eggs = await detail('Eggs sold');
+    const eggsValue = s.eggsSold ? formatEggs(s.eggsSold) : '—';
+    const eggsSub = s.eggsSold ? formatTrays(s.eggsSold) : null;
+    check('Eggs sold shows the month\'s eggs, with trays under it', eggs?.value === eggsValue && eggs?.sub === eggsSub, `${JSON.stringify(eggs)} vs ${eggsValue} / ${eggsSub}`);
+    const allTime = await detail('All-time profit');
+    const allTimeValue = formatCurrency(allTimeProfit(L.sales, L.expenses));
+    check('All-time profit shows the whole ledger\'s profit', allTime?.value === allTimeValue, `${JSON.stringify(allTime)} vs ${allTimeValue}`);
+
+    // The breakdowns, for last month: a whole month always sits inside the
+    // mock's 60 days, so both lists have several rows to put in order.
+    const lastMonth = stepPeriod('monthly', month, -1);
+    await page.click(bar(lastMonth));
+    await page.sleep(400);
+    const inLast = periodEntries(L, 'monthly', lastMonth);
+    // Only categories with something in them get a row.
+    const sizes = breakdown(inLast.sales.filter(isPaid), (sale) => sale.eggSize, (sale) => sale.quantity, EGG_SIZES).filter((row) => row.value > 0);
+    const costs = breakdown(inLast.expenses, (expense) => expense.item, expenseTotal).filter((row) => row.value > 0);
+    const listRows = (title) => page.evaluate(`(() => {
+      const section = [...document.querySelectorAll('section')].find((el) => el.querySelector('h2')?.textContent.trim() === ${JSON.stringify(title)});
+      if (!section) return null;
+      return [...section.querySelectorAll('li')].map((li) => ({ name: li.querySelector('.breakdown-name')?.textContent.trim() ?? null, value: li.querySelector('.breakdown-value')?.textContent.trim() ?? null }));
+    })()`);
+    const sizeRows = (await listRows('Sales by size')) ?? [];
+    const sizeOrder = sizeRows.map((row) => EGG_SIZES.indexOf(row.name));
+    check(
+      `the ${sizes.length} size rows follow the size order`,
+      JSON.stringify(sizeRows) === JSON.stringify(sizes.map((row) => ({ name: row.name, value: formatEggs(row.value) }))) && sizeOrder.every((n, i) => n >= 0 && (i === 0 || n > sizeOrder[i - 1])),
+      sizeRows.map((row) => `${row.name} ${row.value}`).join(' | '),
+    );
+    const costRows = (await listRows('Costs by category')) ?? [];
+    const amounts = costRows.map((row) => Number((row.value ?? '').replace(/[^\d.]/g, '')));
+    check(
+      `the ${costs.length} cost rows run largest first`,
+      JSON.stringify(costRows) === JSON.stringify(costs.map((row) => ({ name: row.name, value: formatCurrency(row.value) }))) && amounts.every((n, i) => i === 0 || n <= amounts[i - 1]),
+      costRows.map((row) => `${row.name} ${row.value}`).join(' | '),
+    );
+    await page.mouseAway();
+    await page.evaluate(`document.querySelector('section.details')?.scrollIntoView({ block: 'start', behavior: 'instant' })`);
+    await page.sleep(300);
+    await shot('12-details-breakdowns');
+
+    // An empty ledger: zero, "No entries yet" on the card and the chart, one bar.
+    await withMock({ port: 3001, days: 0 }, async () => {
+      check('an empty ledger shows ₱0.00', (await text(hero)).includes('₱0.00'), await text(hero));
+      check('the card reads No entries yet', (await text('.balance-card')).includes('No entries yet'), await text('.balance-card'));
+      check('the chart reads No entries yet', (await text('article.profit-card')).includes('No entries yet'), await text('article.profit-card'));
+      const emptyBars = await bars();
+      check('the empty chart has one bar, the current month', emptyBars.length === 1 && emptyBars[0] === month, emptyBars.join(' '));
+      const actions = await page.evaluate(`document.querySelectorAll('.quick-action').length`);
+      check('the four quick actions stay', actions === 4, String(actions));
+      await page.mouseAway();
+      await shot('13-overview-empty');
+    });
+
+    // Wide screens: two columns, with the details beside the card.
+    await page.setViewport(1280, 800);
+    await page.sleep(300);
+    const wide = await page.evaluate(`(() => {
+      const details = document.querySelector('section.details')?.getBoundingClientRect();
+      const card = document.querySelector('.balance-card')?.getBoundingClientRect();
+      const main = document.querySelector('main')?.getBoundingClientRect();
+      return details && card && main ? { detailsLeft: Math.round(details.left), cardRight: Math.round(card.right), mainWidth: Math.round(main.width) } : null;
+    })()`);
+    check('at 1280px the details sit beside the balance card', !!wide && wide.detailsLeft >= wide.cardRight, JSON.stringify(wide));
+    // The columns split even inside the phone-width column, so the width
+    // is checked too: a breakpoint-order slip once kept it at 640px.
+    check('and the Overview widens to 1040px for them', wide?.mainWidth === 1040, JSON.stringify(wide));
+    await page.mouseAway();
+    await shot('14-overview-wide');
+    await page.setViewport(390, 844);
+    await page.sleep(300);
   },
 
   // Log out and back in. Watches every frame for the page growing wider than

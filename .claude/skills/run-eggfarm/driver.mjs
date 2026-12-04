@@ -11,6 +11,7 @@
 //
 // Options: --out DIR (screenshots; default <tmp>/eggfarm-run)  --app URL (default http://localhost:3000)
 //          --no-mock  --latency MS  --width 390  --height 844
+//          --days N (how many days of sample data the mock holds; default 60, 0 = an empty ledger)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -44,7 +45,7 @@ function splitFirst(str) {
   return [str.slice(0, i), str.slice(i).trim()];
 }
 
-const mock = argv.includes('--no-mock') ? null : await startMockApi({ latency: Number(flag('latency', 0)) });
+const mock = argv.includes('--no-mock') ? null : await startMockApi({ latency: Number(flag('latency', 0)), days: Number(flag('days', 60)) });
 const page = await launch({ width: Number(flag('width', 390)), height: Number(flag('height', 844)) });
 if (mock) console.log(`mock API ${mock.url} · ${mock.counts.sales} sales · screenshots → ${outDir}`);
 
@@ -66,6 +67,8 @@ const commands = {
   'mouse-away': async () => page.mouseAway(),
   'wait-for': async (rest) => page.waitFor(rest.startsWith('text=') ? { text: rest.slice(5) } : rest),
   click: async (rest) => page.click(target(rest)),
+  // Rests the mouse on an element without clicking (a desktop hover).
+  hover: async (rest) => page.hover(target(rest)),
   type: async (rest) => { const [selector, text] = splitFirst(rest); await page.type(selector, text); },
   'type-nth': async (rest) => {
     const [selector, more] = splitFirst(rest);

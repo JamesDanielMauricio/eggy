@@ -1,10 +1,17 @@
 import { BalanceCard } from '../components/BalanceCard';
+import { BreakdownList } from '../components/BreakdownList';
 import { LargeTitle } from '../components/LargeTitle';
+import { InsetList, ListRow } from '../components/ListGroup';
+import { ProfitChart } from '../components/ProfitChart';
 import { QuickActions } from '../components/QuickActions';
 import { Segmented } from '../components/Segmented';
-import { periodName } from '../lib/labels';
-import { getPeriodDefaultValue } from '../lib/periods';
-import { changeFor, changeText, periodSummary, unpaidSummary } from '../lib/summary';
+import { EGG_SIZES, expenseTotal, isPaid } from '../lib/catalog';
+import { formatCount, formatCurrency, formatEggs, formatTrays } from '../lib/format';
+import { periodName, periodPhrase } from '../lib/labels';
+import { getPeriodDefaultValue, periodValueOf, stepPeriod } from '../lib/periods';
+import { breakdown } from '../lib/rows';
+import { firstPeriodValue, nextWindowEnd, periodSeries, windowCount } from '../lib/series';
+import { allTimeProfit, changeFor, changeText, periodEntries, periodSummary, unpaidSummary } from '../lib/summary';
 
 const PERIODS = [
   { value: 'daily', label: 'Day' },
@@ -13,15 +20,26 @@ const PERIODS = [
   { value: 'yearly', label: 'Year' },
 ];
 
-// The first tab. So far: the title, the period control that scopes the
-// screen, the balance card and the quick actions. `notice` is the "Updating…"
-// pill or the refresh banner, which AppShell decides on because they're about
-// the whole ledger.
+// The first tab: the title, the period control that scopes everything under
+// it, the balance card, the quick actions, the profit chart, the period's
+// details and its two breakdowns. On wide screens (1100px and up) it splits
+// into two columns. `notice` is the "Updating…" pill or the refresh banner,
+// which AppShell decides on because they're about the whole ledger.
 export function Overview({ ledger, today, state, onStateChange, onAdd, onShowUnpaid, account, notice }) {
-  const { granularity, selected } = state;
+  const { granularity, selected, windowEnd, view } = state;
   const summary = periodSummary(ledger, granularity, selected);
   const change = changeText(changeFor(ledger, granularity, selected, today));
   const emptyLedger = ledger.sales.length + ledger.expenses.length + ledger.harvests.length === 0;
+  const unpaid = unpaidSummary(ledger.sales);
+
+  // The chart's window: up to a full window of periods ending at windowEnd,
+  // but never reaching back before the first period with entries. The
+  // selected period counts as a first too, so it's always drawn (it can sit
+  // before the first entry once entries are deleted).
+  const current = periodValueOf(today, granularity);
+  const firstWithEntries = firstPeriodValue(ledger, granularity, current);
+  const firstValue = firstWithEntries === null || selected < firstWithEntries ? selected : firstWithEntries;
+  const series = periodSeries(ledger.sales, ledger.expenses, granularity, windowEnd, windowCount(granularity, windowEnd, firstValue));
 
   // Picking a period always lands on the current one (today, this week...),
   // never on whichever one was selected before.
@@ -30,24 +48,88 @@ export function Overview({ ledger, today, state, onStateChange, onAdd, onShowUnp
     onStateChange({ ...state, granularity: next, selected: now, windowEnd: now });
   }
 
+  // Selecting a period anywhere (a bar, ‹ ›, the keys) slides the window
+  // only as far as it takes to bring that period into view.
+  function select(value) {
+    onStateChange({ ...state, selected: value, windowEnd: nextWindowEnd(granularity, windowEnd, value, firstValue, current) });
+  }
+
+  const entries = periodEntries(ledger, granularity, selected);
+  const phrase = periodPhrase(granularity, selected, today);
+  // Only categories with something in them get a row. Sizes keep their
+  // natural order (smallest first); costs go largest first.
+  const sizeRows = breakdown(entries.sales.filter(isPaid), (sale) => sale.eggSize, (sale) => sale.quantity, EGG_SIZES)
+    .filter((row) => row.value > 0)
+    .map((row) => ({ name: row.name, valueText: formatEggs(row.value), share: row.share }));
+  const costRows = breakdown(entries.expenses, (expense) => expense.item, expenseTotal)
+    .filter((row) => row.value > 0)
+    .map((row) => ({ name: row.name, valueText: formatCurrency(row.value), share: row.share, item: row.name }));
+
   return (
     <>
       <LargeTitle title="Overview" trailing={account} below={notice} />
       <div className="mt-4">
         <Segmented name="granularity" label="Period" size="sm" options={PERIODS} value={granularity} onChange={changeGranularity} />
       </div>
-      <div className="mt-6">
-        <BalanceCard
-          periodName={periodName(granularity, selected, today)}
-          net={summary.net}
-          change={change}
-          revenue={summary.revenue}
-          costs={summary.costs}
-          emptyLedger={emptyLedger}
-        />
-      </div>
-      <div className="mt-6">
-        <QuickActions unpaidCount={unpaidSummary(ledger.sales).count} onAdd={onAdd} onUnpaid={onShowUnpaid} />
+      {/* One column on phones; side by side from 1100px (68.75rem, see
+          AppShell), with the money and the chart on the left and the
+          period's detail on the right. */}
+      <div className="mt-6 grid gap-6 min-[68.75rem]:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-6">
+          <BalanceCard
+            periodName={periodName(granularity, selected, today)}
+            net={summary.net}
+            change={change}
+            revenue={summary.revenue}
+            costs={summary.costs}
+            emptyLedger={emptyLedger}
+          />
+          <QuickActions unpaidCount={unpaid.count} onAdd={onAdd} onUnpaid={onShowUnpaid} />
+          <ProfitChart
+            granularity={granularity}
+            series={series}
+            selected={selected}
+            onSelect={select}
+            canPrev={!emptyLedger && selected > firstValue}
+            canNext={selected < current}
+            onPrev={() => select(stepPeriod(granularity, selected, -1))}
+            onNext={() => select(stepPeriod(granularity, selected, 1))}
+            onFirst={() => select(firstValue)}
+            onLast={() => select(current)}
+            view={view}
+            onToggleView={() => onStateChange({ ...state, view: view === 'chart' ? 'table' : 'chart' })}
+            empty={emptyLedger}
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-6">
+          <section className="details">
+            <h2 className="text-title3">Details</h2>
+            <div className="mt-2">
+              <InsetList>
+                <ListRow label="Eggs sold" value={summary.eggsSold ? formatEggs(summary.eggsSold) : null} sub={formatTrays(summary.eggsSold)} />
+                <ListRow label="Average price per egg" value={summary.avgPricePerEgg === null ? null : formatCurrency(summary.avgPricePerEgg)} />
+                <ListRow
+                  label="Average harvest"
+                  value={summary.avgHarvest === null ? null : formatEggs(summary.avgHarvest)}
+                  sub={`${formatCount(summary.avgRejected)} rejected`}
+                />
+                {/* All-time, not this period's: utang is owed until it's
+                    paid. Orange, the colour unpaid amounts wear everywhere.
+                    Always a button (so always a function, even before the
+                    shell hands it somewhere to go). */}
+                <ListRow
+                  label="Unpaid (utang)"
+                  value={unpaid.count ? <span className="text-pending">{formatCurrency(unpaid.total)}</span> : null}
+                  sub={`${unpaid.count} ${unpaid.count === 1 ? 'sale' : 'sales'}`}
+                  onClick={() => onShowUnpaid?.()}
+                />
+                <ListRow label="All-time profit" value={emptyLedger ? null : formatCurrency(allTimeProfit(ledger.sales, ledger.expenses))} />
+              </InsetList>
+            </div>
+          </section>
+          <BreakdownList title="Sales by size" rows={sizeRows} tone="profit" emptyText={`No sales ${phrase}`} />
+          <BreakdownList title="Costs by category" rows={costRows} tone="costs" emptyText={`No costs ${phrase}`} />
+        </div>
       </div>
     </>
   );

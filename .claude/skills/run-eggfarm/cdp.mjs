@@ -272,6 +272,15 @@ export async function launch({ width = 390, height = 844, dpr = 2, mobile = true
         await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
       }
     },
+    // Moves the mouse onto the element's centre without pressing, the way a
+    // desktop mouse rests on something. Hover styles and pointer handlers
+    // fire with pointerType "mouse", as they would for a real mouse (the
+    // chart's popover only opens for one). Waits for the target to settle
+    // first, like click.
+    async hover(what, timeout = 5000) {
+      const { x, y } = await settledCentre(what, timeout, 'hover');
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+    },
     // Presses the mouse at the element's centre, moves it by (dx, dy) in small
     // steps and releases, the way a finger drags a sheet's grabber. The steps
     // matter: motion starts a drag only after a few pixels of travel, and

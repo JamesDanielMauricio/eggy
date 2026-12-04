@@ -128,11 +128,17 @@ export function AppShell({ username, onLogout, initialLedger }) {
     notice = <UpdatingPill />;
   }
 
-  // The screens are only titles for now; they take the ledger and their
-  // state already, so building them out doesn't change this wiring.
+  // A centred 640px column from 768px up. From 1100px the Overview widens to
+  // 1040px for its two columns; Activity stays narrow, because a list reads
+  // best that way. The 1100px is written as 68.75rem (the same width at the
+  // default text size) because Tailwind can only order breakpoints that use
+  // one unit: a px one came out before md's 48rem, and md's cap won.
   return (
     <ToastProvider>
-      <main className="mx-auto w-full px-4 md:max-w-[640px]" style={{ paddingBottom: TAB_BAR_CLEARANCE }}>
+      <main
+        className={`mx-auto w-full px-4 md:max-w-[640px] ${tab === 'overview' ? 'min-[68.75rem]:max-w-[1040px]' : ''}`}
+        style={{ paddingBottom: TAB_BAR_CLEARANCE }}
+      >
         {tab === 'overview' ? (
           <Overview
             ledger={ledger}
