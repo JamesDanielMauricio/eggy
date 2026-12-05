@@ -49,6 +49,7 @@ export function useSheet() {
 // sheet stays open; false lets the sheet handle the press as usual.
 export function Sheet({ open, onClose, title, leading, trailing, dirty = false, discardTitle, busy = false, fitContent = false, onBack, children }) {
   const dialogRef = useRef(null);
+  const titleRef = useRef(null);
   const titleId = useId();
   const wide = useMediaQuery('(min-width: 768px)');
   const visibleHeight = useVisibleHeight(open);
@@ -93,6 +94,13 @@ export function Sheet({ open, onClose, title, leading, trailing, dirty = false, 
       opener.current = document.activeElement;
       pressInPanel.current = false;
       if (!dialog.open) dialog.showModal();
+      // Focus starts on the title, not on a button. showModal() puts it on
+      // the first button (Cancel, or Done or Save), and on a phone, where a
+      // tap gives the button that opened the sheet no focus of its own, the
+      // browser then draws the keyboard ring around that button, as if it
+      // had been pressed. The title is also where a screen reader should
+      // start, and the first Tab from it reaches the top bar's buttons.
+      titleRef.current?.focus({ preventScroll: true });
       setShown(true);
       // sheet-dimmed darkens the strip beside the page that the dim can't
       // cover (see index.css). It comes off as the dim starts to fade, below,
@@ -195,11 +203,13 @@ export function Sheet({ open, onClose, title, leading, trailing, dirty = false, 
       // stays true, the page behind stays locked (sheet-open), and toasts
       // stay in this sheet (`shown`). Closing sent focus out to the button
       // that opened the sheet, and opening again doesn't bring it back to
-      // where the owner was, so it's put back on that control. (The content
-      // keeps its scroll position by itself.)
+      // where the owner was, so it's put back on that control, or on the
+      // title, where a sheet's focus starts, when that control has gone.
+      // (The content keeps its scroll position by itself.)
       const dialog = dialogRef.current;
       dialog.showModal();
       if (focused?.isConnected && dialog.contains(focused)) focused.focus({ preventScroll: true });
+      else titleRef.current?.focus({ preventScroll: true });
       return;
     }
     // Otherwise the close stands: tell the parent, so its `open` state
@@ -265,6 +275,7 @@ export function Sheet({ open, onClose, title, leading, trailing, dirty = false, 
               fitContent={fitContent}
               visibleHeight={visibleHeight}
               titleId={titleId}
+              titleRef={titleRef}
               title={title}
               leading={leading}
               trailing={trailing}
@@ -295,7 +306,7 @@ export function Sheet({ open, onClose, title, leading, trailing, dirty = false, 
 // The dimmed backdrop and the panel. A component of its own so it can ask
 // whether it's on its way out (useIsPresent): a leaving panel is made inert,
 // so a second tap during its exit can't press anything in it.
-function SheetLayer({ wide, fitContent, visibleHeight, titleId, title, leading, trailing, onPanelPointerDown, onDragEnd, children }) {
+function SheetLayer({ wide, fitContent, visibleHeight, titleId, titleRef, title, leading, trailing, onPanelPointerDown, onDragEnd, children }) {
   const present = useIsPresent();
   const reduce = useReducedMotion();
   const dragControls = useDragControls();
@@ -364,7 +375,7 @@ function SheetLayer({ wide, fitContent, visibleHeight, titleId, title, leading, 
           <div className="sheet-grabber mx-auto mt-[5px] h-[5px] w-9 rounded-full bg-label-3" aria-hidden="true" />
           <div className="grid min-h-11 grid-cols-[minmax(max-content,1fr)_minmax(0,max-content)_minmax(max-content,1fr)] items-center gap-2 px-4 @max-[18rem]:grid-cols-2">
             <div className="justify-self-start">{leading}</div>
-            <h2 id={titleId} className="truncate text-center text-headline @max-[18rem]:col-span-2 @max-[18rem]:row-start-2">{title}</h2>
+            <h2 id={titleId} ref={titleRef} tabIndex={-1} className="dialog-title truncate text-center text-headline @max-[18rem]:col-span-2 @max-[18rem]:row-start-2">{title}</h2>
             <div className="justify-self-end @max-[18rem]:col-start-2 @max-[18rem]:row-start-1">{trailing}</div>
           </div>
         </div>

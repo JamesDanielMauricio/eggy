@@ -40,7 +40,7 @@ export function AddSheet({ open, initialKind, ledger, actions, today, onClose })
   const [kind, setKind] = useState(initialKind ?? 'sale');
   // How many times the sheet has opened. The forms are keyed on it, so
   // every opening builds them afresh: empty fields, and starting values (the
-  // last size and price) worked out from the ledger as it is now. Without
+  // last size or item) worked out from the ledger as it is now. Without
   // it, a sheet reopened before its closing slide finished would come back
   // holding the old input.
   const [openCount, setOpenCount] = useState(0);

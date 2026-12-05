@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Banner } from '../components/Banner';
 import { DateRow, FormSection, MoneyRow, NoteRow, NumberRow, Stepper, SwitchRow } from '../components/FormFields';
 import { Segmented } from '../components/Segmented';
-import { lastPerTray, lastSaleDefaults } from '../lib/carryOver';
+import { lastSaleDefaults } from '../lib/carryOver';
 import { EGG_SIZES, SIZE_SHORT, trayPcsToTotal } from '../lib/catalog';
 import { formatEggs } from '../lib/format';
 import { TRAY_SIZE } from '../lib/salePricing';
@@ -17,8 +17,8 @@ const UTANG_NOTE = 'Saved as utang. It counts as revenue once you mark it paid.'
 
 // A sale: size, trays and loose pcs, the three linked prices, paid or
 // utang, the date and a note. New, or (given `sale`) an edit of that sale.
-// A new sale starts from the last one saved: its size, and that size's last
-// per-tray price, so a typical sale is the quantity and Save.
+// A new sale starts on the last sale's size, with the price fields empty:
+// each sale's price is typed.
 //
 // Its Save button lives in the sheet's top bar, outside this <form>, and
 // reaches it through the form's `id`. `onSubmit(payload)` returns a
@@ -35,7 +35,6 @@ export function SaleForm({ id, sale, sales, today, onSubmit, onDirtyChange, onSa
       paid: sale ? sale.status !== 'pending' : true,
       date: sale?.date ?? today,
       note: sale?.description ?? '',
-      price: sale ? undefined : { basis: 'perTray', amount: lastPerTray(sales, eggSize) },
     };
   });
   const [eggSize, setEggSize] = useState(start.eggSize);
@@ -44,9 +43,6 @@ export function SaleForm({ id, sale, sales, today, onSubmit, onDirtyChange, onSa
   const [paid, setPaid] = useState(start.paid);
   const [date, setDate] = useState(start.date);
   const [note, setNote] = useState(start.note);
-  // Whether the owner has typed a price. Until they have, a new sale's price
-  // follows the size (see changeSize).
-  const [priceTouched, setPriceTouched] = useState(false);
   const traysRef = useRef(null);
   const perTrayRef = useRef(null);
   const totalRef = useRef(null);
@@ -55,28 +51,13 @@ export function SaleForm({ id, sale, sales, today, onSubmit, onDirtyChange, onSa
   // Blank counts as 0, so "3 trays" needs no "0 pcs". null means a field
   // holds something that isn't a whole number.
   const quantity = trayPcsToTotal(trays, pcs);
-  const pricing = useSalePricing(quantity ?? 0, sale, start.price);
+  const pricing = useSalePricing(quantity ?? 0, sale);
   // The prices as the form opened, for the dirty check.
   const [startPrices] = useState(() => ({ perEgg: pricing.perEgg, perTray: pricing.perTray, total: pricing.total }));
 
   const dirty = eggSize !== start.eggSize || trays !== start.trays || pcs !== start.pcs || paid !== start.paid
     || date !== start.date || note !== start.note || pricing.perEgg !== startPrices.perEgg
     || pricing.perTray !== startPrices.perTray || pricing.total !== startPrices.total;
-
-  // A new sale whose price the owner hasn't typed follows the size: that
-  // size's last per-tray price, or empty fields when it has never sold.
-  function changeSize(next) {
-    setEggSize(next);
-    if (sale || priceTouched) return;
-    const carried = lastPerTray(sales, next);
-    if (carried) pricing.changePerTray(carried);
-    else pricing.reset();
-  }
-
-  const typePrice = (change) => (amount) => {
-    setPriceTouched(true);
-    change(amount);
-  };
 
   // The first rule broken, in the order the fields appear.
   function findProblem() {
@@ -131,7 +112,7 @@ export function SaleForm({ id, sale, sales, today, onSubmit, onDirtyChange, onSa
           </div>
         )}
         <FormSection title="Size" bare>
-          <Segmented name="egg-size" label="Size" options={SIZE_OPTIONS} value={eggSize} onChange={changeSize} proportional />
+          <Segmented name="egg-size" label="Size" options={SIZE_OPTIONS} value={eggSize} onChange={setEggSize} proportional />
         </FormSection>
         <FormSection
           title="Quantity"
@@ -155,16 +136,16 @@ export function SaleForm({ id, sale, sales, today, onSubmit, onDirtyChange, onSa
           <MoneyRow
             label="Per tray"
             value={pricing.perTray}
-            onChange={typePrice(pricing.changePerTray)}
+            onChange={pricing.changePerTray}
             inputRef={perTrayRef}
             invalid={invalid('perTray')}
             describedBy={described('perTray')}
           />
-          <MoneyRow label="Per egg" value={pricing.perEgg} onChange={typePrice(pricing.changePerEgg)} />
+          <MoneyRow label="Per egg" value={pricing.perEgg} onChange={pricing.changePerEgg} />
           <MoneyRow
             label="Total"
             value={pricing.total}
-            onChange={typePrice(pricing.changeTotal)}
+            onChange={pricing.changeTotal}
             inputRef={totalRef}
             invalid={invalid('total')}
             describedBy={described('total')}

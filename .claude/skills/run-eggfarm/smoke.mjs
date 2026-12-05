@@ -14,7 +14,7 @@ import { launch } from './cdp.mjs';
 import { DEFAULT_DIST, startMockApi } from './mock-api.mjs';
 import { addDays, getPeriodDefaultValue, getTodayLocal, stepPeriod } from '../../../client/src/lib/periods.js';
 import { formatAmountInput, formatCurrency, formatEggs, formatShortDate, formatSigned, formatTrays } from '../../../client/src/lib/format.js';
-import { lastExpenseDefaults, lastPerItem, lastPerTray, lastSaleDefaults } from '../../../client/src/lib/carryOver.js';
+import { lastExpenseDefaults, lastSaleDefaults } from '../../../client/src/lib/carryOver.js';
 import { salePrices } from '../../../client/src/lib/salePricing.js';
 import { periodLongName, periodName, periodShortName } from '../../../client/src/lib/labels.js';
 import { allTimeProfit, changeFor, changeText, periodEntries, periodSummary, unpaidSummary } from '../../../client/src/lib/summary.js';
@@ -99,6 +99,8 @@ const SHEET = 'dialog.sheet[open]';
 // Compared like norm(), so "Couldn't load the ledger" matches the page's "Couldn’t".
 const heading = (title) => `(document.querySelector('h1')?.textContent ?? '').replace(/’/g, "'").trim() === ${JSON.stringify(title)}`;
 const noDialogOpen = `!document.querySelector('dialog[open]')`;
+// What has focus: its tag, its text, and the outline drawn around it.
+const FOCUSED = `(() => { const el = document.activeElement; return { tag: el?.tagName ?? null, text: el?.textContent.trim() ?? null, ring: el ? getComputedStyle(el).outlineStyle : null }; })()`;
 // Visible and on top: nothing (such as a sheet that never closed) sits over
 // the middle of the bar.
 const tabBarUsable = () => page.evaluate(`(() => {
@@ -358,14 +360,12 @@ const sections = {
 
     await openAccountSheet();
     check('the Account button opens the account sheet', norm(await page.evaluate(`document.querySelector(${JSON.stringify(SHEET)})?.textContent`)).includes('Signed in as demo'));
-    // A dialog opens with focus on its first control. That's Done in the top
-    // bar, rather than Log out, so a keyboard doesn't land on the way out,
-    // and a screen reader finds a control that closes the sheet.
-    const accountFocus = await page.evaluate(`(() => {
-      const el = document.activeElement;
-      return { text: el?.textContent.trim() ?? null, topBar: !!el?.closest(${JSON.stringify(SHEET)}) && !el.closest('.sheet-body') };
-    })()`);
-    check('the account sheet opens with focus on Done in its top bar, not on Log out', accountFocus.text === 'Done' && accountFocus.topBar, JSON.stringify(accountFocus));
+    // A sheet opens with focus on its title, not on a button. On a phone a
+    // tap gives the button that opened the sheet no focus, so a button
+    // focused as the sheet opened drew the keyboard ring and looked pressed.
+    // The title is also what a screen reader should read first.
+    const accountFocus = await page.evaluate(FOCUSED);
+    check('the account sheet opens with focus on its title, Account, not on a button', accountFocus.tag === 'H2' && accountFocus.text === 'Account' && accountFocus.ring === 'none', JSON.stringify(accountFocus));
     // The account sheet holds three things (the initial, who's signed in and
     // Log out), so its panel is only as tall as they are, instead of filling
     // 92% of the screen with blank space. All three must still be in view.
@@ -389,6 +389,10 @@ const sections = {
       `${fit.height}px of a ${fit.viewport}px screen, ${fit.inView} of 3 items in view${fit.scrolls ? ', content scrolls' : ''}`,
     );
     await shot('04-account-sheet');
+    // From the title, the first Tab reaches Done, never Log out.
+    await page.press('Tab');
+    const firstTab = await page.evaluate(FOCUSED);
+    check('the first Tab from the title reaches Done, not Log out', firstTab.tag === 'BUTTON' && firstTab.text === 'Done', JSON.stringify(firstTab));
     await back();
     check('Back closes the sheet', await until(noDialogOpen));
     check('closing it with Back stays on the Overview', (await page.evaluate('location.hash')) === '' && (await text('h1')) === 'Overview');
@@ -1254,7 +1258,7 @@ const sections = {
   },
 
   // Recording a sale. The Add sheet opens on Sale with the last sale's size
-  // and per-tray price carried over; the quantity and the three prices stay
+  // and an empty price; the quantity and the three prices stay
   // linked; Save checks the form; and every way a save can go wrong keeps
   // what the owner typed: leaving with unsaved input (Review Focus 2), a
   // double tap (3), no signal (4), and leaving while a save is still running
@@ -1262,7 +1266,8 @@ const sections = {
   async addSale() {
     const L0 = await ledger();
     const size = lastSaleDefaults(L0.sales).eggSize;
-    const perTray = lastPerTray(L0.sales, size);
+    // The per-tray price typed for each sale that's saved.
+    const PRICE = '210';
     const FORM = '#sale-form';
     const SAVE = 'button[form="sale-form"]';
     const ALERT = `${SHEET} [role="alert"]`;
@@ -1287,15 +1292,12 @@ const sections = {
       await page.click('button[aria-label="Add entry"]');
       return sheetReady('New sale', 'the + button');
     }
-    // What a fresh sheet will carry over, from the ledger as it is now.
-    async function carried() {
-      const L = await ledger();
-      const s = lastSaleDefaults(L.sales).eggSize;
-      return { L, perTray: lastPerTray(L.sales, s) };
-    }
 
-    // Opening: Sale, the last sale's size, and that size's last price.
+    // Opening: Sale, the last sale's size, an empty price, and focus on the
+    // sheet's title, with no ring drawn.
     check('the + button opens the New sale sheet', await openSheet(), await text(`${SHEET} h2`));
+    const addFocus = await page.evaluate(FOCUSED);
+    check('it opens with focus on its title, New sale, not on Cancel or Save, and no ring is drawn', addFocus.tag === 'H2' && addFocus.text === 'New sale' && addFocus.ring === 'none', JSON.stringify(addFocus));
     check('it starts on Sale', await exists('input[name="entry-type"][value="sale"]:checked'));
     // A sheet scrolls on its own when its form is taller than the window,
     // with the scrollbar drawn on the sheet.
@@ -1304,7 +1306,11 @@ const sections = {
     const types = await segmentsOf('entry-type');
     check('the chosen type, Sale, is the one label drawn in semibold; the others are regular', choiceShows(types, 'sale'), segmentsDetail(types));
     check(`the size is the last sale's (${size})`, await exists(`${FORM} input[name="egg-size"][value="${size}"]:checked`));
-    check(`Per tray carries over that size's last price (${formatAmountInput(perTray)})`, (await valueOf('Per tray')) === formatAmountInput(perTray), await valueOf('Per tray'));
+    // The prices start empty: each sale's price is typed, never carried
+    // over from the last sale.
+    const priceFields = async () => ({ perTray: await valueOf('Per tray'), perEgg: await valueOf('Per egg'), total: await valueOf('Total') });
+    const startPrices = await priceFields();
+    check('Per tray, Per egg and Total all start empty', Object.values(startPrices).every((v) => v === ''), JSON.stringify(startPrices));
     const saleHint = await page.evaluate(`document.querySelector(${JSON.stringify(field('Note'))})?.placeholder`);
     check('the sale\'s note hints at the customer', saleHint === 'Customer or note', saleHint);
     const fit = await page.evaluate(`(() => {
@@ -1363,9 +1369,10 @@ const sections = {
     await page.type(field('Trays'), '10');
     await page.type(field('Loose pcs'), '5');
     check('10 trays and 5 pcs read = 305 eggs', (await text(`${FORM} .qty-total`)) === '= 305 eggs', await text(`${FORM} .qty-total`));
-    const total305 = (Number(perTray) * 305 / 30).toFixed(2);
-    check(`Total follows the carried-over price (${formatAmountInput(total305)})`, (await valueOf('Total')) === formatAmountInput(total305), await valueOf('Total'));
-    const other = EGG_SIZES.find((s) => s !== size && lastPerTray(L0.sales, s) !== '');
+    check('with no price typed, Total stays empty', (await valueOf('Total')) === '', await valueOf('Total'));
+    // A size that has sold before, so choosing it could have filled in its
+    // last price.
+    const other = EGG_SIZES.find((s) => s !== size && L0.sales.some((sale) => sale.eggSize === s)) ?? EGG_SIZES.find((s) => s !== size);
     const sizesBefore = await segmentsOf('egg-size', FORM);
     await page.click(sizeSegment(other));
     const sizesAfter = await segmentsOf('egg-size', FORM);
@@ -1374,8 +1381,11 @@ const sections = {
       choiceShows(sizesAfter, other) && unmoved(sizesBefore, sizesAfter),
       `${segmentsDetail(sizesBefore)} → ${segmentsDetail(sizesAfter)}`,
     );
-    check(`choosing ${other} carries its last price over (${formatAmountInput(lastPerTray(L0.sales, other))})`, (await valueOf('Per tray')) === formatAmountInput(lastPerTray(L0.sales, other)), await valueOf('Per tray'));
+    const otherPrices = await priceFields();
+    check(`choosing ${other}, which has sold before, leaves the price empty`, Object.values(otherPrices).every((v) => v === ''), JSON.stringify(otherPrices));
     await page.type(field('Per tray'), '230');
+    const total305 = salePrices({ basis: 'perTray', amount: '230' }, 305).total;
+    check(`Total follows the typed price (${formatAmountInput(total305)})`, (await valueOf('Total')) === formatAmountInput(total305), await valueOf('Total'));
     const third = EGG_SIZES.find((s) => s !== size && s !== other);
     // With 200% text the sizes wrap onto more than one row, and a new choice
     // still moves none of them.
@@ -1466,9 +1476,13 @@ const sections = {
     check('and the app stays where it was', (await page.evaluate('location.hash')) === '', `hash "${await page.evaluate('location.hash')}"`);
     await page.press('Escape');
     check('Escape asks again', await until(`${CONFIRM_TITLE} === 'Discard this sale?'`), String(await page.evaluate(CONFIRM_TITLE)));
-    // Opened from the keyboard, so focus on Keep editing shows the ring. It
-    // is drawn inside the button, following its rounded outer corner, so it
-    // never stands past the dialog's edge.
+    // The question opens with focus on its title too, not on either answer.
+    const askFocus = await page.evaluate(FOCUSED);
+    check('the question opens with focus on its title, not on Keep editing or Discard', askFocus.tag === 'H2' && askFocus.text === 'Discard this sale?' && askFocus.ring === 'none', JSON.stringify(askFocus));
+    // The first Tab reaches Keep editing, the safe answer, and shows the
+    // ring. It is drawn inside the button, following its rounded outer
+    // corner, so it never stands past the dialog's edge.
+    await page.press('Tab');
     const ring = await page.evaluate(`(() => {
       const button = document.activeElement;
       const style = getComputedStyle(button);
@@ -1496,8 +1510,9 @@ const sections = {
     // sale. The hook behind the form refuses a second save while one runs,
     // with an error, so an error flashing up in the closing sheet would mean
     // the second tap got through to it: the form must stop it first.
-    check('a reopened sheet starts clean', (await openSheet()) && (await valueOf('Trays')) === '' && (await valueOf('Per tray')) === formatAmountInput(perTray), `Trays "${await valueOf('Trays')}", Per tray ${await valueOf('Per tray')}`);
+    check('a reopened sheet starts clean', (await openSheet()) && (await valueOf('Trays')) === '' && (await valueOf('Per tray')) === '', `Trays "${await valueOf('Trays')}", Per tray ${await valueOf('Per tray')}`);
     await page.type(field('Trays'), '2');
+    await page.type(field('Per tray'), PRICE);
     await page.evaluate(`(() => {
       const sheet = document.querySelector(${JSON.stringify(SHEET)});
       window.__alerts = 0;
@@ -1521,6 +1536,7 @@ const sections = {
     // The POST is held for 2.5s, then fails as if the signal dropped.
     await openSheet();
     await page.type(field('Trays'), '4');
+    await page.type(field('Per tray'), PRICE);
     await page.failRequests(`${mock.url}/api/sales`, { after: 2500 });
     await page.click(SAVE);
     check('Save shows Saving… while the save runs', await until(`document.querySelector(${JSON.stringify(SAVE)})?.textContent.includes('Saving')`, 2000), await text(SAVE));
@@ -1566,24 +1582,26 @@ const sections = {
     // stays, and once the signal is back, Save saves once.
     await openSheet();
     await page.type(field('Trays'), '3');
+    await page.type(field('Per tray'), PRICE);
     await page.setNetwork({ offline: true });
     await page.click(SAVE);
     check('an offline save shows the error in the sheet', await until(`!!document.querySelector(${JSON.stringify(ALERT)})`, 5000), await text(ALERT));
     check('in the app\'s own words', (await text(ALERT)) === 'Could not save your sale. Please try again.', await text(ALERT));
     check('the sheet stays open, Trays at 3', (await exists(SHEET)) && (await valueOf('Trays')) === '3', `Trays ${await valueOf('Trays')}`);
     await page.setNetwork({ offline: false });
-    const before = await carried();
-    const saved3 = `Sale saved · ${formatCurrency(Number(salePrices({ basis: 'perTray', amount: before.perTray }, 90).total))}`;
+    const salesBeforeOnline = (await ledger()).sales.length;
+    const saved3 = `Sale saved · ${formatCurrency(Number(salePrices({ basis: 'perTray', amount: PRICE }, 90).total))}`;
     await page.click(SAVE);
     check(`back online, Save confirms: ${saved3}`, await until(`(${TOAST}) === ${JSON.stringify(saved3)}`, 5000), await page.evaluate(TOAST));
     await until(noDialogOpen);
     await page.sleep(300);
-    check('and exactly one sale was saved', (await ledger()).sales.length === before.L.sales.length + 1);
+    check('and exactly one sale was saved', (await ledger()).sales.length === salesBeforeOnline + 1);
 
     // Back-dated: the toast says which day it went to.
     const yesterday = addDays(today, -1);
     await openSheet();
     await page.type(field('Trays'), '1');
+    await page.type(field('Per tray'), PRICE);
     await setNative(field('Date'), yesterday);
     check('the Date row reads Yesterday', (await text(`${FORM} .date-value`)) === periodName('daily', yesterday, today), await text(`${FORM} .date-value`));
     await page.click(SAVE);
@@ -1658,8 +1676,10 @@ const sections = {
     check('the Expense type is selected', await exists('input[name="entry-type"][value="expense"]:checked'));
     check(`the item is the last expense's (${item})`, await exists(`${EXP} input[name="expense-item"][value="${item}"]:checked`));
     check('the quantity starts at 1', (await valueIn(EXP, 'Quantity')) === '1', await valueIn(EXP, 'Quantity'));
-    const perItem = lastPerItem(L0.expenses, item);
-    check(`Per item carries over that item's last price, grouped (${formatAmountInput(perItem)})`, (await valueIn(EXP, 'Per item')) === formatAmountInput(perItem), await valueIn(EXP, 'Per item'));
+    // The price starts empty here too: typed for each expense, never
+    // carried over from the last one.
+    const expensePrices = { perItem: await valueIn(EXP, 'Per item'), total: await valueIn(EXP, 'Total') };
+    check('Per item and Total start empty', expensePrices.perItem === '' && expensePrices.total === '', JSON.stringify(expensePrices));
     const expenseHint = await page.evaluate(`document.querySelector(${JSON.stringify(inField(EXP, 'Note'))})?.placeholder`);
     check('the expense\'s note hints at the supplier, not a customer', expenseHint === 'Supplier or note', expenseHint);
     await shot('16-add-expense');
@@ -1672,6 +1692,7 @@ const sections = {
       choiceShows(itemsAfter, 'Fly Trap') && unmoved(itemsBefore, itemsAfter),
       `${segmentsDetail(itemsBefore)} → ${segmentsDetail(itemsAfter)}`,
     );
+    check('and choosing Fly Trap leaves the price empty', (await valueIn(EXP, 'Per item')) === '' && (await valueIn(EXP, 'Total')) === '', `${await valueIn(EXP, 'Per item')} / ${await valueIn(EXP, 'Total')}`);
     await page.type(inField(EXP, 'Quantity'), '2');
     await page.type(inField(EXP, 'Per item'), '150');
     check('2 at ₱150 per item reads a Total of 300.00', (await valueIn(EXP, 'Total')) === '300.00', await valueIn(EXP, 'Total'));
@@ -1800,6 +1821,7 @@ const sections = {
       el.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
     await quickAction('Expense', 'New expense');
+    await page.type(inField(EXP, 'Per item'), '150');
     await setDate(EXP, yesterday);
     await page.click('button[form="expense-form"]');
     check(`a back-dated expense's toast ends ${suffix}`, await until(`(${TOAST}).startsWith('Expense saved') && (${TOAST}).endsWith(${JSON.stringify(suffix)})`, 5000), await page.evaluate(TOAST));
@@ -2141,8 +2163,13 @@ const sections = {
     await showFilter('expenses');
     const expensesBefore = (await ledger()).expenses.length;
     await openRow(0);
+    // Like every sheet and question, these open with focus on their title.
+    const detailsFocus = await page.evaluate(FOCUSED);
+    check('the details sheet opens with focus on its title, not on a button', detailsFocus.tag === 'H2' && detailsFocus.text === 'Expense' && detailsFocus.ring === 'none', JSON.stringify(detailsFocus));
     await pressButton('Delete');
     check('Delete asks Delete this expense?', await until(`document.querySelector(${JSON.stringify(`${CONFIRM} h2`)})?.textContent === 'Delete this expense?'`, 3000), await text(`${CONFIRM} h2`));
+    const deleteFocus = await page.evaluate(FOCUSED);
+    check('and opens with focus on its title, not on Cancel or Delete', deleteFocus.tag === 'H2' && deleteFocus.text === 'Delete this expense?' && deleteFocus.ring === 'none', JSON.stringify(deleteFocus));
     check('and says it can\'t be undone', (await text(`${CONFIRM} p`)) === "This can't be undone.", await text(`${CONFIRM} p`));
     await page.sleep(300);
     await shot('25-details-delete-confirm');

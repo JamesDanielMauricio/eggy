@@ -4,16 +4,22 @@ import { DialogToastHost } from './Toast';
 // A question with two answers ("Discard this sale?" — Keep editing / Discard)
 // on its own native <dialog>. showModal() puts it above anything already
 // open, a sheet included, and keeps keyboard focus inside it until it's
-// answered. Focus starts on the cancel button, the safe answer; when the
-// dialog closes, the browser hands focus back to where it was.
+// answered. Focus starts on the question's title, as a sheet's does (see
+// Sheet), so neither answer looks pressed, and the first Tab reaches the
+// cancel button, the safe answer. When the dialog closes, the browser hands
+// focus back to where it was.
 export function ConfirmDialog({ open, title, message, confirmLabel, cancelLabel = 'Cancel', destructive = false, onConfirm, onCancel }) {
   const dialogRef = useRef(null);
+  const titleRef = useRef(null);
   const titleId = useId();
   const messageId = useId();
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
-    if (open && !dialog.open) dialog.showModal();
+    if (open && !dialog.open) {
+      dialog.showModal();
+      titleRef.current.focus({ preventScroll: true });
+    }
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
@@ -56,7 +62,7 @@ export function ConfirmDialog({ open, title, message, confirmLabel, cancelLabel 
       onClose={handleClose}
     >
       <div className="px-4 pt-5 pb-4 text-center">
-        <h2 id={titleId} className="text-headline">{title}</h2>
+        <h2 id={titleId} ref={titleRef} tabIndex={-1} className="dialog-title text-headline">{title}</h2>
         {message && <p id={messageId} className="mt-1 text-footnote">{message}</p>}
       </div>
       <div className="grid grid-cols-2 border-t-[0.5px] border-separator">

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Banner } from '../components/Banner';
 import { DateRow, FormSection, MoneyRow, NoteRow, Stepper } from '../components/FormFields';
 import { Segmented } from '../components/Segmented';
-import { lastExpenseDefaults, lastPerItem } from '../lib/carryOver';
+import { lastExpenseDefaults } from '../lib/carryOver';
 import { EXPENSE_ITEMS, ITEM_SHORT } from '../lib/catalog';
 import { useEntryForm } from './useEntryForm';
 
@@ -17,8 +17,8 @@ const amount = (text) => {
 
 // An expense: the item, how many, the price per item and the total (linked:
 // type either and the other follows), the date and a note. New, or (given
-// `expense`) an edit of that expense. A new expense starts from the last one
-// saved: its item, and that item's last price. `onSubmit(payload)` returns a
+// `expense`) an edit of that expense. A new expense starts on the last
+// expense's item, with the price fields empty. `onSubmit(payload)` returns a
 // promise; if it rejects, a banner shows and every value stays. Save lives in
 // the sheet's top bar and reaches this form through its `id`, as in SaleForm.
 export function ExpenseForm({ id, expense, expenses, today, onSubmit, onDirtyChange, onSavingChange }) {
@@ -26,7 +26,7 @@ export function ExpenseForm({ id, expense, expenses, today, onSubmit, onDirtyCha
   // and "dirty" (is there input to lose?) compares against them.
   const [start] = useState(() => {
     const item = expense?.item ?? lastExpenseDefaults(expenses).item;
-    const perItem = expense ? expense.price.toFixed(2) : lastPerItem(expenses, item);
+    const perItem = expense ? expense.price.toFixed(2) : '';
     const quantity = expense ? expense.quantity : 1;
     return {
       item,
@@ -43,9 +43,6 @@ export function ExpenseForm({ id, expense, expenses, today, onSubmit, onDirtyCha
   const [total, setTotal] = useState(start.total);
   const [date, setDate] = useState(start.date);
   const [note, setNote] = useState(start.note);
-  // Whether the owner has typed a price. Until they have, a new expense's
-  // price follows the item (see changeItem).
-  const [priceTouched, setPriceTouched] = useState(false);
   const quantityRef = useRef(null);
   const perItemRef = useRef(null);
   const dateRef = useRef(null);
@@ -58,14 +55,12 @@ export function ExpenseForm({ id, expense, expenses, today, onSubmit, onDirtyCha
   // only fires when the typed amount is usable and the quantity is above 0,
   // and emptying one field empties the other, so they never disagree.
   function changePerItem(text) {
-    setPriceTouched(true);
     setPerItem(text);
     if (text === '') setTotal('');
     else if (amount(text) !== null && q > 0) setTotal((amount(text) * q).toFixed(2));
   }
 
   function changeTotal(text) {
-    setPriceTouched(true);
     setTotal(text);
     if (text === '') setPerItem('');
     else if (amount(text) !== null && q > 0) setPerItem((amount(text) / q).toFixed(2));
@@ -75,16 +70,6 @@ export function ExpenseForm({ id, expense, expenses, today, onSubmit, onDirtyCha
   function changeQuantity(text) {
     setQuantity(text);
     if (amount(perItem) !== null && count(text) > 0) setTotal((amount(perItem) * count(text)).toFixed(2));
-  }
-
-  // A new expense whose price the owner hasn't typed follows the item: that
-  // item's last price, or empty fields when it has never been bought.
-  function changeItem(next) {
-    setItem(next);
-    if (expense || priceTouched) return;
-    const carried = lastPerItem(expenses, next);
-    setPerItem(carried);
-    setTotal(carried === '' || q === 0 ? '' : (Number(carried) * q).toFixed(2));
   }
 
   const dirty = item !== start.item || quantity !== start.quantity || perItem !== start.perItem
@@ -131,7 +116,7 @@ export function ExpenseForm({ id, expense, expenses, today, onSubmit, onDirtyCha
           </div>
         )}
         <FormSection title="Item" bare>
-          <Segmented name="expense-item" label="Item" options={ITEM_OPTIONS} value={item} onChange={changeItem} />
+          <Segmented name="expense-item" label="Item" options={ITEM_OPTIONS} value={item} onChange={setItem} />
         </FormSection>
         <FormSection title="Quantity" error={errorFor('quantity')} errorId={errorId}>
           <Stepper

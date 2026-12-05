@@ -256,6 +256,14 @@ dialog.confirm button:focus-visible {
   outline-offset: -2px;
 }
 
+/* A sheet or a question puts focus on its title as it opens (Sheet.jsx,
+   ConfirmDialog.jsx), so a screen reader starts with what opened and no
+   button looks pressed. A title is text, not a control, and a key pressed
+   there does nothing, so it shows no ring. Every control still does. */
+.dialog-title:focus {
+  outline: none;
+}
+
 /* Added to <html> while a sheet is open, so the page behind it can't scroll. */
 html.sheet-open {
   overflow: hidden;
