@@ -791,10 +791,48 @@ const sections = {
     check('the icon grid has eight cells, each at least 44×44', cells.length === 8 && cells.every((c) => c.w >= 44 && c.h >= 44), JSON.stringify(cells));
     check('in two rows of four on a phone', new Set(cells.map((c) => c.top)).size === 2, JSON.stringify(cells));
     // The bottom row opens Activity already filtered; Back returns.
+    // Final review: a keyboard user's Tab stop in a radio group is the chosen
+    // radio, so the chosen (mint) chip's focus ring must stand out from the
+    // mint, 3:1 or more, in light and dark mode. Lands on that radio by
+    // keyboard (one stop back with Shift+Tab, then Tab into the group) and
+    // measures the ring against what's under it. It never Tabs past the end
+    // of the page: focus leaving the page there stops later keys reaching it.
+    const chosenChipRing = async (radioName) => {
+      const result = {};
+      for (const colorScheme of ['light', 'dark']) {
+        await page.setMedia({ colorScheme });
+        await page.sleep(200);
+        await page.evaluate(`document.querySelector('input[name=${JSON.stringify(radioName)}]:checked').focus()`);
+        await page.press('Tab', { shift: true });
+        await page.press('Tab');
+        const found = await page.evaluate(`document.activeElement?.name === ${JSON.stringify(radioName)} && document.activeElement.checked`);
+        result[colorScheme] = found ? await page.evaluate(`(() => {
+          const radio = document.activeElement;
+          const chip = radio.closest('label');
+          const thumb = chip.querySelector('[data-chip-thumb]');
+          const parse = (c) => c.match(/[0-9.]+/g).slice(0, 3).map(Number);
+          const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+          const ring = getComputedStyle(chip).outlineColor;
+          const ground = getComputedStyle(thumb || chip).backgroundColor;
+          const [hi, lo] = [lum(parse(ring)), lum(parse(ground))].sort((x, y) => y - x);
+          return { focusVisible: radio.matches(':focus-visible'), ring, ground, ratio: Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100 };
+        })()`) : null;
+      }
+      await page.setMedia({ colorScheme: 'light' });
+      await page.sleep(200);
+      return result;
+    };
+    const ringClear = (result) => ['light', 'dark'].every((theme) => result[theme]?.focusVisible && result[theme].ratio >= 3);
+    const periodRing = await chosenChipRing('granularity');
+    check('the chosen period chip shows its keyboard focus ring 3:1 or more against the mint, in light and dark mode', ringClear(periodRing), JSON.stringify(periodRing));
     for (const [name, filter] of [['Sales list', 'sales'], ['Expenses list', 'expenses'], ['Harvests list', 'harvests'], ['All activity', 'all']]) {
       await page.click(`button[aria-label="${name}"]`);
       await until(heading('Activity'));
       check(`${name} opens Activity filtered to ${filter}`, await exists(`input[name="activity-filter"][value="${filter}"]:checked`));
+      if (filter === 'sales') {
+        const filterRing = await chosenChipRing('activity-filter');
+        check('the chosen Activity filter chip shows its keyboard focus ring 3:1 or more against the mint, in light and dark mode', ringClear(filterRing), JSON.stringify(filterRing));
+      }
       await back();
       await until(heading('Overview'));
     }
@@ -1538,6 +1576,29 @@ const sections = {
     check('Paid starts on, with no utang note', (await page.evaluate(`document.querySelector(${JSON.stringify(SWITCH)})?.checked`)) === true && !norm(await text(FORM)).includes(UTANG));
     await page.click(SWITCH);
     check('turning Paid off says it will be saved as utang', norm(await text(FORM)).includes(UTANG));
+    // Final review: off, the track is all that outlines the switch (the
+    // white knob barely shows on the row), so it must stand out from the
+    // row 3:1 or more (WCAG 1.4.11), in light and dark mode.
+    const offTrack = {};
+    for (const colorScheme of ['light', 'dark']) {
+      await page.setMedia({ colorScheme });
+      await page.sleep(300);
+      offTrack[colorScheme] = await page.evaluate(`(() => {
+        const input = document.querySelector(${JSON.stringify(SWITCH)});
+        const track = input.nextElementSibling;
+        let row = track.parentElement;
+        while (row && getComputedStyle(row).backgroundColor === 'rgba(0, 0, 0, 0)') row = row.parentElement;
+        const parse = (c) => c.match(/[0-9.]+/g).slice(0, 3).map(Number);
+        const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+        const a = getComputedStyle(track).backgroundColor;
+        const b = getComputedStyle(row).backgroundColor;
+        const [hi, lo] = [lum(parse(a)), lum(parse(b))].sort((x, y) => y - x);
+        return { checked: input.checked, track: a, row: b, ratio: Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100 };
+      })()`);
+    }
+    await page.setMedia({ colorScheme: 'light' });
+    await page.sleep(300);
+    check('the switch, off, stands out 3:1 or more from its row, in light and dark mode', ['light', 'dark'].every((t) => offTrack[t].checked === false && offTrack[t].ratio >= 3), JSON.stringify(offTrack));
 
     // Validation runs on Save: the message under the section at fault, and
     // focus on its first field, marked invalid and described by the message.

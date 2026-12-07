@@ -45,8 +45,10 @@ export function Segmented({ name, label, options, value, onChange, size = 'md', 
               // The radio itself is invisible, so the ring is drawn on the
               // segment when the radio inside has keyboard focus. Drawn
               // inside the segment, since a ring outside would overlap its
-              // neighbours.
-              className={`relative flex min-w-max ${HEIGHTS[size]} ${proportional ? 'flex-auto' : 'flex-1'} cursor-pointer items-center justify-center text-subhead has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-tint ${chips ? 'rounded-full bg-fill' : 'rounded-[9px]'} ${chips && selected ? 'text-on-accent' : ''}`}
+              // neighbours. On the chosen chip the ring is black, like its
+              // text: the tint is mint itself in dark mode, so a tint ring
+              // would vanish on the mint chip, the very one Tab lands on.
+              className={`relative flex min-w-max ${HEIGHTS[size]} ${proportional ? 'flex-auto' : 'flex-1'} cursor-pointer items-center justify-center text-subhead has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 ${chips && selected ? 'has-focus-visible:outline-on-accent' : 'has-focus-visible:outline-tint'} ${chips ? 'rounded-full bg-fill' : 'rounded-[9px]'} ${chips && selected ? 'text-on-accent' : ''}`}
             >
               <input
                 type="radio"

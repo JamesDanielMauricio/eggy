@@ -111,10 +111,12 @@ export function Activity({ ledger, today, state, onStateChange, onOpenEntry, not
       >
         {FILTERS.map((value) => {
           const selected = filter === value;
+          // The chosen chip's focus ring is black like its text: a tint
+          // ring is mint in dark mode and would vanish on the mint chip.
           return (
             <label
               key={value}
-              className={`relative flex h-9 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full px-4 text-subhead has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-tint ${selected ? 'bg-accent font-semibold text-on-accent' : 'bg-fill font-medium text-label'}`}
+              className={`relative flex h-9 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full px-4 text-subhead has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 ${selected ? 'bg-accent font-semibold text-on-accent has-focus-visible:outline-on-accent' : 'bg-fill font-medium text-label has-focus-visible:outline-tint'}`}
             >
               <input
                 type="radio"

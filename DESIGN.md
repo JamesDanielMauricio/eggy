@@ -204,7 +204,7 @@ components:
     padding: "0 44px 0 36px"
     height: "44px"
   switch:
-    backgroundColor: "{colors.label-3}"
+    backgroundColor: "{colors.label-2}"
     rounded: "{rounded.full}"
     width: "51px"
     height: "31px"
@@ -315,7 +315,7 @@ The chart set, used as `var(--chart-…)` directly, not as utilities, and never 
 - **Sheet** (`sheet`): the sheet's own ground, white in light and #141416 in dark.
 - **Fill** (`fill`): translucent grey for unchosen chips, the change pill, kind tiles, the account initial, the search field, the segment track, the date pill, stepper circles, the chart's selection band, hovered and pressed rows and cells, and skeleton blocks.
 - **Hairline** (`separator`): the 0.5px lines between rows, under the metric tabs, above the bottom bar, under the compact bar, and round the popover and the alert's buttons.
-- **Label** (`label`): primary text, icons in the grid, glyphs on tiles. **Secondary Label** (`label-2`): secondary text, every placeholder, unchosen metric tabs and the inactive tab, and the scrollbar thumb. **Tertiary Label** (`label-3`): never text. It draws the sheet's grabber and, in light mode, the switch's off track.
+- **Label** (`label`): primary text, icons in the grid, glyphs on tiles. **Secondary Label** (`label-2`): secondary text, every placeholder, unchosen metric tabs and the inactive tab, and the scrollbar thumb. **Tertiary Label** (`label-3`): never text. It draws only the sheet's grabber (3.3:1 on the white sheet).
 - **Thumb** (`thumb`): the forms' segmented-control thumb. White on the grey track in light mode; in dark mode a grey one step above the track (#636366), where the white chosen label reads at 6.0:1.
 - **White** (#FFFFFF): Tailwind's plain white, for the badge count and the switch knob.
 
@@ -433,7 +433,7 @@ The system's signature: one number for the period, switched by text tabs. It is 
 - **Tabs:** Profit, Sales, Costs, Harvest, in Body, as a radiogroup named "Show" of native radio buttons, so arrow keys and screen readers work. A row with a hairline under it, 20px between tabs, each at least 44px tall. The chosen tab is `label` and semibold with a 2px `tint` underline that sits on the hairline; the others are `label-2` and regular (`label` on hover). Weight and colour carry the choice on their own; the underline is a second cue. The underline glides between tabs in 200ms (ease-out), instantly under reduced motion. Every label is laid out at its semibold width through an invisible zero-height copy in `::after`, so a new choice moves nothing. The focus ring is drawn on the tab, outside it.
 - **The number:** the Hero style in `label`, 16px under the tabs. Profit shows net profit, Sales revenue, Costs costs (all pesos with cents) and Harvest the period's eggs harvested (a whole count).
 - **Label and period:** under the number, subhead `label-2`: "Net profit · December 2026", "Revenue · …", "Costs · …", "Eggs harvested · …". The section's accessible name is the same label.
-- **The line under it:** a row at least 28px tall whatever it holds, so the page doesn't jump between tabs or periods. On Profit, the change pill. On Sales, "4,196 eggs sold" and "₱7.63 per egg". On Costs, "Most on Feeds: ₱…". On Harvest, "N rejected" and "N eggs per harvest". With nothing in the period, one line: "No sales in December", "No costs …", "No harvests …". With an empty ledger, "No entries yet" in footnote at 600.
+- **The line under it:** a row at least 28px tall whatever it holds, so the page doesn't jump between tabs or periods. On Profit, the change pill. On Sales, "4,196 eggs sold" and "₱7.63 per egg". On Costs, "Most on Feeds: ₱…". On Harvest, "N rejected" and "N eggs per harvest". With nothing in the period, one line: "No paid sales in December" (revenue counts paid sales only, so a period of utang sales still has none here), "No costs …", "No harvests …". With an empty ledger, "No entries yet" in footnote at 600.
 - **Change pill:** `label` footnote at 600 on `fill`, 16px corners, 4px by 12px padding, for example "₱11,712.18 vs Nov 1–8" after an arrow. The arrow is lucide's up or down arrow at 1em with a 2.5 stroke, hidden from screen readers, which hear the spoken version ("Up … compared with …") instead.
 - **Roll:** when the period or the tab changes within pesos, the number rolls to its new value over 300ms (ease-out). It never rolls on first load, never between pesos and a count (the frames would mean nothing), and under reduced motion, or when a frame of the roll couldn't fit at the final size, the new figure simply replaces the old.
 
@@ -441,7 +441,7 @@ The system's signature: one number for the period, switched by text tabs. It is 
 The period control (Day, Week, Month, Year), drawn as the `chips` variant of the segmented control.
 - **Look:** four separate capsules, equal widths, 8px apart, at least 36px tall, subhead in `label` on `fill`. The chosen one has a mint thumb behind black text at 600; the thumb glides between chips in 200ms (ease-out). Same native radio group as before, so picking one lands on the current period.
 - **Place:** under the number's block on phones and in the 640px column; up in the title row from 1100px.
-- **Focus:** an inset ring on the chip whose radio has focus.
+- **Focus:** an inset ring on the chip whose radio has focus: the tint on an unchosen chip, and black (`on-accent`, 13:1) on the chosen mint one, since the tint is mint itself in dark mode and Tab always lands on the chosen chip.
 
 ### Icon Grid
 The actions, as a money app's services grid. One grey card (`surface`, 16px corners, 8px padding, 8px gaps), two rows of four cells.
@@ -483,7 +483,7 @@ A grey circle (`fill`) with the glyph in `label`, the same for every kind. It's 
 
 ### Focus Ring
 - A 2px `tint` outline, 2px outside the element, shown only for keyboard focus (`:focus-visible`), and never removed. It's one rule in `client/src/index.css`, written outside any Tailwind layer.
-- **Inset where a control fills an edge.** The alert's two buttons run to the dialog's edges, so their ring is drawn 2px inside each button (`dialog.confirm button:focus-visible`), following the button's own corners. Period chips, segments, filter chips and the date row draw an inset ring on the chip, segment or row when the invisible input inside has focus; a metric tab draws its ring outside the tab; the switch draws its ring on the track, outside.
+- **Inset where a control fills an edge.** The alert's two buttons run to the dialog's edges, so their ring is drawn 2px inside each button (`dialog.confirm button:focus-visible`), following the button's own corners. Period chips, segments, filter chips and the date row draw an inset ring on the chip, segment or row when the invisible input inside has focus (black on a chosen mint chip, the tint elsewhere); a metric tab draws its ring outside the tab; the switch draws its ring on the track, outside.
 - **Write an inset ring as plain CSS or a `has-focus-visible:` utility on the wrapper, not a `focus-visible:` offset on the element.** The global rule is unlayered, so it beats every Tailwind utility on the same element: tappable list rows carry `focus-visible:-outline-offset-2`, but the global rule wins and their ring is drawn outside them.
 - **Titles draw no ring.** A sheet or alert opens with focus on its title (`.dialog-title:focus` has no outline), because the title is text, not a control.
 - **Never under the bars.** Wherever Tab or Shift+Tab stops, the whole ring is clear of the bottom bar, the raised + and the compact bar (see Layout).
@@ -506,7 +506,7 @@ Forms are grouped rows on the white sheet.
 - **Text fields:** Body (17px), transparent, values right-aligned, placeholders in `label-2`, with a 6px focus box.
 - **Money fields:** the ₱ sits inside the field, grey with the placeholder while the field is empty. At rest the amount is grouped like money elsewhere ("2,135.00"); while the field has focus it shows the plain digits being typed. The field is as wide as its text, up to 160px.
 - **Stepper:** − and + in 32px `fill` circles inside 44px `tint` targets, sized in px, around a 48px count field; − rests at 40% at zero.
-- **Switch:** a 51 × 31px track with a 27px white knob that slides over 200ms (ease-out), drawn over a real checkbox with `role="switch"`. On, the track is the tint (5.0:1 against the grey row in light mode, 10.3:1 in dark). Off, it is `label-3` in light mode and `label-2` in dark.
+- **Switch:** a 51 × 31px track with a 27px white knob that slides over 200ms (ease-out), drawn over a real checkbox with `role="switch"`. On, the track is the tint (5.0:1 against the grey row in light mode, 10.3:1 in dark). Off, it is `label-2` in both modes (4.8:1 on the light grey row, 5.8:1 on the dark one): off, the white knob barely shows, so the track is the switch's only outline and must clear WCAG 1.4.11's 3:1.
 - **Date:** a `fill` pill with 8px corners naming the day ("Today", "Yesterday", "Wed, Dec 2"), with the real date field invisible over the whole row, so a tap opens the phone's own picker.
 - **Note:** an optional line of up to 500 characters whose hint names what usually goes in it: "Customer or note" on a sale, "Supplier or note" on an expense.
 - **Search** (Activity): a 44px field in `fill` with 10px corners, a 17px search glyph in `label-2` at the left, the hint "Search notes, sizes, items" in `label` at 60%, and the app's own 44px clear button (the browser's × is hidden).

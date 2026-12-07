@@ -38,7 +38,7 @@ test('Sales shows revenue, eggs sold and the price per egg', () => {
 
 test('Sales with nothing sold says so for the period', () => {
   const empty = { ...summary, revenue: 0, eggsSold: 0, avgPricePerEgg: null };
-  assert.deepEqual(lines(metricFigure('sales', { summary: empty, harvest, topCost: null, change: null, phrase })), ['No sales in December']);
+  assert.deepEqual(lines(metricFigure('sales', { summary: empty, harvest, topCost: null, change: null, phrase })), ['No paid sales in December']);
 });
 
 test('Costs shows the total and where most of it went', () => {

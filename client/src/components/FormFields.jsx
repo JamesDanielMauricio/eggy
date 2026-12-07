@@ -240,8 +240,9 @@ function FitInput({ inputRef, label, inputMode, prefix = '', placeholder, value,
 // role="switch", so it's read out as "on" or "off". The checkbox is
 // invisible but covers the switch, and the row is its label, so a tap
 // anywhere on the row flips it. The track stands out from the row at 3:1
-// or more either way: the tint when on, and when off a grey that's darker
-// than the row in light mode and lighter than it in dark mode.
+// or more either way (WCAG 1.4.11; off, the white knob barely shows, so the
+// track is the switch's only outline): the tint when on, and label-2 grey
+// when off, 4.8:1 on the light grey row and 5.8:1 on the dark one.
 export function SwitchRow({ label, checked, onChange }) {
   return (
     <Row>
@@ -257,7 +258,7 @@ export function SwitchRow({ label, checked, onChange }) {
         {/* The checkbox is invisible, so the focus ring goes on the track. */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-full bg-label-3 peer-checked:bg-tint peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-tint dark:bg-label-2 motion-safe:transition-colors motion-safe:duration-200"
+          className="pointer-events-none absolute inset-0 rounded-full bg-label-2 peer-checked:bg-tint peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-tint motion-safe:transition-colors motion-safe:duration-200"
         />
         <span
           aria-hidden="true"

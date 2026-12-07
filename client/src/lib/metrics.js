@@ -34,7 +34,9 @@ export function metricFigure(metric, { summary, harvest, topCost, phrase }) {
         label: 'Revenue',
         lines: summary.eggsSold
           ? [{ text: `${formatEggs(summary.eggsSold)} sold` }, { text: `${formatCurrency(summary.avgPricePerEgg)} per egg` }]
-          : [{ text: `No sales ${phrase}` }],
+          // Revenue counts paid sales only, so a period of utang sales
+          // still has none to show here: "paid" keeps the line true.
+          : [{ text: `No paid sales ${phrase}` }],
       };
     case 'costs':
       return {
