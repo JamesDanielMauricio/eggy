@@ -36,9 +36,17 @@ export function BalanceCard({ metric, onMetricChange, periodName, figure, change
             // to sit with the semibold letters. Hidden from screen readers,
             // which hear "Up" or "Down" in the words instead. Black on the
             // grey fill, so it reads in both themes.
-            <p className="change-pill inline-flex items-center gap-1 rounded-full bg-fill px-3 py-1 text-footnote font-semibold text-label">
-              {Arrow && <Arrow className="size-[1em] shrink-0" strokeWidth={2.5} aria-hidden="true" />}
-              <span aria-hidden="true">{change.text}</span>
+            // With large text the pill wraps, so it has a card's corners
+            // rather than a full round end, the arrow stays beside the first
+            // line (a box one line tall, 1lh), and the compared range
+            // ("vs Nov 1-8") is kept on one line instead of breaking at the dash.
+            <p className="change-pill inline-flex items-start gap-1 rounded-2xl bg-fill px-3 py-1 text-footnote font-semibold text-label">
+              {Arrow && (
+                <span className="flex h-[1lh] shrink-0 items-center">
+                  <Arrow className="size-[1em]" strokeWidth={2.5} aria-hidden="true" />
+                </span>
+              )}
+              <span aria-hidden="true"><ChangeWords text={change.text} /></span>
               <span className="sr-only">{change.spoken}</span>
             </p>
           )
@@ -60,6 +68,20 @@ export function BalanceCard({ metric, onMetricChange, periodName, figure, change
 // it; the others are grey and regular. The weight and colour carry the
 // choice on their own (the line is a second cue), and every label is laid
 // out at its semibold width, so a new choice moves nothing.
+// "₱11,712.18 vs Nov 1-8": the part from "vs" on never breaks across lines,
+// so a wrapped pill never strands the end of a date range on a line alone.
+// The words read the same either way ("Same as ..." and "No entries ..."
+// have no "vs" and pass through whole).
+function ChangeWords({ text }) {
+  const at = text.indexOf(' vs ');
+  if (at === -1) return text;
+  return (
+    <>
+      {text.slice(0, at)} <span className="whitespace-nowrap">{text.slice(at + 1)}</span>
+    </>
+  );
+}
+
 function MetricTabs({ value, onChange }) {
   const groupId = useId();
   const reduceMotion = useReducedMotion();

@@ -805,6 +805,40 @@ const sections = {
     const cellsMeet = bigCells.some((a, i) => bigCells.some((b, j) => i < j && a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5));
     const tooWide = await page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth');
     check('at 200% text on a phone the grid cells never overlap, and the page stays as wide as the screen', !cellsMeet && tooWide <= 0, JSON.stringify({ tooWide, bigCells }));
+    // Finish review: at 200% text the account button stays beside the title
+    // (it's a fixed 44px tap, so it fits), rather than wrapping onto a line of
+    // its own and leaving an empty band above the tabs.
+    const titleRow = await page.evaluate(`(() => { const h = document.querySelector('h1').getBoundingClientRect(); const b = document.querySelector('button[aria-label="Account"]').getBoundingClientRect(); return { h1: [Math.round(h.top), Math.round(h.bottom)], button: [Math.round(b.top), Math.round(b.bottom)] }; })()`);
+    check('at 200% text on a phone the account button stays on the title row', titleRow.button[0] < titleRow.h1[1] && titleRow.button[1] > titleRow.h1[0], JSON.stringify(titleRow));
+    // Finish review: the change pill's range ("vs Nov 1-8") never breaks
+    // across lines, the pill keeps a card's 1rem corners when it wraps, and
+    // the arrow sits by the first line rather than floating between lines.
+    const pill = await page.evaluate(`(() => {
+      const el = document.querySelector('.change-pill');
+      if (!el) return null;
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: (n) => n.parentElement.closest('.sr-only') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+      const nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+      const start = nodes.find((n) => n.data.includes('vs '));
+      if (!start) return { noRange: true };
+      const range = document.createRange();
+      range.setStart(start, start.data.indexOf('vs '));
+      const last = nodes[nodes.length - 1];
+      range.setEnd(last, last.data.length);
+      const tops = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
+      const first = document.createRange();
+      first.selectNodeContents(nodes[0]);
+      const line = first.getClientRects()[0];
+      const svg = el.querySelector('svg');
+      const arrow = svg ? svg.getBoundingClientRect() : null;
+      return {
+        rangeLines: tops.size,
+        radius: parseFloat(getComputedStyle(el).borderTopLeftRadius),
+        card: parseFloat(getComputedStyle(document.documentElement).fontSize),
+        arrowOff: arrow ? Math.round(Math.abs((arrow.top + arrow.bottom) / 2 - (line.top + line.bottom) / 2)) : 0,
+      };
+    })()`);
+    check('at 200% text the change pill keeps its range on one line, with 1rem card corners and the arrow by the first line', pill === null || (pill.rangeLines === 1 && pill.radius === pill.card && pill.arrowOff <= 4), JSON.stringify(pill));
     await page.evaluate(`document.documentElement.style.fontSize = ''`);
     await page.sleep(300);
     const bar = await page.evaluate(`(() => { const r = document.querySelector('input[name="granularity"]').closest('label').getBoundingClientRect(); return Math.round(r.height); })()`);

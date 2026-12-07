@@ -29,20 +29,12 @@
      Sign in, Retry and the chosen chip. Never text, never a thin line. */
   --accent: #2EE88E;
   --on-accent: #000000;
-  /* Retired with the old card; deleted once nothing reads them. */
-  --brand: #007A3D;
-  --card-a: #1C1C1E;
-  --card-b: #000000;
 
   /* Money in matches the tint: 5.0:1 on the grey cards. */
   --positive: #007A3D;
   --pending: #C93400;
   --destructive: #D70015;
   --badge: #C93400;
-
-  --kind-sale: #1B7D3D;
-  --kind-expense: #5B5BD6;
-  --kind-harvest: #BB8500;
 
   --chart-profit: #007A3D;
   --chart-loss: #E0315A;
@@ -56,9 +48,9 @@
 }
 
 /* The dark theme only re-declares what differs. It follows the phone's
-   setting automatically; there is no in-app toggle. The kind colours and
-   --brand/--badge stay as they are because they sit behind white glyphs
-   and text in both themes. */
+   setting automatically; there is no in-app toggle. --accent, --on-accent
+   and --badge stay as they are because what sits on them (black on mint,
+   white on orange) reads the same in both themes. */
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #000000;
@@ -73,12 +65,8 @@
     --label-2: #98989F;
     --label-3: #636366;
 
-    /* A brighter green for text on dark grounds (8.7:1 even on raised
-       #2C2C2E). A black card would vanish on the black page, so dark mode
-       uses a deep green one instead; white text on it is 10:1 or more. */
+    /* Mint for tappable text on dark grounds: 10.3:1 even on raised. */
     --tint: #2EE88E;
-    --card-a: #124A32;
-    --card-b: #0A2E1F;
 
     /* Mint reads as text on dark grounds: 10.3:1 even on raised. */
     --positive: #2EE88E;
@@ -112,16 +100,12 @@
   --color-label-2: var(--label-2);
   --color-label-3: var(--label-3);
   --color-tint: var(--tint);
-  --color-brand: var(--brand);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
   --color-positive: var(--positive);
   --color-pending: var(--pending);
   --color-destructive: var(--destructive);
   --color-badge: var(--badge);
-  --color-kind-sale: var(--kind-sale);
-  --color-kind-expense: var(--kind-expense);
-  --color-kind-harvest: var(--kind-harvest);
   --color-thumb: var(--thumb);
 }
 
