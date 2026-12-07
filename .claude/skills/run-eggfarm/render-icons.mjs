@@ -1,4 +1,4 @@
-// Draws the app icon (a white egg on brand blue) and writes the five files
+// Draws the app icon (a white egg on brand green) and writes the five files
 // the installed app needs into client/public/. This script is the one source
 // of the drawing: change the numbers here and run it again, rather than
 // editing the PNGs by hand.
@@ -13,7 +13,7 @@ import { launch } from './cdp.mjs';
 import { REPO_ROOT } from './mock-api.mjs';
 
 const PUBLIC_DIR = path.join(REPO_ROOT, 'client', 'public');
-const BRAND = '#0A5BD8'; // --brand in client/src/index.css
+const BRAND = '#007A3D'; // --brand in client/src/index.css
 
 // An egg is wider at the bottom than the top, so its outline is four curves
 // rather than an ellipse. It spans x 120-392 and y 96-424 of the 512 box,

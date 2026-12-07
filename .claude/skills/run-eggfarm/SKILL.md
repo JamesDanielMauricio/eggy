@@ -116,7 +116,7 @@ To compare versions, build each with `npx vite build --outDir <dir>` (run in
 `client/`) and pass `--dist <dir>`. 
 
 **App icons** — `render-icons.mjs` draws the egg icon (white egg on the brand
-blue) and writes `favicon.svg` plus `icon-192.png`, `icon-512.png`,
+green) and writes `favicon.svg` plus `icon-192.png`, `icon-512.png`,
 `icon-maskable-512.png` and `apple-touch-icon.png` into `client/public/`. Edit
 the drawing in that script and re-run it; don't touch the PNGs by hand. Like
 the driver it needs Edge/Chrome (the PNGs are screenshots of the SVG):
