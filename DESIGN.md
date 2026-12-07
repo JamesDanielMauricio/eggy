@@ -2,13 +2,13 @@
 name: "Egg Farm Ledger"
 description: "The farm's books in the iPhone money-app canon, with the selected period's profit as the balance."
 colors:
-  brand: "#0A5BD8"
-  tint: "#0A5BD8"
-  tint-dark: "#409CFF"
-  card-a: "#1463E8"
-  card-b: "#0B4FCB"
-  card-a-dark: "#0B4FCB"
-  card-b-dark: "#083E9E"
+  brand: "#007A3D"
+  tint: "#007A3D"
+  tint-dark: "#2EE88E"
+  card-a: "#1C1C1E"
+  card-b: "#000000"
+  card-a-dark: "#124A32"
+  card-b-dark: "#0A2E1F"
   positive: "#1B7D3D"
   positive-dark: "#30D158"
   pending: "#C93400"
@@ -268,15 +268,15 @@ components:
 
 **Creative North Star: "The Farm's Bank Balance"**
 
-The Overview is the farm's bank balance. The selected period's net profit sits large on a brand-blue card, with its change from the period before beneath it, and below the card a bar chart that is also the period picker: tap a bar and the card, the change, the details and the breakdowns all move to that period. It answers the owner's first question (are we making money, and is it getting better?), which the owner put in three words when asked what the first screen is for: "Profit and trends".
+The Overview is the farm's bank balance. The selected period's net profit sits large on a black balance card, with its change from the period before beneath it, and below the card a bar chart that is also the period picker: tap a bar and the card, the change, the details and the breakdowns all move to that period. It answers the owner's first question (are we making money, and is it getting better?), which the owner put in three words when asked what the first screen is for: "Profit and trends".
 
-Around that balance the system is the iPhone money-app canon executed straight. The owner pinned the form with the words "Standard banking app" and the references "Apple Wallet / Card" and "GCash / Maya"; the bar is that the app sits comfortably beside them on the same phone. That means a grey grouped background, white inset lists with hairline separators, one saturated brand blue for the card, the + and every tappable tint, the phone's own system font, round entry tiles in three kind colours, signed pesos with cents, and a floating capsule tab bar with a raised blue + in the middle. Density is the canon's too: 44px rows, flat surfaces told apart by tone rather than shadow, and amounts that lead every row. Light and dark follow the phone. Motion is brief and always has a job: sheets rise in about 250ms and drop away, segment thumbs glide, the hero amount rolls to its new value, and nothing animates on first load.
+Around that balance the system is the iPhone money-app canon executed straight. The owner pinned the form with the words "Standard banking app" and the references "Apple Wallet / Card" and "GCash / Maya"; the bar is that the app sits comfortably beside them on the same phone. That means a grey grouped background, white inset lists with hairline separators, a Maya-style black card with one brand green for the + and every tappable tint, the phone's own system font, round entry tiles in three kind colours, signed pesos with cents, and a floating capsule tab bar with a raised green + in the middle. Density is the canon's too: 44px rows, flat surfaces told apart by tone rather than shadow, and amounts that lead every row. Light and dark follow the phone. Motion is brief and always has a job: sheets rise in about 250ms and drop away, segment thumbs glide, the hero amount rolls to its new value, and nothing animates on first load.
 
 It refuses the stock admin dashboard (a grid of stat tiles over a line chart) and the retired cream, barnwood and yolk ledger with its serif type. Where the build parts from the canon or from the spec's text, a contrast, copy or accessibility rule required it; every case is listed under "Departures from the Spec".
 
 **Key Characteristics:**
 - A grey grouped ground, white inset lists, and 0.5px hairlines that start where the text starts.
-- One brand blue: the balance card, the + and every tappable tint, and nothing decorative.
+- One brand green: the + and every tappable tint, and nothing decorative. The balance card is black (deep green in dark mode).
 - The phone's own font in iOS's text styles, sized in rem; tabular figures where amounts line up, proportional figures in the hero.
 - Round kind tiles (sale green, expense indigo, harvest gold) with 20px white line glyphs.
 - Signed pesos with cents: "+" for money in, a true minus "−" (U+2212) for money out.
@@ -286,14 +286,14 @@ It refuses the stock admin dashboard (a grid of stat tiles over a line chart) an
 
 ## Colors
 
-The palette is restrained: iPhone neutrals, one brand blue, a green, an orange and a red with one job each, three kind colours, and a chart set.
+The palette is restrained: iPhone neutrals, one brand green, a black card, an income green, an orange and a red with one job each, three kind colours, and a chart set.
 
 Every colour is a CSS custom property in `client/src/index.css`, with its light value on `:root` and, where it differs, a dark value under `prefers-color-scheme: dark`. There is no in-app toggle. In the frontmatter a key is the property's name without its dashes (`--label-2` is `label-2`), and a `-dark` key is the same property's dark value. Components never ask which theme is showing: they use the utility (`bg-surface`, `text-label-2`) and the browser swaps the value underneath.
 
 ### Primary
-- **Brand Blue** (#0A5BD8, both themes): filled controls behind white text (6.0:1): the +, Sign in, Retry on the error screen, the selected filter chip.
-- **Tint** (#0A5BD8; #409CFF in dark): everything tappable that isn't filled: text buttons (Cancel, Save, See all), the current tab, quick-action and stepper glyphs, the switch when on. It is also the focus ring, the text caret, and at 30% the text selection.
-- **Card Blue** (#1463E8 to #0B4FCB; #0B4FCB to #083E9E in dark): the balance card's quiet top-to-bottom gradient and nothing else. White text on it measures at least 5.3:1.
+- **Brand Green** (#007A3D, both themes): filled controls behind white text (5.45:1): the +, Sign in, Retry on the error screen, the selected filter chip.
+- **Tint** (#007A3D; #2EE88E in dark): everything tappable that isn't filled: text buttons (Cancel, Save, See all), the current tab, quick-action and stepper glyphs, the switch when on. It is also the focus ring, the text caret, and at 30% the text selection.
+- **Card Black** (#1C1C1E to #000000; deep green #124A32 to #0A2E1F in dark, since black would vanish on the black page): the balance card's quiet top-to-bottom gradient and nothing else. White text on it measures at least 10:1.
 
 ### Secondary
 Status colours. Each has one job and never decorates.
@@ -316,10 +316,10 @@ Kind and chart colours.
 - **Hairline** (`separator`): the 0.5px lines between rows, and the edges of the tab bar, the compact bar, the popover and the alert's buttons.
 - **Label** (`label`): primary text. **Secondary Label** (`label-2`): secondary text, every placeholder, and the scrollbar thumb. **Tertiary Label** (`label-3`): never text. It draws the sheet's grabber and the switch's off track in light mode.
 - **Thumb** (`thumb`): the segmented control's sliding thumb. It isn't in the spec's colour table; it was added for this control. In light mode it is white on the grey track, as on iPhone. In dark mode it is a grey one step above the track (#636366), because the selected label there is white and reads on it at 6.0:1; a white thumb would erase it. Against its track the thumb is too faint to mark the choice by itself (1.27:1 in light mode, 2.8:1 on the dark page and 2.1:1 in a dark sheet, where a state needs 3:1), so the chosen label turns semibold as well: see Segmented Control.
-- **White** (#FFFFFF): Tailwind's plain white, for everything on brand blue or a kind colour, and the switch knob.
+- **White** (#FFFFFF): Tailwind's plain white, for everything on brand green, the card or a kind colour, and the switch knob.
 
 ### Named Rules
-**The One Blue Rule.** Blue means "press this" or "this is the balance". Brand blue fills the card, the + and filled buttons; the tint marks every other tappable thing. Nothing decorative is blue.
+**The One Green Rule.** Brand green means "press this". It fills the + and filled buttons; the tint marks every other tappable thing. Nothing decorative is brand green. Income amounts and sale tiles use their own greens and always carry a sign or a glyph.
 
 **The Placeholder Rule.** A placeholder is text, so it meets 4.5:1. Placeholders use `label-2` (5.2:1 on white, 4.9:1 on the dark raised surface), never `label-3` (3.3:1 on white). On the grey `fill`, where `label-2` drops to 4.1:1, the hint is `label` at 60% (5.3:1 light, 6.8:1 dark), as in the Activity search field.
 
@@ -392,7 +392,7 @@ Flat by default, as on iPhone. Lists and cards sit flat on the grey ground and s
 
 ### Shadow Vocabulary
 - **Card Lift** (`box-shadow: 0 8px 24px -8px rgba(20, 99, 232, 0.45)`): the balance card, in light mode only; none in dark.
-- **Button Lift** (`box-shadow: 0 4px 12px rgba(10, 91, 216, 0.35)`; in dark `0 4px 12px rgba(0, 0, 0, 0.5)`): the +. On the dark bar a blue shadow reads as a glow, so dark mode lifts it with a plain dark shadow.
+- **Button Lift** (`box-shadow: 0 4px 12px rgba(0, 122, 61, 0.35)`; in dark `0 4px 12px rgba(0, 0, 0, 0.5)`): the +. On the dark bar a green shadow reads as a glow, so dark mode lifts it with a plain dark shadow.
 - **Bar Float** (`box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08)`): the tab bar, with its hairline edge and material.
 - **Toast** (`box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16)`).
 - **Popover** (`box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12)`): the chart's mouse readout, with a hairline edge on the raised surface.
@@ -424,15 +424,15 @@ Two silhouettes carry the system, the circle and the gently rounded rectangle, w
 - **Small radii:** the segment track and segments (9px) with the thumb inset 2px at 7px; the search field (10px); the date pill, the chart's selection band and the table's row ends (8px); the text fields' focus box (6px).
 - **Chart bars:** at most 24px wide (about 55% of their column). The end away from zero is rounded 4px and the end at zero stays square, so every bar visibly grows out of the same line.
 - **Hairlines:** 0.5px, starting at the text inset.
-- **The app icon:** a white egg (four curves, wider at the bottom than the top) on brand blue. The rounded variants use a corner radius of 113 on a 512 grid. See "Provenance".
+- **The app icon:** a white egg (four curves, wider at the bottom than the top) on brand green. The rounded variants use a corner radius of 113 on a 512 grid. See "Provenance".
 
 ## Components
 
 ### Balance Card
 The system's signature object: the balance, for reading only.
-- **Shape and colour:** 20px corners and padding, the Card Blue gradient, all text white, the Card Lift shadow in light mode. It doesn't respond to taps.
+- **Shape and colour:** 20px corners and padding, the Card Black gradient, all text white, the Card Lift shadow in light mode. It doesn't respond to taps.
 - **Content:** "Net profit" and the period's name (subhead); the hero; the change row, at least 28px tall whether it holds the pill, "No entries yet" or nothing, so the card doesn't jump; then Revenue and Costs (footnote labels over tabular headline amounts), which wrap onto two lines when two long amounts don't fit side by side.
-- **Change pill:** a capsule of white at 14% behind white footnote text at 600, for example "₱5,120.00 vs Nov" after an arrow. The arrow is lucide's up or down arrow at 1em, with a 2.5 stroke to sit with the semibold letters. It's hidden from screen readers, which hear "Up ₱5,120.00 compared with November 2026" instead. Direction is carried by the arrow and the words, never by red or green, which fail on blue.
+- **Change pill:** a capsule of white at 14% behind white footnote text at 600, for example "₱5,120.00 vs Nov" after an arrow. The arrow is lucide's up or down arrow at 1em, with a 2.5 stroke to sit with the semibold letters. It's hidden from screen readers, which hear "Up ₱5,120.00 compared with November 2026" instead. Direction is carried by the arrow and the words, never by red or green, which fail on the card.
 - **Hero roll:** when the period changes, the figure rolls to its new value over 300ms (ease-out). It never rolls on first load. Under reduced motion, or when a frame of the roll couldn't fit at the final size (a huge figure stepping down to a short one), the new figure simply replaces the old.
 
 ### Profit Chart
@@ -463,7 +463,7 @@ Four shortcuts under the card: Sale, Expense and Harvest open the Add sheet on t
 - **Grid:** four across while each column has at least 4rem; with large text, fewer.
 
 ### Buttons
-- **Filled:** brand blue with white text and 12px corners: Sign in (full width, 50px, Body at 600) and the error screen's Retry (44px, Headline, with a refresh glyph). Hover brightens to 110%, pressing darkens to 90%; Sign in instead dims to 80% when pressed and to 70% while it works.
+- **Filled:** brand green with white text and 12px corners: Sign in (full width, 50px, Body at 600) and the error screen's Retry (44px, Headline, with a refresh glyph). Hover brightens to 110%, pressing darkens to 90%; Sign in instead dims to 80% when pressed and to 70% while it works.
 - **The +:** a 56px brand circle with a 24px plus, lifted by Button Lift. It opens the Add sheet on Sale. It's a button, not a tab, since it opens a sheet rather than a screen.
 - **Text buttons:** tint-coloured, at least 44px: Cancel, Save and Done in a sheet's top bar (Save and Done at 600), See all, Clear search, a banner's Retry. They dim to 70% on hover and 50% when pressed.
 - **Destructive:** Delete, Log out and Discard are text in `destructive`, on a raised row or in the alert.
@@ -475,7 +475,7 @@ Four shortcuts under the card: Sale, Expense and Harvest open the Add sheet on t
 - **Never under the bars.** Wherever Tab or Shift+Tab stops, the whole ring is clear of the fade, the tab bar and the compact bar (see Layout: the scroll padding, and the wide Overview's held column). The smoke test walks both directions through Activity and the Overview, in a desktop window and on a phone, to check it.
 
 ### Chips
-- **Filter chips** (Activity): 36px capsules in subhead at 500, `label` on `fill`; the selected one is brand blue with white text. They are native radio buttons, so the arrow keys and screen readers work.
+- **Filter chips** (Activity): 36px capsules in subhead at 500, `label` on `fill`; the selected one is brand green with white text. They are native radio buttons, so the arrow keys and screen readers work.
 - **The row** scrolls sideways when the five chips don't fit and bleeds to the screen edges, with its scrollbar hidden. It keeps 16px after the last chip (an 8px spacer plus the 8px gap, because some browsers drop a scrolling row's end padding), and 16px of scroll padding so a chip chosen half off screen stops short of the edge. "Unpaid" carries the count when there is one ("Unpaid 3").
 
 ### Segmented Control
@@ -532,7 +532,7 @@ Brief good news, one at a time ("Sale saved", with the total, and "· for Dec 2"
 - **Focus:** see Focus Ring.
 - **Disabled:** the chart's ‹ › at the ends (30%), the stepper's − at zero (40%), action rows while another action runs (50%). Controls that must keep keyboard focus are `aria-disabled` rather than disabled, and ignore the press.
 - **Busy:** every save, delete and mark-paid shows that it's working: a 17px spinner and the action in progress ("Saving…", "Marking…", "Deleting…", "Signing in…"), with the bar button in `label-2`. Nothing appears in the ledger until the server confirms it, and a failed save keeps everything typed.
-- **Selected:** the segment thumb and semibold label; the brand-blue chip; the chart's band and semibold label; the table's filled row; the current tab in tint.
+- **Selected:** the segment thumb and semibold label; the brand-green chip; the chart's band and semibold label; the table's filled row; the current tab in tint.
 
 ### Loading, Refresh, Error and Empty States
 - **First load:** the Overview's own shape in `fill` blocks (the title, the account circle, the period control, up in the title row from 1100px, then the card, four circles, the chart and two lists), with the tab bar's outline and the fade. Only a slow opacity pulse says "loading", and under reduced motion the blocks stay still. It also covers the sign-in check, so a reload flows straight into the Overview.
@@ -571,9 +571,9 @@ The parts the browser draws are themed from the palette too.
 
 ### Don't:
 - **Don't** use `label-3` for any text, placeholders included (3.3:1 on white), or for the scrollbar thumb (2.9:1 on the page).
-- **Don't** raise the change pill's wash above 14%, or move the pill up the card: the blue is lighter near the top, and even 14% measures about 4.1:1 at the card's top edge.
+- **Don't** raise the change pill's wash above 14%, or move the pill up the card: this rule dates from the blue card, where even 14% measured about 4.1:1 at the top edge; on the black card it has ample margin, but keep it for a quiet wash.
 - **Don't** use Unicode glyphs or emoji as icons; draw them with lucide.
-- **Don't** mark the pill's direction with red or green; they fail on blue.
+- **Don't** mark the pill's direction with red or green; they fail on the card.
 - **Don't** give lists or cards shadows, or use a coloured shadow in dark mode.
 - **Don't** animate anything on first load: the hero doesn't roll in and the bars don't grow in. Tab switches stay instant.
 - **Don't** let the hero wrap or clip; it steps 48, 40, 34px and then shrinks, and skips its roll when a frame can't fit.
@@ -613,7 +613,7 @@ The app icon is drawn once, in code, and rendered from that drawing. Every shipp
 | `client/public/icon-maskable-512.png` | 512 × 512 | full-bleed square (RGB); manifest purpose `maskable` | the drawing in `.claude/skills/run-eggfarm/render-icons.mjs` | headless Microsoft Edge, driven through `.claude/skills/run-eggfarm/cdp.mjs` | `node .claude/skills/run-eggfarm/render-icons.mjs` | 2026-12-04, commit 7d6a80c |
 | `client/public/apple-touch-icon.png` | 180 × 180 | full-bleed square (RGB), which iOS rounds itself; linked from `client/index.html` | the drawing in `.claude/skills/run-eggfarm/render-icons.mjs` | headless Microsoft Edge, driven through `.claude/skills/run-eggfarm/cdp.mjs` | `node .claude/skills/run-eggfarm/render-icons.mjs` | 2026-12-04, commit 7d6a80c |
 
-- **The drawing:** a 512 × 512 square in brand blue (#0A5BD8), with a corner radius of 113 for the rounded variants, and a white egg drawn as four curves, wider at the bottom than the top, spanning x 120 to 392 and y 96 to 424. The egg's farthest point is about 168 from the centre, inside the 205 radius that a maskable icon must keep clear. The same script writes `client/public/favicon.svg` (the rounded drawing, as text), which the browser tab and the sign-in screen's icon use.
+- **The drawing:** a 512 × 512 square in brand green (#007A3D), with a corner radius of 113 for the rounded variants, and a white egg drawn as four curves, wider at the bottom than the top, spanning x 120 to 392 and y 96 to 424. The egg's farthest point is about 168 from the centre, inside the 205 radius that a maskable icon must keep clear. The same script writes `client/public/favicon.svg` (the rounded drawing, as text), which the browser tab and the sign-in screen's icon use.
 - **The renderer:** for each size, `render-icons.mjs` opens a fresh headless browser through `cdp.mjs` with the viewport exactly the icon's size at 1 device pixel per CSS pixel and a transparent default background, loads the drawing, and saves a PNG screenshot. `cdp.mjs` takes Microsoft Edge first, then Chrome; set `EGGY_BROWSER` to use another Chromium browser.
-- **Dates:** the four PNGs and `favicon.svg` were rendered and committed on 2026-12-04, in commit 7d6a80c ("Add the blue app icon set and refresh the service worker cache"). None has changed since.
+- **Dates:** the four PNGs and `favicon.svg` were first rendered on 2026-12-04, in commit 7d6a80c ("Add the blue app icon set and refresh the service worker cache"), and re-rendered in brand green on 2026-12-08 with the Maya-style palette, when the service worker cache moved to `eggy-static-v3`.
 - **To change the icon:** edit the numbers in `render-icons.mjs`, never the PNGs, and run the command from the repository root. Then bump `CACHE_NAME` in `client/public/sw.js`: the service worker serves these unhashed files from its cache first, so an installed app would otherwise keep the old icon.

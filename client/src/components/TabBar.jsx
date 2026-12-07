@@ -50,7 +50,7 @@ export function TabBar({ tab, onOverview, onActivity, onAdd }) {
             type="button"
             aria-label="Add entry"
             onClick={onAdd}
-            className="flex size-[56px] items-center justify-center rounded-full bg-brand text-white shadow-[0_4px_12px_rgba(10,91,216,0.35)] hover:brightness-110 active:brightness-90 dark:shadow-[0_4px_12px_rgba(0,0,0,0.5)]"
+            className="flex size-[56px] items-center justify-center rounded-full bg-brand text-white shadow-[0_4px_12px_rgba(0,122,61,0.35)] hover:brightness-110 active:brightness-90 dark:shadow-[0_4px_12px_rgba(0,0,0,0.5)]"
           >
             <Plus size={24} aria-hidden="true" />
           </button>

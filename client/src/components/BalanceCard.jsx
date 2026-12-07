@@ -13,7 +13,7 @@ export function BalanceCard({ periodName, net, change, revenue, costs, emptyLedg
   return (
     <section
       aria-label="Net profit"
-      className="balance-card rounded-[20px] p-5 text-white shadow-[0_8px_24px_-8px_rgba(20,99,232,0.45)] dark:shadow-none"
+      className="balance-card rounded-[20px] p-5 text-white shadow-[0_8px_24px_-8px_rgba(0,0,0,0.45)] dark:shadow-none"
       style={{ background: 'linear-gradient(var(--card-a), var(--card-b))' }}
     >
       <div className="flex items-baseline justify-between gap-3 text-subhead">

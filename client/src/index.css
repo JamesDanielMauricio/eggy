@@ -17,10 +17,12 @@
   /* Placeholders only: too faint to carry content. */
   --label-3: #8E8E93;
 
-  --tint: #0A5BD8;
-  --brand: #0A5BD8;
-  --card-a: #1463E8;
-  --card-b: #0B4FCB;
+  /* Maya-style accent: one green for everything tappable, and a black
+     balance card. #007A3D carries white text at 5.45:1 (AA needs 4.5). */
+  --tint: #007A3D;
+  --brand: #007A3D;
+  --card-a: #1C1C1E;
+  --card-b: #000000;
 
   --positive: #1B7D3D;
   --pending: #C93400;
@@ -58,9 +60,12 @@
     --label-2: #98989F;
     --label-3: #636366;
 
-    --tint: #409CFF;
-    --card-a: #0B4FCB;
-    --card-b: #083E9E;
+    /* A brighter green for text on dark grounds (8.7:1 even on raised
+       #2C2C2E). A black card would vanish on the black page, so dark mode
+       uses a deep green one instead; white text on it is 10:1 or more. */
+    --tint: #2EE88E;
+    --card-a: #124A32;
+    --card-b: #0A2E1F;
 
     --positive: #30D158;
     --pending: #FF9F0A;
