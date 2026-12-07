@@ -166,9 +166,9 @@ export function Overview({ ledger, today, state, onStateChange, onAdd, onOpenEnt
   });
 
   // One period control, rendered in one place or the other (see
-  // OVERVIEW_WIDE_QUERY): in the title row on wide screens, under the title
-  // (and under the notice, when there is one) on narrower ones.
-  const periodControl = <Segmented name="granularity" label="Period" size="sm" options={PERIODS} value={granularity} onChange={changeGranularity} />;
+  // OVERVIEW_WIDE_QUERY): in the title row on wide screens, and on narrower
+  // ones as a row of chips under the big number it scopes.
+  const periodControl = <Segmented name="granularity" label="Period" size="sm" variant="chips" options={PERIODS} value={granularity} onChange={changeGranularity} />;
 
   return (
     <>
@@ -178,17 +178,19 @@ export function Overview({ ledger, today, state, onStateChange, onAdd, onOpenEnt
         trailing={account}
         below={notice}
       />
-      {!wide && <div className="mt-4">{periodControl}</div>}
       <div className={OVERVIEW_GRID}>
-        <div ref={leftColumn} className={`${OVERVIEW_COLUMN} ${STICKY_COLUMN}`} style={{ top: STICKY_TOP }} onFocus={finishFocusScroll}>
-          <BalanceCard
-            metric={metric}
-            onMetricChange={(next) => onStateChange({ ...state, metric: next })}
-            periodName={periodName(granularity, selected, today)}
-            figure={figure}
-            change={change}
-            emptyLedger={emptyLedger}
-          />
+        <div ref={leftColumn} className={`overview-left ${OVERVIEW_COLUMN} ${STICKY_COLUMN}`} style={{ top: STICKY_TOP }} onFocus={finishFocusScroll}>
+          <div className="flex flex-col gap-4">
+            <BalanceCard
+              metric={metric}
+              onMetricChange={(next) => onStateChange({ ...state, metric: next })}
+              periodName={periodName(granularity, selected, today)}
+              figure={figure}
+              change={change}
+              emptyLedger={emptyLedger}
+            />
+            {!wide && periodControl}
+          </div>
           <QuickActions unpaidCount={unpaid.count} onAdd={onAdd} onUnpaid={onShowUnpaid} />
           <ProfitChart
             granularity={granularity}

@@ -785,6 +785,19 @@ const sections = {
     check('there are four quick actions with 56px circles', circles.length === 4 && circles.every((c) => c === '56x56'), circles.join(' '));
     const bar = await page.evaluate(`(() => { const r = document.querySelector('input[name="granularity"]').closest('label').getBoundingClientRect(); return Math.round(r.height); })()`);
     check('the period control is 36px tall', bar === 36, `${bar}px`);
+    // The period control is a row of chips: the chosen one mint with black
+    // text, and on a phone it sits under the big number, as in the sketch.
+    const chip = await page.evaluate(`(() => {
+      const label = document.querySelector('input[name="granularity"]:checked').closest('label');
+      const thumb = label.querySelector('[data-chip-thumb]');
+      return {
+        fill: thumb && getComputedStyle(thumb).backgroundColor,
+        text: getComputedStyle(label.lastElementChild).color,
+        belowHero: label.getBoundingClientRect().top > document.querySelector('.hero-amount').getBoundingClientRect().bottom,
+      };
+    })()`);
+    check('the chosen period chip is mint with black text', chip.fill === 'rgb(46, 232, 142)' && chip.text === 'rgb(0, 0, 0)', JSON.stringify(chip));
+    check('on a phone the period chips sit under the big number', chip.belowHero, JSON.stringify(chip));
 
     // Review Focus 1: the figure never clips, down to the smallest phone.
     await page.setViewport(320, 640);
@@ -1185,7 +1198,7 @@ const sections = {
     const column = (y) => page.evaluate(`(async () => {
       window.scrollTo({ top: ${y}, behavior: 'instant' });
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      const col = document.querySelector('.balance-card').parentElement;
+      const col = document.querySelector('.overview-left');
       const style = getComputedStyle(col);
       const chart = [...document.querySelectorAll('article.profit-card, article.profit-card svg text')].map((el) => el.getBoundingClientRect().bottom);
       return {

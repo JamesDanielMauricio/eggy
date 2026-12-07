@@ -21,7 +21,13 @@ const HEIGHTS = { sm: 'min-h-9', md: 'min-h-10' };
 // No segment is ever narrower than its label (min-w-max): when large text
 // makes the labels too wide for one row, the row wraps onto a second one
 // instead of cutting them down to "D…", "W…".
-export function Segmented({ name, label, options, value, onChange, size = 'md', proportional = false }) {
+//
+// `variant="chips"` draws the same radios as separate pills with no track,
+// the chosen one filled mint with black text (13.1:1), for the Overview's
+// period control. The semibold label still carries the choice too, so the
+// mint is never the only cue.
+export function Segmented({ name, label, options, value, onChange, size = 'md', proportional = false, variant = 'segmented' }) {
+  const chips = variant === 'chips';
   // The thumb is shared between segments through layoutId, which must be
   // unique to this control: two Segmented controls on a screen would
   // otherwise steal each other's thumb.
@@ -30,7 +36,7 @@ export function Segmented({ name, label, options, value, onChange, size = 'md', 
 
   return (
     <LayoutGroup id={groupId}>
-      <div role="radiogroup" aria-label={label} className="flex w-full flex-wrap rounded-[9px] bg-fill">
+      <div role="radiogroup" aria-label={label} className={`flex w-full flex-wrap ${chips ? 'gap-2' : 'rounded-[9px] bg-fill'}`}>
         {options.map((option) => {
           const selected = option.value === value;
           return (
@@ -40,7 +46,7 @@ export function Segmented({ name, label, options, value, onChange, size = 'md', 
               // segment when the radio inside has keyboard focus. Drawn
               // inside the segment, since a ring outside would overlap its
               // neighbours.
-              className={`relative flex min-w-max ${HEIGHTS[size]} ${proportional ? 'flex-auto' : 'flex-1'} cursor-pointer items-center justify-center rounded-[9px] text-subhead has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-tint`}
+              className={`relative flex min-w-max ${HEIGHTS[size]} ${proportional ? 'flex-auto' : 'flex-1'} cursor-pointer items-center justify-center text-subhead has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-tint ${chips ? 'rounded-full bg-fill' : 'rounded-[9px]'} ${chips && selected ? 'text-on-accent' : ''}`}
             >
               <input
                 type="radio"
@@ -58,7 +64,8 @@ export function Segmented({ name, label, options, value, onChange, size = 'md', 
                 <motion.span
                   layoutId="segmented-thumb"
                   aria-hidden="true"
-                  className="absolute inset-0.5 rounded-[7px] bg-thumb shadow-[0_1px_3px_rgba(0,0,0,0.15)]"
+                  data-chip-thumb={chips ? '' : undefined}
+                  className={chips ? 'absolute inset-0 rounded-full bg-accent' : 'absolute inset-0.5 rounded-[7px] bg-thumb shadow-[0_1px_3px_rgba(0,0,0,0.15)]'}
                   transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: 'easeOut' }}
                 />
               )}
