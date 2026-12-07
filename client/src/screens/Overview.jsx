@@ -13,6 +13,7 @@ import { EGG_SIZES, expenseTotal, isPaid } from '../lib/catalog';
 import { formatCount, formatCurrency, formatEggs, formatTrays } from '../lib/format';
 import { periodName, periodPhrase } from '../lib/labels';
 import { getPeriodDefaultValue, periodValueOf, stepPeriod } from '../lib/periods';
+import { harvestTotals, metricFigure } from '../lib/metrics';
 import { breakdown } from '../lib/rows';
 import { firstPeriodValue, nextWindowEnd, periodSeries, windowCount } from '../lib/series';
 import { allTimeProfit, changeFor, changeText, periodEntries, periodSummary, unpaidSummary } from '../lib/summary';
@@ -117,7 +118,7 @@ export function Overview({ ledger, today, state, onStateChange, onAdd, onOpenEnt
   const leftColumn = useRef(null);
   useColumnHeight(leftColumn);
   const wide = useMediaQuery(OVERVIEW_WIDE_QUERY);
-  const { granularity, selected, windowEnd, view } = state;
+  const { granularity, selected, windowEnd, view, metric } = state;
   const summary = periodSummary(ledger, granularity, selected);
   const change = changeText(changeFor(ledger, granularity, selected, today));
   const emptyLedger = ledger.sales.length + ledger.expenses.length + ledger.harvests.length === 0;
@@ -153,9 +154,16 @@ export function Overview({ ledger, today, state, onStateChange, onAdd, onOpenEnt
   const sizeRows = breakdown(entries.sales.filter(isPaid), (sale) => sale.eggSize, (sale) => sale.quantity, EGG_SIZES)
     .filter((row) => row.value > 0)
     .map((row) => ({ name: row.name, valueText: formatEggs(row.value), share: row.share }));
-  const costRows = breakdown(entries.expenses, (expense) => expense.item, expenseTotal)
-    .filter((row) => row.value > 0)
-    .map((row) => ({ name: row.name, valueText: formatCurrency(row.value), share: row.share, item: row.name }));
+  const costBreakdown = breakdown(entries.expenses, (expense) => expense.item, expenseTotal).filter((row) => row.value > 0);
+  const costRows = costBreakdown.map((row) => ({ name: row.name, valueText: formatCurrency(row.value), share: row.share, item: row.name }));
+  // What the chosen tab over the big number shows. Costs come largest
+  // first, so the first row is where most of the money went.
+  const figure = metricFigure(metric, {
+    summary,
+    harvest: harvestTotals(entries.harvests),
+    topCost: costBreakdown[0] ? { name: costBreakdown[0].name, value: costBreakdown[0].value } : null,
+    phrase,
+  });
 
   // One period control, rendered in one place or the other (see
   // OVERVIEW_WIDE_QUERY): in the title row on wide screens, under the title
@@ -174,11 +182,11 @@ export function Overview({ ledger, today, state, onStateChange, onAdd, onOpenEnt
       <div className={OVERVIEW_GRID}>
         <div ref={leftColumn} className={`${OVERVIEW_COLUMN} ${STICKY_COLUMN}`} style={{ top: STICKY_TOP }} onFocus={finishFocusScroll}>
           <BalanceCard
+            metric={metric}
+            onMetricChange={(next) => onStateChange({ ...state, metric: next })}
             periodName={periodName(granularity, selected, today)}
-            net={summary.net}
+            figure={figure}
             change={change}
-            revenue={summary.revenue}
-            costs={summary.costs}
             emptyLedger={emptyLedger}
           />
           <QuickActions unpaidCount={unpaid.count} onAdd={onAdd} onUnpaid={onShowUnpaid} />

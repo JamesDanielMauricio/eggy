@@ -13,7 +13,7 @@ import path from 'node:path';
 import { launch } from './cdp.mjs';
 import { DEFAULT_DIST, startMockApi } from './mock-api.mjs';
 import { addDays, getPeriodDefaultValue, getTodayLocal, stepPeriod } from '../../../client/src/lib/periods.js';
-import { formatAmountInput, formatCurrency, formatEggs, formatShortDate, formatSigned, formatTrays } from '../../../client/src/lib/format.js';
+import { formatAmountInput, formatCount, formatCurrency, formatEggs, formatShortDate, formatSigned, formatTrays } from '../../../client/src/lib/format.js';
 import { lastExpenseDefaults, lastSaleDefaults } from '../../../client/src/lib/carryOver.js';
 import { salePrices } from '../../../client/src/lib/salePricing.js';
 import { periodLongName, periodName, periodShortName } from '../../../client/src/lib/labels.js';
@@ -726,8 +726,30 @@ const sections = {
         worst: Math.max(...frames.map((f) => f.over)),
       };
     }
-    check('Revenue shows the paid sales', (await text('.balance-revenue')) === formatCurrency(s.revenue), await text('.balance-revenue'));
-    check('Costs shows the expenses', (await text('.balance-costs')) === formatCurrency(s.costs), await text('.balance-costs'));
+    // The tabs over the big number: each switches it for the same month.
+    // Harvest is a count of eggs, never pesos.
+    const metric = async (value) => {
+      await page.click(`label:has(input[name="metric"][value="${value}"])`);
+      await page.sleep(400);
+      await until(atRest);
+    };
+    const harvested = periodEntries(L, 'monthly', month).harvests.reduce((n, h) => n + h.harvested, 0);
+    check('Profit is the tab on every launch', await exists('input[name="metric"][value="profit"]:checked'));
+    await metric('sales');
+    check('the Sales tab shows the paid sales', (await text(hero)).includes(formatCurrency(s.revenue)), `${await text(hero)} vs ${formatCurrency(s.revenue)}`);
+    await metric('costs');
+    check('the Costs tab shows the expenses', (await text(hero)).includes(formatCurrency(s.costs)), `${await text(hero)} vs ${formatCurrency(s.costs)}`);
+    await metric('harvest');
+    check('the Harvest tab shows the eggs harvested, with no peso sign', (await text(hero)).includes(formatCount(harvested)) && !(await text(hero)).includes('₱'), `${await text(hero)} vs ${formatCount(harvested)}`);
+    // Review Focus 4: the tab lives in the shell, so a visit to Activity
+    // doesn't reset it.
+    await page.click(`${TABS} a[href="#activity"]`);
+    await until(heading('Activity'));
+    await page.click(`${TABS} a[href="/"]`);
+    await until(heading('Overview'));
+    check('the Harvest tab is still chosen after a visit to Activity', await exists('input[name="metric"][value="harvest"]:checked'));
+    await metric('profit');
+    check('back on Profit the big number is the net again', (await text(hero)).includes(formatCurrency(s.net)), `${await text(hero)} vs ${formatCurrency(s.net)}`);
     const change = changeText(changeFor(L, 'monthly', month, today));
     check('the change pill says how the month compares', (await text('.change-pill')).includes(change.text), `${await text('.change-pill')} vs ${change.text}`);
     check('the pill is read out in words, not symbols', (await text('.change-pill .sr-only')) === change.spoken, await text('.change-pill .sr-only'));
@@ -1056,6 +1078,13 @@ const sections = {
     await withMock({ port: 3001, days: 0 }, async () => {
       check('an empty ledger shows ₱0.00', (await text(hero)).includes('₱0.00'), await text(hero));
       check('the card reads No entries yet', (await text('.balance-card')).includes('No entries yet'), await text('.balance-card'));
+      // Review Focus 2: no tab shows NaN or undefined on an empty ledger.
+      for (const value of ['sales', 'costs', 'harvest', 'profit']) {
+        await page.click(`label:has(input[name="metric"][value="${value}"])`);
+        await page.sleep(300);
+        const card = await text('.balance-card');
+        check(`on an empty ledger the ${value} tab shows no NaN or undefined`, !/NaN|undefined/.test(card), card);
+      }
       check('the chart reads No entries yet', (await text('article.profit-card')).includes('No entries yet'), await text('article.profit-card'));
       const emptyBars = await bars();
       check('the empty chart has one bar, the current month', emptyBars.length === 1 && emptyBars[0] === month, emptyBars.join(' '));
@@ -1201,6 +1230,10 @@ const sections = {
     await column(0);
     const largeRow = await periodPlace();
     check('with 200% text the title row wraps rather than overflowing', !largeRow.overlap && largeRow.inside && largeRow.tooWide <= 0, JSON.stringify(largeRow));
+    // Review Focus 1: the four tabs wrap rather than overlap with large text.
+    const tabBoxes = await page.evaluate(`[...document.querySelectorAll('label:has(input[name="metric"])')].map((el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; })`);
+    const tabsMeet = tabBoxes.some((a, i) => tabBoxes.some((b, j) => i < j && a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5));
+    check('with 200% text the four metric tabs never overlap', tabBoxes.length === 4 && !tabsMeet, JSON.stringify(tabBoxes));
     // A new choice in that wrapped row moves nothing: not the segments, and
     // not the title or the account button beside them.
     const largePeriods = await segmentsOf('granularity');

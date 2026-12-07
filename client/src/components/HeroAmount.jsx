@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { animate, useReducedMotion } from 'motion/react';
-import { formatCurrency, splitCurrency } from '../lib/format';
+import { formatCount, formatCurrency, splitCurrency } from '../lib/format';
 
 // The three sizes the figure steps down through, widest first: 48, 40 and
 // 34px at the usual text size. They're in rem, like all the app's text, so
@@ -28,7 +28,11 @@ function fitSize(needed, available) {
 // type calls for) at rest and all through the roll. A screen reader gets the
 // whole amount as one plain string; the styled pieces are hidden from it so
 // it isn't read as "₱48,230" then ".50".
-export function HeroAmount({ value }) {
+//
+// `format` is 'currency' (pesos and cents) or 'count' (a whole number, for
+// the Harvest tab's eggs). Every rule above holds for both, because the
+// sizing measures whatever text is actually drawn.
+export function HeroAmount({ value, format = 'currency' }) {
   const reduceMotion = useReducedMotion();
   const ref = useRef(null);
   const measureRef = useRef(null);
@@ -56,6 +60,10 @@ export function HeroAmount({ value }) {
   // new value mid-roll carries on from wherever the figure had got to), and
   // what the start copy below holds when the roll is judged.
   const onScreen = useEffectEvent(() => shown);
+  // The format the figure was last drawn in. Switching tabs from pesos to
+  // eggs changes what the number means, so that change never rolls: the
+  // in-between frames would be meaningless.
+  const lastFormat = useRef(format);
 
   // Whether every frame of a roll from what's on screen to the new value
   // fits the card at the size the new value gets. Every frame is a number
@@ -76,7 +84,13 @@ export function HeroAmount({ value }) {
     // On first render the figure already shows `value`, so this returns
     // before animating: it never rolls up from nothing on load.
     const from = onScreen();
+    const formatChanged = lastFormat.current !== format;
+    lastFormat.current = format;
     if (from === value) return undefined;
+    if (formatChanged) {
+      setShown(value);
+      return undefined;
+    }
     // With reduced motion, or when a frame of the roll might not fit, the
     // new figure simply replaces the old one. Nothing is ever clipped, and
     // the size never has to change when a roll ends.
@@ -87,7 +101,7 @@ export function HeroAmount({ value }) {
     const roll = animate(from, value, { duration: 0.3, ease: 'easeOut', onUpdate: setShown });
     // A new value mid-roll stops this one, and the next starts from there.
     return () => roll.stop();
-  }, [value, reduceMotion]);
+  }, [value, format, reduceMotion]);
 
   // The fit is judged once, on the FINAL figure's copy, not on the number
   // mid-roll: otherwise the size would flicker as the digits changed. With
@@ -97,7 +111,7 @@ export function HeroAmount({ value }) {
   // (scrollWidth) without adding to the page's width. A layout effect, so
   // the right size is in place before the browser paints; it runs again
   // once the widest digit is known.
-  const finalText = formatCurrency(value);
+  const finalText = format === 'count' ? formatCount(value) : formatCurrency(value);
   const refit = () => {
     if (ref.current && measureRef.current) {
       setSize(fitSize(measureRef.current.scrollWidth, ref.current.clientWidth));
@@ -121,16 +135,16 @@ export function HeroAmount({ value }) {
     >
       <span className="sr-only">{finalText}</span>
       <span aria-hidden="true">
-        <Figure value={shown} />
+        <Figure value={shown} format={format} />
       </span>
       {/* The measuring copies, every digit the widest: the final figure, and
           the one on screen (where a roll would start). Then the row of ten
           digits the widest is picked from. */}
       <span ref={measureRef} aria-hidden="true" className={MEASURE} style={{ fontSize: `${MEASURE_SIZE}rem` }}>
-        <Figure value={value} digit={widestDigit} />
+        <Figure value={value} format={format} digit={widestDigit} />
       </span>
       <span ref={startRef} aria-hidden="true" className={MEASURE} style={{ fontSize: `${MEASURE_SIZE}rem` }}>
-        <Figure value={shown} digit={widestDigit} />
+        <Figure value={shown} format={format} digit={widestDigit} />
       </span>
       <span ref={digitsRef} aria-hidden="true" className={MEASURE} style={{ fontSize: `${MEASURE_SIZE}rem` }}>
         {[...DIGITS].map((digit) => (
@@ -145,9 +159,11 @@ const MEASURE = 'pointer-events-none invisible absolute left-0 top-0 block h-0 w
 
 // Given a `digit`, every digit of the figure is drawn as that one instead:
 // the measuring copies use it to stand for the widest figure of that shape.
-function Figure({ value, digit }) {
+// A count is drawn whole: no peso sign, no cents.
+function Figure({ value, format, digit }) {
+  const draw = (text) => (digit ? text.replace(/[0-9]/g, digit) : text);
+  if (format === 'count') return draw(formatCount(value));
   const { sign, pesos, cents } = splitCurrency(value);
-  const draw = (text) => (digit ? text.replace(/\d/g, digit) : text);
   return (
     <>
       {sign}

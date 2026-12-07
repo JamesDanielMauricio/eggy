@@ -1,60 +1,106 @@
+import { useId } from 'react';
+import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { HeroAmount } from './HeroAmount';
-import { formatCurrency } from '../lib/format';
+import { METRICS, METRIC_LABELS } from '../lib/metrics';
 
 const ARROWS = { up: ArrowUp, down: ArrowDown };
 
-// The Overview's headline: the selected period's profit, how it compares
-// with the one before, and what came in and went out. It's for reading
-// only, so nothing on it responds to a tap. All text is white because the
-// card is always blue (in light and dark), and white on it passes contrast.
-export function BalanceCard({ periodName, net, change, revenue, costs, emptyLedger }) {
+// The Overview's headline, in the style of a money app's balance: text tabs
+// (Profit, Sales, Costs, Harvest), then the chosen one's big number for the
+// selected period, black on the white page, with what it is and when under
+// it. It's for reading only, apart from the tabs. `figure` comes from
+// metricFigure() in lib/metrics.js; `change` is the Profit tab's comparison
+// with the period before, drawn as a pill.
+export function BalanceCard({ metric, onMetricChange, periodName, figure, change, emptyLedger }) {
   const Arrow = ARROWS[change?.direction];
   return (
-    <section
-      aria-label="Net profit"
-      className="balance-card rounded-[20px] p-5 text-white shadow-[0_8px_24px_-8px_rgba(0,0,0,0.45)] dark:shadow-none"
-      style={{ background: 'linear-gradient(var(--card-a), var(--card-b))' }}
-    >
-      <div className="flex items-baseline justify-between gap-3 text-subhead">
-        <span>Net profit</span>
-        <span className="balance-period text-right">{periodName}</span>
+    <section aria-label={figure.label} className="balance-card">
+      <MetricTabs value={metric} onChange={onMetricChange} />
+      <div className="mt-4">
+        <HeroAmount value={figure.value} format={figure.format} />
       </div>
-      <div className="mt-1">
-        <HeroAmount value={net} />
-      </div>
-      {/* The row keeps its height whichever of the three it holds, so the
-          card doesn't jump when the period changes. */}
-      <div className="mt-3 flex min-h-7 items-center">
+      {/* What the number is and when, under it rather than above: the tab
+          already names it, so a label over the figure would only repeat. */}
+      <p className="mt-1 text-subhead text-label-2">
+        {figure.label} · <span className="balance-period">{periodName}</span>
+      </p>
+      {/* The row keeps its height whichever of these it holds, so the page
+          doesn't jump when the tab or the period changes. */}
+      <div className="mt-3 flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1">
         {emptyLedger ? (
           <p className="text-footnote font-semibold">No entries yet</p>
-        ) : change && (
-          // White at 14%, not the 18% first planned: the white wash lifts
-          // the blue behind the pill's white text, and at 18% that came to
-          // 4.3:1 in light mode, under the 4.5:1 that 13px text needs. At
-          // 14% it's at least 4.6:1 where the gradient is lightest.
-          // The arrow is a line icon like the rest of the app's glyphs. It's
-          // 1em, so it always matches the pill's text, large text included,
-          // with a slightly heavier stroke to sit with the semibold letters.
-          // Hidden from screen readers, which hear "Up" or "Down" instead.
-          <p className="change-pill inline-flex items-center gap-1 rounded-full bg-white/14 px-3 py-1 text-footnote font-semibold">
-            {Arrow && <Arrow className="size-[1em] shrink-0" strokeWidth={2.5} aria-hidden="true" />}
-            <span aria-hidden="true">{change.text}</span>
-            <span className="sr-only">{change.spoken}</span>
-          </p>
+        ) : metric === 'profit' ? (
+          change && (
+            // The arrow is a line icon at 1em, with a slightly heavier stroke
+            // to sit with the semibold letters. Hidden from screen readers,
+            // which hear "Up" or "Down" in the words instead. Black on the
+            // grey fill, so it reads in both themes.
+            <p className="change-pill inline-flex items-center gap-1 rounded-full bg-fill px-3 py-1 text-footnote font-semibold text-label">
+              {Arrow && <Arrow className="size-[1em] shrink-0" strokeWidth={2.5} aria-hidden="true" />}
+              <span aria-hidden="true">{change.text}</span>
+              <span className="sr-only">{change.spoken}</span>
+            </p>
+          )
+        ) : (
+          figure.lines.map((line) => (
+            <p key={line.text} className="balance-line text-subhead text-label-2">
+              {line.text}
+            </p>
+          ))
         )}
       </div>
-      {/* Wraps onto two lines when two long amounts won't fit side by side. */}
-      <div className="mt-5 flex flex-wrap justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0">
-          <p className="text-footnote">Revenue</p>
-          <p className="balance-revenue text-headline tabular-nums">{formatCurrency(revenue)}</p>
-        </div>
-        <div className="min-w-0">
-          <p className="text-footnote">Costs</p>
-          <p className="balance-costs text-headline tabular-nums">{formatCurrency(costs)}</p>
-        </div>
-      </div>
     </section>
+  );
+}
+
+// The four tabs. They're native radio buttons, like the period control, so
+// the arrow keys, form semantics and screen-reader announcements come from
+// the browser. The chosen tab is black and semibold with a green line under
+// it; the others are grey and regular. The weight and colour carry the
+// choice on their own (the line is a second cue), and every label is laid
+// out at its semibold width, so a new choice moves nothing.
+function MetricTabs({ value, onChange }) {
+  const groupId = useId();
+  const reduceMotion = useReducedMotion();
+  return (
+    <LayoutGroup id={groupId}>
+      <div role="radiogroup" aria-label="Show" className="flex flex-wrap gap-x-5 border-b-[0.5px] border-separator">
+        {METRICS.map((option) => {
+          const selected = option === value;
+          return (
+            <label
+              key={option}
+              className={`relative flex min-h-11 min-w-max cursor-pointer items-center text-body has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-tint ${selected ? 'text-label' : 'text-label-2 hover:text-label'}`}
+            >
+              <input
+                type="radio"
+                name="metric"
+                value={option}
+                checked={selected}
+                onChange={() => onChange(option)}
+                // Covers the whole tab so a tap anywhere on it lands on the
+                // radio; opacity-0 rather than display:none keeps it focusable.
+                className="absolute inset-0 size-full cursor-pointer opacity-0"
+              />
+              <span
+                data-label={METRIC_LABELS[option]}
+                className={`relative whitespace-nowrap ${selected ? 'font-semibold' : ''} after:invisible after:block after:h-0 after:overflow-hidden after:font-semibold after:content-[attr(data-label)]`}
+              >
+                {METRIC_LABELS[option]}
+              </span>
+              {selected && (
+                <motion.span
+                  layoutId="metric-underline"
+                  aria-hidden="true"
+                  className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-tint"
+                  transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: 'easeOut' }}
+                />
+              )}
+            </label>
+          );
+        })}
+      </div>
+    </LayoutGroup>
   );
 }
