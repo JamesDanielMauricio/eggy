@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { OVERVIEW_COLUMN, OVERVIEW_GRID, OVERVIEW_TITLE_PERIOD, OVERVIEW_WIDE_QUERY, OVERVIEW_WIDE_WIDTH } from '../screens/Overview';
-import { ScrollEdgeFade, TAB_BAR_BOTTOM, TAB_BAR_CLEARANCE, TAB_BAR_HEIGHT } from './TabBar';
+import { ScrollEdgeFade, TAB_BAR_BOTTOM, TAB_BAR_CLEARANCE, TAB_BAR_HEIGHT, TAB_BAR_OVERHANG } from './TabBar';
 
 const BLOCK = 'bg-fill motion-safe:animate-pulse';
 
@@ -13,9 +13,10 @@ const BLOCK = 'bg-fill motion-safe:animate-pulse';
 // "loading", so reduced motion keeps the blocks still.
 export function OverviewSkeleton() {
   // The period control's block goes where the Overview puts the control: in
-  // the title row from 1100px, under it below that (OVERVIEW_WIDE_QUERY).
+  // the title row from 1100px, under the big number below that
+  // (OVERVIEW_WIDE_QUERY).
   const wide = useMediaQuery(OVERVIEW_WIDE_QUERY);
-  const title = <div className={`skeleton-title ${BLOCK} h-[2.5625rem] w-40 rounded-lg`} />;
+  const title = <div className={`skeleton-title ${BLOCK} h-[2.125rem] w-36 rounded-lg`} />;
   const account = <div className={`skeleton-account ${BLOCK} mr-1 size-9 rounded-full`} />;
   const period = `skeleton-period ${BLOCK} h-9 rounded-lg`;
   return (
@@ -40,24 +41,24 @@ export function OverviewSkeleton() {
               {title}
               {account}
             </div>
-            <div className={`${period} mt-4`} />
           </>
         )}
         {/* skeleton-card and skeleton-rows are for the smoke test, which
             checks that the columns sit side by side on wide screens. */}
         <div className={OVERVIEW_GRID}>
-          {/* The card, the four quick actions and the chart. */}
+          {/* The tabs and the big number (with the period chips under them
+              on phones), the icon grid's card and the chart. */}
           <div className={OVERVIEW_COLUMN}>
-            <div className={`skeleton-card ${BLOCK} h-48 rounded-[20px]`} />
-            <div className="grid grid-cols-4 gap-2">
-              {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="flex flex-col items-center gap-2">
-                  <div className={`${BLOCK} size-14 rounded-full`} />
-                  <div className={`${BLOCK} h-3 w-12 rounded`} />
-                </div>
-              ))}
+            <div className="flex flex-col gap-4">
+              <div className="skeleton-card flex flex-col gap-4">
+                <div className={`${BLOCK} h-11 rounded-lg`} />
+                <div className={`${BLOCK} h-[3.25rem] w-3/4 rounded-lg`} />
+                <div className={`${BLOCK} h-5 w-1/2 rounded`} />
+              </div>
+              {!wide && <div className={period} />}
             </div>
-            <div className={`${BLOCK} h-64 rounded-xl`} />
+            <div className={`${BLOCK} h-[10.5rem] rounded-2xl`} />
+            <div className={`${BLOCK} h-64 rounded-2xl`} />
           </div>
           {/* Some list rows: a heading and its list, twice, where the details
               and the first breakdown will be. Beside the card on wide screens
@@ -67,7 +68,7 @@ export function OverviewSkeleton() {
             {[5, 4].map((rows, group) => (
               <div key={group}>
                 <div className={`${BLOCK} h-[1.5625rem] w-28 rounded-md`} />
-                <div className="mt-2 flex flex-col gap-0.5 overflow-hidden rounded-xl">
+                <div className="mt-2 flex flex-col gap-0.5 overflow-hidden rounded-2xl">
                   {Array.from({ length: rows }, (_, i) => (
                     <div key={i} className={`${BLOCK} h-[3.25rem]`} />
                   ))}
@@ -90,12 +91,14 @@ export function OverviewSkeleton() {
           <ScrollEdgeFade />
           <div
             aria-hidden="true"
-            className="tab-bar-outline fixed inset-x-4 z-30 mx-auto grid grid-cols-3 items-center justify-items-center rounded-full border-[0.5px] border-separator bg-surface/80 px-2 md:max-w-[400px]"
-            style={{ bottom: TAB_BAR_BOTTOM, minHeight: TAB_BAR_HEIGHT }}
+            className="tab-bar-outline fixed inset-x-0 z-30 border-t-[0.5px] border-separator bg-bg"
+            style={{ bottom: TAB_BAR_BOTTOM, paddingBottom: 'env(safe-area-inset-bottom)' }}
           >
-            <div className={`${BLOCK} size-6 rounded-md`} />
-            <div className={`${BLOCK} size-14 rounded-full`} />
-            <div className={`${BLOCK} size-6 rounded-md`} />
+            <div className="mx-auto grid max-w-[400px] grid-cols-3 items-center justify-items-center px-2" style={{ minHeight: TAB_BAR_HEIGHT }}>
+              <div className={`${BLOCK} size-6 rounded-md`} />
+              <div className={`${BLOCK} size-14 self-start rounded-full`} style={{ marginTop: `calc(-1 * ${TAB_BAR_OVERHANG})` }} />
+              <div className={`${BLOCK} size-6 rounded-md`} />
+            </div>
           </div>
         </>,
         document.body,

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { TAB_BAR_BOTTOM, TAB_BAR_HEIGHT } from './TabBar';
+import { TAB_BAR_CLEARANCE } from './TabBar';
 
 const ToastContext = createContext(() => {});
 // How an open dialog lends the toast a host inside itself: addHost(host)
@@ -32,7 +32,8 @@ function Host({ onReady }) {
   return (
     <div
       className="pointer-events-none fixed inset-x-4 z-40 grid"
-      style={{ bottom: `calc(${TAB_BAR_BOTTOM} + ${TAB_BAR_HEIGHT} + 0.75rem)` }}
+      // Just above the raised +, 0.75rem clear of it.
+      style={{ bottom: `calc(${TAB_BAR_CLEARANCE} - 0.25rem)` }}
     >
       <div ref={live} role="status" aria-live="polite" aria-atomic="true" className="col-start-1 row-start-1 flex justify-center" />
       <div ref={quiet} aria-hidden="true" className="col-start-1 row-start-1 flex justify-center" />

@@ -329,7 +329,7 @@ const sections = {
   // Tabs and Back, every way out of a sheet, then a first load that fails.
   async shell() {
     const current = `${TABS} a[aria-current="page"]`;
-    check('Overview is the current tab', (await text(current)) === 'Overview', await text(current));
+    check('Home is the current tab', (await text(current)) === 'Home', await text(current));
     // Phones paint their own flash over whatever is tapped (Android's is a
     // see-through blue), on top of the app's pressed states. Tailwind's base
     // styles switch it off on <html>, and every element inherits that; this
@@ -508,29 +508,33 @@ const sections = {
 
     check('the toast region is ready', await exists('[role="status"]'));
 
-    // The scroll-edge fade: from the screen's bottom edge to just above the
-    // bar, in the page's own ground colour, under the bar and over the page,
-    // across the whole width, and never in the way of a tap.
-    const fade = await page.evaluate(`(() => {
-      const el = document.querySelector('.scroll-edge-fade');
+    // The bottom bar: flat and full width on the screen's bottom edge, in
+    // the page colour, with the mint + rising above it. A zero-height marker
+    // (.scroll-edge-fade) sits at the top of the +: the line page content
+    // and keyboard focus stop above. It never takes a tap.
+    const barShape = await page.evaluate(`(() => {
       const nav = document.querySelector(${JSON.stringify(TABS)});
-      if (!el || !nav) return null;
-      const f = el.getBoundingClientRect();
+      const plus = document.querySelector('button[aria-label="Add entry"]');
+      const marker = document.querySelector('.scroll-edge-fade');
+      if (!nav || !plus || !marker) return null;
       const n = nav.getBoundingClientRect();
-      const style = getComputedStyle(el);
+      const p = plus.getBoundingClientRect();
+      const m = marker.getBoundingClientRect();
       return {
-        bottom: Math.round(innerHeight - f.bottom),
-        above: Math.round(n.top - f.top),
-        fullWidth: Math.round(f.width) === document.documentElement.clientWidth,
-        under: Number(style.zIndex) < Number(getComputedStyle(nav).zIndex),
-        taps: style.pointerEvents,
-        ground: style.backgroundImage.includes(getComputedStyle(document.body).backgroundColor),
+        bottom: Math.round(innerHeight - n.bottom),
+        fullWidth: Math.round(n.width) === document.documentElement.clientWidth,
+        ground: getComputedStyle(nav).backgroundColor === getComputedStyle(document.body).backgroundColor,
+        plusRises: p.top < n.top - 1,
+        plusFill: getComputedStyle(plus).backgroundColor,
+        markerAtPlus: Math.abs(m.top - p.top) <= 1,
+        markerTaps: getComputedStyle(marker).pointerEvents,
+        markerHeight: m.height,
       };
     })()`);
     check(
-      'a ground-colour fade runs from the screen\'s bottom edge to just above the bar, under it, letting taps through',
-      !!fade && fade.bottom === 0 && fade.above > 0 && fade.above <= 16 && fade.fullWidth && fade.under && fade.taps === 'none' && fade.ground,
-      JSON.stringify(fade),
+      'a flat full-width bar sits on the bottom edge in the page colour, its mint + rising above it, with the clearance line at the top of the +',
+      !!barShape && barShape.bottom === 0 && barShape.fullWidth && barShape.ground && barShape.plusRises && barShape.plusFill === 'rgb(46, 232, 142)' && barShape.markerAtPlus && barShape.markerTaps === 'none' && barShape.markerHeight === 0,
+      JSON.stringify(barShape),
     );
 
     // The page's scrollbar is coloured from the palette, so its thumb must
@@ -1231,10 +1235,12 @@ const sections = {
         fadeTop: Math.round(document.querySelector('.scroll-edge-fade').getBoundingClientRect().top),
         barBottom: Math.round(document.querySelector('.compact-bar').getBoundingClientRect().bottom),
         tabsTop: Math.round(document.querySelector(${JSON.stringify(TABS)}).getBoundingClientRect().top),
-        gap: parseFloat(getComputedStyle(document.documentElement).fontSize) * 1.5,
+        // Where page content stops above the bar and its raised +: the
+        // page's scroll padding, which is the bar's clearance.
+        clearLine: Math.round(innerHeight - parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom)),
       };
     })()`);
-    const clearOfTabs = (m) => Math.abs(m.chartBottom - (m.tabsTop - m.gap)) <= 1;
+    const clearOfTabs = (m) => Math.abs(m.chartBottom - m.clearLine) <= 1;
     const rest = await column(0);
     const held = await column(200);
     const pageEnd = await column(100000);
@@ -1249,7 +1255,7 @@ const sections = {
     // Scrolled, it holds at whichever place applies: 1rem under the compact
     // bar when the column fits the window, or where the chart's end shows
     // just above the tab bar's clearance when it's taller than that.
-    const underBar = Math.abs(held.top - (held.barBottom + 16)) <= 1 && held.chartBottom <= held.tabsTop - held.gap;
+    const underBar = Math.abs(held.top - (held.barBottom + 16)) <= 1 && held.chartBottom <= held.clearLine;
     check('scrolled, it holds 1rem under the compact bar, or, when taller than the window, with the end of the chart just clear of the tab bar', underBar || clearOfTabs(held), JSON.stringify(held));
     check('and it stays there to the end of the page', pageEnd.y > held.y && pageEnd.top === held.top, JSON.stringify(pageEnd));
     await page.setViewport(1100, 700);

@@ -2,20 +2,22 @@ import { createPortal } from 'react-dom';
 import { useIsPresent } from 'motion/react';
 import { List, Plus, Wallet } from 'lucide-react';
 
-// Where the floating bar sits, shared with the page padding, the toast and
-// the loading skeleton so nothing ends up hidden behind it. The values are
-// defined in index.css (just above the iPhone's home indicator, at least
-// 1rem off the bottom edge), because the page's scroll padding needs them
-// too; these name them for inline styles.
+// The bar's measurements, shared with the page padding, the toast, the
+// loading skeleton and the Overview's sticky column so nothing ends up
+// hidden behind it. The values are defined in index.css, because the page's
+// scroll padding needs them too; these name them for inline styles.
 export const TAB_BAR_BOTTOM = 'var(--tab-bar-bottom)';
 export const TAB_BAR_HEIGHT = 'var(--tab-bar-height)';
-// Page content stops 24px above the bar, so the bar never covers the last row.
+// How far the + rises above the bar's top edge.
+export const TAB_BAR_OVERHANG = 'var(--tab-bar-overhang)';
+// Where page content stops: 1rem above the top of the +.
 export const TAB_BAR_CLEARANCE = 'var(--tab-bar-clearance)';
 
-// A floating capsule: the Overview and Activity tabs either side of a raised
-// + button. The + is a button, not a tab, since it opens a sheet rather
-// than a screen. The material is translucent, so content scrolling
-// underneath shows through blurred instead of vanishing behind a slab.
+// A flat bar across the bottom of the screen, in the page's own colour with
+// a hairline above it, as in a money app: Home and Activity either side of a
+// mint + that rises above the bar. The + is a button, not a tab, since it
+// opens a sheet rather than a screen. On wide screens the bar still spans
+// the window, and its three cells sit together in the middle 400px.
 //
 // It's drawn straight into <body> (a portal), not inside the screen. Screens
 // slide in with a CSS transform, and while an element has a transform, any
@@ -35,52 +37,49 @@ export function TabBar({ tab, onOverview, onActivity, onAdd }) {
       <nav
         aria-label="Tabs"
         inert={!present}
-        className="fixed inset-x-4 z-30 mx-auto grid grid-cols-3 items-center rounded-full border-[0.5px] border-separator bg-surface/80 px-2 shadow-[0_4px_16px_rgba(0,0,0,0.08)] backdrop-blur-xl md:max-w-[400px]"
-        style={{ bottom: TAB_BAR_BOTTOM, minHeight: TAB_BAR_HEIGHT }}
+        className="fixed inset-x-0 z-30 border-t-[0.5px] border-separator bg-bg"
+        style={{ bottom: TAB_BAR_BOTTOM, paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
-        <TabLink href="/" label="Overview" icon={Wallet} current={tab === 'overview'} onSelect={onOverview} />
-        {/* The + is 56px in px, not rem: it holds only an icon, which keeps
-            its size when the phone's text gets larger. In rem it doubled with
-            200% text and spread over the "Overview" and "Activity" labels.
-            Its soft blue shadow is for light mode only, like the balance
-            card's: on the dark bar a blue shadow reads as a glow, so there it
-            lifts the button with a plain dark shadow instead. */}
-        <div className="flex justify-center">
-          <button
-            type="button"
-            aria-label="Add entry"
-            onClick={onAdd}
-            className="flex size-[56px] items-center justify-center rounded-full bg-brand text-white shadow-[0_4px_12px_rgba(0,122,61,0.35)] hover:brightness-110 active:brightness-90 dark:shadow-[0_4px_12px_rgba(0,0,0,0.5)]"
-          >
-            <Plus size={24} aria-hidden="true" />
-          </button>
+        <div className="mx-auto grid max-w-[400px] grid-cols-3 items-center px-2" style={{ minHeight: TAB_BAR_HEIGHT }}>
+          <TabLink href="/" label="Home" icon={Wallet} current={tab === 'overview'} onSelect={onOverview} />
+          {/* The + is 56px in px, not rem: it holds only an icon, which keeps
+              its size when the phone's text gets larger. In rem it doubled
+              with 200% text and spread over the labels beside it. It's
+              centred on the bar's top edge (self-start, then up by half its
+              height), black on mint (13.1:1), with a soft neutral shadow
+              that lifts it in both themes. */}
+          <div className="flex justify-center self-start">
+            <button
+              type="button"
+              aria-label="Add entry"
+              onClick={onAdd}
+              className="flex size-[56px] items-center justify-center rounded-full bg-accent text-on-accent shadow-[0_4px_12px_rgba(0,0,0,0.18)] hover:brightness-105 active:brightness-95 dark:shadow-[0_4px_12px_rgba(0,0,0,0.5)]"
+              style={{ marginTop: `calc(-1 * ${TAB_BAR_OVERHANG})` }}
+            >
+              <Plus size={24} strokeWidth={2.5} aria-hidden="true" />
+            </button>
+          </div>
+          <TabLink href="#activity" label="Activity" icon={List} current={tab === 'activity'} onSelect={onActivity} />
         </div>
-        <TabLink href="#activity" label="Activity" icon={List} current={tab === 'activity'} onSelect={onActivity} />
       </nav>
     </>,
     document.body,
   );
 }
 
-// The scroll-edge effect under the floating bar: towards the bottom of the
-// screen the page fades into its own ground colour, so whatever scrolls
-// under and beside the bar is calmed instead of showing as crisp fragments
-// around it. Solid from the screen's edge up to the bar's middle (the strip
-// it floats over, the home indicator's included, and the text beside its
-// rounded ends), then thinning to nothing just above it. It sits over the
-// page and under the bar (z-20, the compact title bar's layer at the top),
-// at every width, and lets every tap through. The loading skeleton draws it
-// too, so it's already in place when the real bar arrives. Keyboard focus
-// never stops underneath it: see the scroll padding in index.css.
+// An invisible line at the top of the +, where page content and keyboard
+// focus stop above the bar. It draws nothing and takes no taps; it's what
+// switches on the page's scroll padding in index.css (html:has(...)), and
+// the smoke test measures focus rings against it. Screens without the bar
+// (sign-in, the full-screen error) don't render it, so they keep the whole
+// window. The loading skeleton renders it too, so nothing moves when the
+// Overview arrives. (The name is from the fade it replaced.)
 export function ScrollEdgeFade() {
   return (
     <div
       aria-hidden="true"
-      className="scroll-edge-fade pointer-events-none fixed inset-x-0 bottom-0 z-20"
-      style={{
-        height: `calc(${TAB_BAR_BOTTOM} + ${TAB_BAR_HEIGHT} + 0.75rem)`,
-        background: `linear-gradient(to top, var(--bg) calc(${TAB_BAR_BOTTOM} + ${TAB_BAR_HEIGHT} / 2), transparent)`,
-      }}
+      className="scroll-edge-fade pointer-events-none fixed inset-x-0 h-0"
+      style={{ bottom: `calc(${TAB_BAR_BOTTOM} + env(safe-area-inset-bottom) + ${TAB_BAR_HEIGHT} + ${TAB_BAR_OVERHANG})` }}
     />
   );
 }
@@ -99,7 +98,7 @@ function TabLink({ href, label, icon: Icon, current, onSelect }) {
       href={href}
       aria-current={current ? 'page' : undefined}
       onClick={handleClick}
-      className={`flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-full py-1 no-underline ${current ? 'text-tint' : 'text-label-2 hover:text-label'}`}
+      className={`flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl py-1 no-underline ${current ? 'text-tint' : 'text-label-2 hover:text-label'}`}
     >
       <Icon size={24} aria-hidden="true" />
       <span className="text-caption2 font-medium">{label}</span>

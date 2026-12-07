@@ -174,18 +174,21 @@
   --text-caption2--line-height: 0.8125rem;
 }
 
-/* The two bars drawn over the page, measured in one place. The floating
-   tab bar rests just above the iPhone's home indicator (the bottom safe
-   area); phones without one report 0 there, so it keeps at least 1rem off
-   the edge and still floats. Page content stops 1.5rem (24px) above it, so
-   it never covers the last row. The compact title bar is 2.75rem tall under
-   the status bar. The components read these through the constants in
+/* The two bars drawn over the page, measured in one place. The bottom bar
+   is flat and full width on the screen's bottom edge, 4rem tall above the
+   iPhone's home indicator (the bottom safe area, padded inside the bar).
+   Its mint + is a fixed 56px circle centred on the bar's top edge, so it
+   rises 28px above the bar; that's in px because the button is, and the
+   two must match at any text size. Page content and keyboard focus stop
+   1rem above the top of the +, so it never covers the last row. The
+   compact title bar is 2.75rem tall under the status bar. The components read these through the constants in
    TabBar.jsx and LargeTitle.jsx, and the scroll padding below reads them
    too, so the two can't drift apart. */
 :root {
-  --tab-bar-bottom: max(env(safe-area-inset-bottom), 1rem);
+  --tab-bar-bottom: 0px;
   --tab-bar-height: 4rem;
-  --tab-bar-clearance: calc(var(--tab-bar-height) + var(--tab-bar-bottom) + 1.5rem);
+  --tab-bar-overhang: 28px;
+  --tab-bar-clearance: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + var(--tab-bar-overhang) + 1rem);
   --compact-bar-height: 2.75rem;
 }
 
