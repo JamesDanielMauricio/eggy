@@ -83,7 +83,7 @@ export function ProfitChart({
   const asTable = view === 'table';
 
   return (
-    <article className="profit-card rounded-xl bg-surface p-4">
+    <article className="profit-card rounded-2xl bg-surface p-4">
       {/* The buttons' negative margins keep their 44px tap targets without
           making the header taller than its title. No gaps: the buttons'
           own padding spaces them, and on a 360px phone "Profit by month"

@@ -1,13 +1,13 @@
 import { ChevronRight } from 'lucide-react';
 
-// A block of rows on the surface colour with rounded corners, sitting flat
-// on the grey page, as in iPhone's settings. It's a real list (<ul>), so a
+// A block of rows on a soft grey card with 16px corners, sitting flat on the
+// white page. It's a real list (<ul>), so a
 // screen reader says how many rows it holds and can step through them. The
 // role repeats what <ul> already says because Safari drops a list's role
 // once its bullets are styled away (Tailwind's base does that to every
 // list), and VoiceOver would then never say "list, 6 items".
 export function InsetList({ children }) {
-  return <ul role="list" className="rounded-xl bg-surface">{children}</ul>;
+  return <ul role="list" className="rounded-2xl bg-surface">{children}</ul>;
 }
 
 // One row: a label on the left, its value on the right, and an optional
@@ -43,7 +43,7 @@ export function ListRow({ label, value, sub, onClick }) {
         <button
           type="button"
           onClick={onClick}
-          className="flex w-full pl-4 text-left hover:bg-fill focus-visible:-outline-offset-2 active:bg-fill group-first/row:rounded-t-xl group-last/row:rounded-b-xl"
+          className="flex w-full pl-4 text-left hover:bg-fill focus-visible:-outline-offset-2 active:bg-fill group-first/row:rounded-t-2xl group-last/row:rounded-b-2xl"
         >
           {content}
         </button>

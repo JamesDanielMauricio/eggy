@@ -40,7 +40,7 @@ export default function LoginPage({ onLoggedIn }) {
           {/* An inset list: one rounded surface, a hairline between the rows.
               The hairline starts where the text starts, as in every other
               list in the app, so it sits on the password row's inner box. */}
-          <div className="rounded-xl bg-surface">
+          <div className="rounded-2xl bg-surface">
             <label className="flex min-h-11 items-center gap-3 px-4">
               <span className="w-24 shrink-0 text-body text-label">Username</span>
               {/* Phones capitalise the first letter of a text field by default,

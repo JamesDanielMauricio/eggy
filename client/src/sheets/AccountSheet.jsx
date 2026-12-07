@@ -39,7 +39,7 @@ export function AccountSheet({ open, onClose, username, onLogout }) {
       <button
         type="button"
         onClick={() => { onClose(); onLogout(); }}
-        className="flex min-h-11 w-full items-center gap-3 rounded-xl bg-surface-raised px-4 text-left text-body text-destructive hover:bg-fill active:bg-fill"
+        className="flex min-h-11 w-full items-center gap-3 rounded-2xl bg-surface-raised px-4 text-left text-body text-destructive hover:bg-fill active:bg-fill"
       >
         <LogOut size={17} aria-hidden="true" />
         Log out

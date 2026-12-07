@@ -162,7 +162,7 @@ export function Activity({ ledger, today, state, onStateChange, onOpenEntry, not
             <button
               type="button"
               onClick={showMore}
-              className="mt-6 flex min-h-11 w-full items-center justify-center rounded-xl bg-surface text-body text-tint active:bg-fill"
+              className="mt-6 flex min-h-11 w-full items-center justify-center rounded-2xl bg-surface text-body text-tint active:bg-fill"
             >
               Show more
             </button>

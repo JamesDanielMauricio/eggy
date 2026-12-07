@@ -37,7 +37,7 @@ export function FormSection({ title, footer, error, errorId, bare = false, child
   return (
     <div className="mt-5" role={grouped ? 'group' : undefined} aria-labelledby={grouped ? titleId : undefined}>
       {title && <h3 id={titleId} className="mb-2 px-4 text-footnote text-label-2 uppercase">{title}</h3>}
-      {bare ? children : <div className="rounded-xl bg-surface-raised">{children}</div>}
+      {bare ? children : <div className="rounded-2xl bg-surface-raised">{children}</div>}
       {footer && <p className="mt-1.5 px-4 text-footnote text-pretty text-label-2">{footer}</p>}
       {error && <p id={errorId} className="field-error mt-1.5 px-4 text-footnote text-pretty text-destructive">{error}</p>}
     </div>
