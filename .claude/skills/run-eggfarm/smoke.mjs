@@ -781,8 +781,28 @@ const sections = {
     const expectedLabel = unpaid > 0 ? `Unpaid sales, ${unpaid}` : 'Unpaid sales';
     const unpaidLabel = await page.evaluate(`document.querySelector('button[aria-label^="Unpaid sales"]')?.getAttribute('aria-label')`);
     check('the Unpaid action is named with its count', unpaidLabel === expectedLabel, `${unpaidLabel} vs ${expectedLabel}`);
-    const circles = await page.evaluate(`[...document.querySelectorAll('.quick-action')].map((el) => { const r = el.querySelector('.quick-action-circle').getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); })`);
-    check('there are four quick actions with 56px circles', circles.length === 4 && circles.every((c) => c === '56x56'), circles.join(' '));
+    // The icon grid: eight cells in two rows, each a tap target of at
+    // least 44×44, on one grey card.
+    const cells = await page.evaluate(`[...document.querySelectorAll('button.quick-action')].map((el) => { const r = el.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), top: Math.round(r.top) }; })`);
+    check('the icon grid has eight cells, each at least 44×44', cells.length === 8 && cells.every((c) => c.w >= 44 && c.h >= 44), JSON.stringify(cells));
+    check('in two rows of four on a phone', new Set(cells.map((c) => c.top)).size === 2, JSON.stringify(cells));
+    // The bottom row opens Activity already filtered; Back returns.
+    for (const [name, filter] of [['Sales list', 'sales'], ['Expenses list', 'expenses'], ['Harvests list', 'harvests'], ['All activity', 'all']]) {
+      await page.click(`button[aria-label="${name}"]`);
+      await until(heading('Activity'));
+      check(`${name} opens Activity filtered to ${filter}`, await exists(`input[name="activity-filter"][value="${filter}"]:checked`));
+      await back();
+      await until(heading('Overview'));
+    }
+    // Review Focus 1: at 200% text the grid drops columns, never overlaps.
+    await page.evaluate(`document.documentElement.style.fontSize = '200%'`);
+    await page.sleep(300);
+    const bigCells = await page.evaluate(`[...document.querySelectorAll('button.quick-action')].map((el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; })`);
+    const cellsMeet = bigCells.some((a, i) => bigCells.some((b, j) => i < j && a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5));
+    const tooWide = await page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth');
+    check('at 200% text on a phone the grid cells never overlap, and the page stays as wide as the screen', !cellsMeet && tooWide <= 0, JSON.stringify({ tooWide, bigCells }));
+    await page.evaluate(`document.documentElement.style.fontSize = ''`);
+    await page.sleep(300);
     const bar = await page.evaluate(`(() => { const r = document.querySelector('input[name="granularity"]').closest('label').getBoundingClientRect(); return Math.round(r.height); })()`);
     check('the period control is 36px tall', bar === 36, `${bar}px`);
     // The period control is a row of chips: the chosen one mint with black
@@ -1102,7 +1122,7 @@ const sections = {
       const emptyBars = await bars();
       check('the empty chart has one bar, the current month', emptyBars.length === 1 && emptyBars[0] === month, emptyBars.join(' '));
       const actions = await page.evaluate(`document.querySelectorAll('.quick-action').length`);
-      check('the four quick actions stay', actions === 4, String(actions));
+      check('the eight grid cells stay', actions === 8, String(actions));
       await page.mouseAway();
       await shot('13-overview-empty');
     });
@@ -1218,16 +1238,19 @@ const sections = {
     const rest = await column(0);
     const held = await column(200);
     const pageEnd = await column(100000);
-    // With the period control up in the title row, the column starts high
-    // enough that, before any scrolling, the whole chart is clear of the
-    // fade (it once ended under the tab bar, its month labels with it).
-    check('at 1280×800 at rest the whole chart card, labels included, ends above the fade over the tab bar', rest.chartEnd <= rest.fadeTop, JSON.stringify(rest));
+    // At rest the top of the chart card shows above the bar, the same rule
+    // as a phone's first viewport. (With the metric tabs and the two-row
+    // icon grid the column is about 40px taller than the old card, so the
+    // whole chart no longer fits above the bar before any scrolling; the
+    // sticky checks below make sure its end is always reachable.)
+    const chartTop = await page.evaluate(`Math.round(document.querySelector('article.profit-card').getBoundingClientRect().top)`);
+    check('at 1280×800 at rest the top of the chart card shows above the bar', chartTop < rest.fadeTop, JSON.stringify({ chartTop, fadeTop: rest.fadeTop }));
     check('the left column is sticky, never a scroll area of its own', rest.position === 'sticky' && rest.overflow === 'visible', JSON.stringify(rest));
-    check(
-      'scrolled, it holds 1rem under the compact bar, with the chart clear of the tab bar',
-      Math.abs(held.top - (held.barBottom + 16)) <= 1 && held.chartBottom <= held.tabsTop - held.gap,
-      JSON.stringify(held),
-    );
+    // Scrolled, it holds at whichever place applies: 1rem under the compact
+    // bar when the column fits the window, or where the chart's end shows
+    // just above the tab bar's clearance when it's taller than that.
+    const underBar = Math.abs(held.top - (held.barBottom + 16)) <= 1 && held.chartBottom <= held.tabsTop - held.gap;
+    check('scrolled, it holds 1rem under the compact bar, or, when taller than the window, with the end of the chart just clear of the tab bar', underBar || clearOfTabs(held), JSON.stringify(held));
     check('and it stays there to the end of the page', pageEnd.y > held.y && pageEnd.top === held.top, JSON.stringify(pageEnd));
     await page.setViewport(1100, 700);
     await page.sleep(300);

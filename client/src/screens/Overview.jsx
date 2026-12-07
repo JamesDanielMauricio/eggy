@@ -191,7 +191,7 @@ export function Overview({ ledger, today, state, onStateChange, onAdd, onOpenEnt
             />
             {!wide && periodControl}
           </div>
-          <QuickActions unpaidCount={unpaid.count} onAdd={onAdd} onUnpaid={onShowUnpaid} />
+          <QuickActions unpaidCount={unpaid.count} onAdd={onAdd} onUnpaid={onShowUnpaid} onShowActivity={onShowActivity} />
           <ProfitChart
             granularity={granularity}
             series={series}
