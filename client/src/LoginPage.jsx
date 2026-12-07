@@ -92,7 +92,7 @@ export default function LoginPage({ onLoggedIn }) {
           <button
             type="submit"
             disabled={submitting}
-            className="mt-6 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-brand text-body font-semibold text-white active:opacity-80 disabled:opacity-70"
+            className="mt-6 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-accent text-body font-semibold text-on-accent active:opacity-80 disabled:opacity-70"
           >
             {submitting && <LoaderCircle size={17} className="motion-safe:animate-spin" aria-hidden="true" />}
             {submitting ? 'Signing in…' : 'Sign in'}

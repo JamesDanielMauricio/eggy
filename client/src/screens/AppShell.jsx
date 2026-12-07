@@ -249,7 +249,7 @@ function LoadError({ message, onRetry }) {
       <button
         type="button"
         onClick={onRetry}
-        className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand px-6 text-headline text-white hover:brightness-110 active:brightness-90"
+        className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent px-6 text-headline text-on-accent hover:brightness-110 active:brightness-90"
       >
         <RefreshCw size={17} aria-hidden="true" />
         Retry

@@ -114,7 +114,7 @@ export function Activity({ ledger, today, state, onStateChange, onOpenEntry, not
           return (
             <label
               key={value}
-              className={`relative flex h-9 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full px-4 text-subhead font-medium has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-tint ${selected ? 'bg-brand text-white' : 'bg-fill text-label'}`}
+              className={`relative flex h-9 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full px-4 text-subhead has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-tint ${selected ? 'bg-accent font-semibold text-on-accent' : 'bg-fill font-medium text-label'}`}
             >
               <input
                 type="radio"

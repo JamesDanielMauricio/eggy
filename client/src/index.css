@@ -3,12 +3,16 @@
 /* Colours are CSS variables, not fixed Tailwind values, so one declaration
    per theme re-colours the whole app. Components never ask "is it dark?";
    they use `bg-surface` and the browser swaps the value underneath. This
-   block is the light theme. */
+   block is the light theme: a white page with soft grey cards, black text
+   and a mint accent, in the style of the Maya money app. */
 :root {
-  --bg: #F2F2F7;
-  --surface: #FFFFFF;
-  --surface-raised: #FFFFFF;
-  --sheet: #F2F2F7;
+  --bg: #FFFFFF;
+  /* Cards on the white page: the icon grid, the chart, lists, banners. */
+  --surface: #F4F5F6;
+  /* Groups inside sheets. Grey too, so a form's fields still show as
+     groups on the white sheet (the fields themselves have no fill). */
+  --surface-raised: #F4F5F6;
+  --sheet: #FFFFFF;
   --fill: rgba(120, 120, 128, 0.12);
   --separator: rgba(60, 60, 67, 0.29);
 
@@ -17,14 +21,21 @@
   /* Placeholders only: too faint to carry content. */
   --label-3: #8E8E93;
 
-  /* Maya-style accent: one green for everything tappable, and a black
-     balance card. #007A3D carries white text at 5.45:1 (AA needs 4.5). */
+  /* Tappable text and glyphs, the focus ring and the caret: a dark green,
+     because mint itself is only 1.6:1 on white. 5.0:1 on the grey cards,
+     5.45:1 on white (AA text needs 4.5). */
   --tint: #007A3D;
+  /* Mint is a fill only, always under black content (13.1:1): the +,
+     Sign in, Retry and the chosen chip. Never text, never a thin line. */
+  --accent: #2EE88E;
+  --on-accent: #000000;
+  /* Retired with the old card; deleted once nothing reads them. */
   --brand: #007A3D;
   --card-a: #1C1C1E;
   --card-b: #000000;
 
-  --positive: #1B7D3D;
+  /* Money in matches the tint: 5.0:1 on the grey cards. */
+  --positive: #007A3D;
   --pending: #C93400;
   --destructive: #D70015;
   --badge: #C93400;
@@ -33,9 +44,10 @@
   --kind-expense: #5B5BD6;
   --kind-harvest: #BB8500;
 
-  --chart-profit: #1B7D3D;
+  --chart-profit: #007A3D;
   --chart-loss: #E0315A;
-  --chart-costs: #5B5BD6;
+  /* Costs bars in the secondary grey: 4.8:1 on the card (bars need 3:1). */
+  --chart-costs: #6C6C70;
   --chart-grid: #E5E5EA;
   --chart-zero: #AEAEB2;
 
@@ -50,9 +62,10 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #000000;
-    --surface: #1C1C1E;
-    --surface-raised: #2C2C2E;
-    --sheet: #1C1C1E;
+    --surface: #141416;
+    /* One step up from the sheet (#141416), so groups keep an edge there. */
+    --surface-raised: #1E1E21;
+    --sheet: #141416;
     --fill: rgba(120, 120, 128, 0.24);
     --separator: rgba(84, 84, 88, 0.65);
 
@@ -67,13 +80,14 @@
     --card-a: #124A32;
     --card-b: #0A2E1F;
 
-    --positive: #30D158;
+    /* Mint reads as text on dark grounds: 10.3:1 even on raised. */
+    --positive: #2EE88E;
     --pending: #FF9F0A;
     --destructive: #FF6961;
 
-    --chart-profit: #2A8F3F;
+    --chart-profit: #2EE88E;
     --chart-loss: #FF5C7C;
-    --chart-costs: #7D7AFF;
+    --chart-costs: #98989F;
     --chart-grid: #38383A;
     --chart-zero: #636366;
 
@@ -99,6 +113,8 @@
   --color-label-3: var(--label-3);
   --color-tint: var(--tint);
   --color-brand: var(--brand);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
   --color-positive: var(--positive);
   --color-pending: var(--pending);
   --color-destructive: var(--destructive);
@@ -121,8 +137,9 @@
   --font-sans: ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
     'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 
-  --text-large-title: 2.125rem;
-  --text-large-title--line-height: 2.5625rem;
+  /* 28px: smaller than iOS's 34px, as in Maya, where the number is the hero. */
+  --text-large-title: 1.75rem;
+  --text-large-title--line-height: 2.125rem;
   --text-large-title--font-weight: 700;
 
   --text-hero: 3rem;
