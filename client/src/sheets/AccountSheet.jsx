@@ -1,12 +1,12 @@
 import { LogOut } from 'lucide-react';
 import { DoneButton, Sheet } from '../components/Sheet';
 
-// The username's first letter in a grey circle: the account's picture.
+// The username's first letter in a yellow circle: the account's picture.
 // Decorative, because the text beside it (or the button's label) says who.
 function Initial({ name, className }) {
   const letter = (Array.from(name.trim())[0] ?? '').toUpperCase();
   return (
-    <span aria-hidden="true" className={`flex shrink-0 items-center justify-center rounded-full bg-fill font-semibold text-label ${className}`}>
+    <span aria-hidden="true" className={`flex shrink-0 items-center justify-center rounded-full bg-harvest font-black text-on-kind ${className}`}>
       {letter}
     </span>
   );
@@ -35,14 +35,14 @@ export function AccountSheet({ open, onClose, username, onLogout }) {
     <Sheet open={open} onClose={onClose} title="Account" trailing={<DoneButton />} fitContent>
       <div className="flex flex-col items-center gap-3 pt-6 pb-8 text-center">
         <Initial name={username} className="size-14 text-title3" />
-        <p className="text-body">Signed in as <span className="font-semibold">{username}</span></p>
+        <p className="text-body">Signed in as <span className="font-black">{username}</span></p>
       </div>
       {/* No "are you sure?": signing back in is quick. The sheet closes
           first, so it isn't left open behind the sign-in screen. */}
       <button
         type="button"
         onClick={() => { onClose(); onLogout(); }}
-        className="flex min-h-11 w-full items-center gap-3 rounded-2xl bg-surface-raised px-4 text-left text-body text-destructive hover:bg-fill active:bg-fill"
+        className="flex min-h-11 w-full items-center gap-3 rounded-card bg-surface-raised px-4 text-left text-body text-destructive hover:bg-fill active:bg-fill"
       >
         <LogOut size={17} aria-hidden="true" />
         Log out

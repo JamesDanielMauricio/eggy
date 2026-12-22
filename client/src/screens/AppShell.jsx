@@ -154,7 +154,7 @@ export function AppShell({ username, onLogout, initialLedger }) {
   return (
     <ToastProvider>
       <main
-        className={`mx-auto w-full px-4 md:max-w-[640px] ${tab === 'overview' ? OVERVIEW_WIDE_WIDTH : ''}`}
+        className={`mx-auto w-full px-5 md:max-w-[640px] ${tab === 'overview' ? OVERVIEW_WIDE_WIDTH : ''}`}
         style={{ paddingBottom: TAB_BAR_CLEARANCE }}
       >
         {tab === 'overview' ? (
@@ -215,9 +215,7 @@ export function AppShell({ username, onLogout, initialLedger }) {
 }
 
 // Appears only when a background refresh drags on (3 seconds or more), so a
-// quick refresh never makes the screen flicker. On the surface colour rather
-// than the grey fill: grey secondary text on grey is too faint to read
-// (4.1:1 in light mode, under the 4.5:1 that text needs).
+// quick refresh never makes the screen flicker.
 function UpdatingPill() {
   return (
     <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-subhead text-label-2">
@@ -249,7 +247,7 @@ function LoadError({ message, onRetry }) {
       <button
         type="button"
         onClick={onRetry}
-        className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent px-6 text-headline text-on-accent hover:brightness-110 active:brightness-90"
+        className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-button bg-label px-6 text-headline text-on-ink hover:opacity-90 active:opacity-80"
       >
         <RefreshCw size={17} aria-hidden="true" />
         Retry

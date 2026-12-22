@@ -216,15 +216,13 @@ async function focusWalk(start, { back = false, limit = 60 } = {}) {
 }
 // A segmented control, by its radios' name: each segment's box, the weight
 // of its label, and how much ink that weight really puts down, in order.
-// The chosen label reads in semibold and the others in regular, so the
-// choice shows in the label itself and not only in the thumb, which is too
-// faint against its track to carry it alone. The weight alone proves
-// nothing: a browser can draw two weights with one face (on Windows it
-// draws Segoe UI's medium with its semibold face), so the same words are
-// drawn on a canvas in each label's own font, and the chosen label must lay
-// down at least 10% more ink than any other. Every label is laid out at its
-// semibold width, chosen or not, so a new choice must leave every box where
-// it was.
+// The chosen label reads in the heaviest weight and the others in bold, so
+// the choice shows in the label itself as well as in the fill behind it. The
+// weight alone proves nothing: a browser can draw two weights with one face
+// (the fallback font does), so the same words are drawn on a canvas in each
+// label's own font, and the chosen label must lay down at least 10% more ink
+// than any other. Every label is laid out at its heavy width, chosen or not,
+// so a new choice must leave every box where it was.
 const segmentsOf = (name, scope = '') => page.evaluate(`(() => {
   const canvas = document.createElement('canvas');
   canvas.width = 800;
@@ -249,7 +247,7 @@ const segmentsOf = (name, scope = '') => page.evaluate(`(() => {
 const choiceShows = (segments, value) => {
   const chosen = segments.find((s) => s.value === value);
   const others = segments.filter((s) => s !== chosen);
-  return segments.length > 1 && !!chosen?.chosen && chosen.weight >= 600 && others.every((s) => !s.chosen && s.weight <= 500 && chosen.ink >= s.ink * 1.1);
+  return segments.length > 1 && !!chosen?.chosen && chosen.weight >= 900 && others.every((s) => !s.chosen && s.weight <= 700 && chosen.ink >= s.ink * 1.1);
 };
 const unmoved = (before, after) => before.length === after.length && before.every((s, i) => s.box === after[i].box);
 const segmentsDetail = (segments) => segments.map((s) => `${s.value}${s.chosen ? ' (chosen)' : ''} ${s.weight} ink ${Math.round(s.ink / 1000)}k [${s.box}]`).join(' | ');
@@ -344,7 +342,7 @@ const sections = {
       return picks.map((selector) => { const el = document.querySelector(selector); return el ? getComputedStyle(el).webkitTapHighlightColor : 'missing: ' + selector; });
     })()`);
     check('tapping draws no grey flash: the tap highlight is transparent on buttons, segments, tabs and the +', tapFlash.every((colour) => colour === 'rgba(0, 0, 0, 0)'), [...new Set(tapFlash)].join(' | '));
-    check('the title reads Overview', (await text('h1')) === 'Overview', await text('h1'));
+    check('the title reads Home', (await text('h1')) === 'Home', await text('h1'));
 
     await page.click(`${TABS} a[href="#activity"]`);
     await until(heading('Activity'));
@@ -354,14 +352,14 @@ const sections = {
     await shot('03-activity');
 
     await back();
-    await until(heading('Overview'));
-    check('Back from Activity returns to the Overview', (await page.evaluate('location.hash')) === '' && (await text('h1')) === 'Overview', `hash "${await page.evaluate('location.hash')}", title ${await text('h1')}`);
+    await until(heading('Home'));
+    check('Back from Activity returns to Home', (await page.evaluate('location.hash')) === '' && (await text('h1')) === 'Home', `hash "${await page.evaluate('location.hash')}", title ${await text('h1')}`);
 
     await page.click(`${TABS} a[href="#activity"]`);
     await until(heading('Activity'));
     await page.click(`${TABS} a[href="/"]`);
-    await until(heading('Overview'));
-    check('the Overview tab returns from Activity', (await page.evaluate('location.hash')) === '' && (await text('h1')) === 'Overview', `hash "${await page.evaluate('location.hash')}", title ${await text('h1')}`);
+    await until(heading('Home'));
+    check('Home tab returns from Activity', (await page.evaluate('location.hash')) === '' && (await text('h1')) === 'Home', `hash "${await page.evaluate('location.hash')}", title ${await text('h1')}`);
 
     await openAccountSheet();
     check('the Account button opens the account sheet', norm(await page.evaluate(`document.querySelector(${JSON.stringify(SHEET)})?.textContent`)).includes('Signed in as demo'));
@@ -400,7 +398,7 @@ const sections = {
     check('the first Tab from the title reaches Done, not Log out', firstTab.tag === 'BUTTON' && firstTab.text === 'Done', JSON.stringify(firstTab));
     await back();
     check('Back closes the sheet', await until(noDialogOpen));
-    check('closing it with Back stays on the Overview', (await page.evaluate('location.hash')) === '' && (await text('h1')) === 'Overview');
+    check('closing it with Back stays on Home', (await page.evaluate('location.hash')) === '' && (await text('h1')) === 'Home');
     check('the tab bar is visible and uncovered again', await tabBarUsable());
 
     await openAccountSheet();
@@ -432,7 +430,7 @@ const sections = {
     // - The same sheet opened again the instant it finished closing. The
     //   browser announces a close (the close event) a moment after it, and
     //   the sheet took that late announcement for a close of the new opening.
-    // - + tapped while the Overview tab's step back off Activity was still on
+    // - + tapped while Home tab's step back off Activity was still on
     //   its way. The new sheet took that step's popstate for the owner's Back.
     // Each time the new sheet must stay open, one Back must close it, and the
     // history behind it must be just as it was: nothing dead or doubled.
@@ -470,16 +468,16 @@ const sections = {
         const closed = await until(noDialogOpen, 5000);
         check('one Back closes it, still on Activity', closed && (await page.evaluate('location.hash')) === '#activity' && (await historyIndex()) === overviewIndex + 1, await where());
         await back();
-        await until(heading('Overview'), 5000);
-        check('the next Back returns to the Overview', (await page.evaluate('location.hash')) === '' && (await historyIndex()) === overviewIndex, await where());
+        await until(heading('Home'), 5000);
+        check('the next Back returns to Home', (await page.evaluate('location.hash')) === '' && (await historyIndex()) === overviewIndex, await where());
       } else if (reopened) check('the reopened sheet has its own history entry', false, await where());
       if ((await page.evaluate('location.hash')) === '#activity') {
         await page.click(`${TABS} a[href="/"]`);
-        await until(heading('Overview'), 5000);
+        await until(heading('Home'), 5000);
       }
       await until(noDialogOpen, 5000);
 
-      // From Activity, the Overview tab and + in the same instant, like two
+      // From Activity, Home tab and + in the same instant, like two
       // quick taps landing before the screen has redrawn.
       await page.click(`${TABS} a[href="#activity"]`);
       await until(heading('Activity'), 5000);
@@ -489,18 +487,18 @@ const sections = {
       })()`);
       await page.sleep(1500);
       const opened = await page.evaluate(SHEET_TITLE);
-      check('+ tapped just after the Overview tab opens New sale, and it stays open', opened === 'New sale', `open sheet: ${JSON.stringify(opened)}, ${await where()}`);
+      check('+ tapped just after Home tab opens New sale, and it stays open', opened === 'New sale', `open sheet: ${JSON.stringify(opened)}, ${await where()}`);
       if (opened && (await page.evaluate('history.state?.sheet === true'))) {
         await back();
         const closed = await until(noDialogOpen, 5000);
-        await until(heading('Overview'), 5000);
+        await until(heading('Home'), 5000);
         // The entry Activity was opened from, so a second Back would leave
         // the app just as it would have before Activity was opened.
-        check('one Back closes it, on the Overview, at the entry Activity was opened from', closed && (await page.evaluate('location.hash')) === '' && (await historyIndex()) === overviewIndex, await where());
+        check('one Back closes it, on Home, at the entry Activity was opened from', closed && (await page.evaluate('location.hash')) === '' && (await historyIndex()) === overviewIndex, await where());
       } else if (opened) check('that sheet has its own history entry', false, await where());
       if ((await page.evaluate('location.hash')) === '#activity') {
         await page.click(`${TABS} a[href="/"]`);
-        await until(heading('Overview'), 5000);
+        await until(heading('Home'), 5000);
       }
       for (let i = 0; i < 3 && !(await page.evaluate(noDialogOpen)); i++) {
         await page.press('Escape');
@@ -537,8 +535,8 @@ const sections = {
       };
     })()`);
     check(
-      'a flat full-width bar sits on the bottom edge in the page colour, its mint + rising above it, with the clearance line at the top of the +',
-      !!barShape && barShape.bottom === 0 && barShape.fullWidth && barShape.ground && barShape.plusRises && barShape.plusFill === 'rgb(46, 232, 142)' && barShape.markerAtPlus && barShape.markerTaps === 'none' && barShape.markerHeight === 0,
+      'a flat full-width bar sits on the bottom edge in the page colour, its + rising above it, with the clearance line at the top of the +',
+      !!barShape && barShape.bottom === 0 && barShape.fullWidth && barShape.ground && barShape.plusRises && barShape.plusFill === 'rgb(25, 25, 25)' && barShape.markerAtPlus && barShape.markerTaps === 'none' && barShape.markerHeight === 0,
       JSON.stringify(barShape),
     );
 
@@ -554,13 +552,13 @@ const sections = {
     // next row stopped in the strip under the fade and the tab bar, its ring
     // hidden, and on the way back up with Shift+Tab rows stopped under the
     // compact title bar. Walked down and back up Activity (to Show more) and
-    // the Overview, in a desktop window and on a phone, and the Overview
+    // Home, in a desktop window and on a phone, and Home
     // again with 200% text, where its left column is taller than the window
     // and held in place: going back up into it, the browser's own scroll
     // left a quick action under the compact bar, because it scrolls as if
     // the column moved with the page.
     const SEARCH_FIELD = `document.querySelector('input[type="search"]')`;
-    // The Overview's first stop in page order. A radio is a stop only when
+    // Home's first stop in page order. A radio is a stop only when
     // it's the chosen one.
     const FIRST_STOP = `[...document.querySelectorAll('main button, main a[href], main input')].find((el) => (el.type !== 'radio' || el.checked) && el.getClientRects().length > 0)`;
     const hiddenStops = (walk) => walk.stops.filter((stop) => stop.hidden);
@@ -581,10 +579,10 @@ const sections = {
       const up = await focusWalk(SEARCH_FIELD, { back: true });
       check('and Shift+Tab back up to the search field keeps every ring clear of the compact title bar too', up.end === 'start' && hiddenStops(up).length === 0, walkDetail(up));
       await page.click(`${TABS} a[href="/"]`);
-      await until(`${heading('Overview')} && !!document.querySelector('.hero-amount')`);
+      await until(`${heading('Home')} && !!document.querySelector('.hero-amount')`);
       await toTop();
       const overviewDown = await focusWalk(FIRST_STOP);
-      check(`at ${size}, Tab down the Overview keeps every ring clear of the fade and the tab bar`, overviewDown.end === 'tab bar' && hiddenStops(overviewDown).length === 0, walkDetail(overviewDown));
+      check(`at ${size}, Tab down Home keeps every ring clear of the fade and the tab bar`, overviewDown.end === 'tab bar' && hiddenStops(overviewDown).length === 0, walkDetail(overviewDown));
       const overviewUp = await focusWalk(FIRST_STOP, { back: true });
       check('and Shift+Tab back up keeps every ring clear of the compact title bar too', overviewUp.end === 'start' && hiddenStops(overviewUp).length === 0, walkDetail(overviewUp));
       if (width === 1280) {
@@ -592,7 +590,7 @@ const sections = {
         await page.sleep(300);
         await toTop();
         const large = await focusWalk(FIRST_STOP);
-        check('with 200% text too, Tab down the Overview keeps every ring clear of the fade and the tab bar', large.end === 'tab bar' && hiddenStops(large).length === 0, walkDetail(large));
+        check('with 200% text too, Tab down Home keeps every ring clear of the fade and the tab bar', large.end === 'tab bar' && hiddenStops(large).length === 0, walkDetail(large));
         const largeUp = await focusWalk(FIRST_STOP, { back: true });
         check('and Shift+Tab back up, into the held left column, keeps every ring clear of the compact title bar too', largeUp.end === 'start' && hiddenStops(largeUp).length === 0, walkDetail(largeUp));
         await page.evaluate(`document.documentElement.style.fontSize = ''`);
@@ -632,7 +630,7 @@ const sections = {
     })()`);
     await until('window.__resume.done', 6000);
     const resume = await page.evaluate('window.__resume');
-    const showingTabs = resume.frames.filter((frame) => frame.tabs || frame.h1 === 'Overview').length;
+    const showingTabs = resume.frames.filter((frame) => frame.tabs || frame.h1 === 'Home').length;
     const reloaded = resume.frames.some((frame) => frame.h1 !== loadError);
     check(
       'coming back after a failed first load never shows the empty tabs',
@@ -648,7 +646,7 @@ const sections = {
     );
     await page.failRequests(null);
     await page.click({ text: 'Retry' });
-    check('Retry once the signal is back loads the Overview', await until(`!!document.querySelector(${JSON.stringify(TABS)}) && ${heading('Overview')}`, 5000), await text('h1'));
+    check('Retry once the signal is back loads Home', await until(`!!document.querySelector(${JSON.stringify(TABS)}) && ${heading('Home')}`, 5000), await text('h1'));
 
     // The installed-app files. The manifest's colours match the new light
     // theme, it offers a maskable icon (so Android doesn't crop the egg), and
@@ -663,7 +661,7 @@ const sections = {
     }
   },
 
-  // The top of the Overview: period control, balance card, quick actions,
+  // The top of Home: period control, balance card, quick actions,
   // then the states around them. Expected figures come from the same lib
   // functions the client uses, applied to the ledger as the client maps it.
   async overview() {
@@ -675,10 +673,41 @@ const sections = {
 
     check('Month is selected on every launch', await exists('input[name="granularity"][value="monthly"]:checked'));
     const periodsOnMonth = await segmentsOf('granularity');
-    check('the chosen period, Month, is the one label drawn in semibold; the others are regular', choiceShows(periodsOnMonth, 'monthly'), segmentsDetail(periodsOnMonth));
+    check('the chosen period, Month, is the one label drawn heavy; the others are lighter', choiceShows(periodsOnMonth, 'monthly'), segmentsDetail(periodsOnMonth));
     check('the balance card names the month',(await text('.balance-period')) === periodName('monthly', month, today), await text('.balance-period'));
     check("the hero shows the month's net profit", (await text(hero)).includes(formatCurrency(s.net)), `${await text(hero)} vs ${formatCurrency(s.net)}`);
-    check('the hero is 48px on a 390px screen', (await fontOf(hero)) === 48, `${await fontOf(hero)}px`);
+    check('the hero is 54px on a 390px screen', (await fontOf(hero)) === 54, `${await fontOf(hero)}px`);
+    // The hero is really drawn in Nunito, its ₱ too (₱ lives in the second
+    // font file). Asked of the browser itself, not of the CSS.
+    await page.send('DOM.enable');
+    await page.send('CSS.enable');
+    const { root } = await page.send('DOM.getDocument');
+    const { nodeId } = await page.send('DOM.querySelector', { nodeId: root.nodeId, selector: hero });
+    const { fonts } = await page.send('CSS.getPlatformFontsForNode', { nodeId });
+    check('the hero is drawn in Nunito alone, ₱ included', fonts.length > 0 && fonts.every((f) => f.isCustomFont && f.familyName.startsWith('Nunito')), JSON.stringify(fonts));
+    // Extra letter-spacing stands in for a font that arrives late: the text
+    // gets wider while its box stays the same, which a ResizeObserver misses.
+    // (The size is what's compared: the spacing itself doesn't shrink.)
+    await page.setViewport(320, 640);
+    await page.sleep(300);
+    const refit = await page.evaluate(`(async () => {
+      const el = document.querySelector('.hero-amount');
+      const now = () => ({ size: parseFloat(getComputedStyle(el).fontSize), over: el.scrollWidth - el.clientWidth });
+      const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      el.style.letterSpacing = '12px';
+      await frames();
+      const before = now();
+      document.fonts.dispatchEvent(new Event('loadingdone'));
+      await frames();
+      const after = now();
+      el.style.letterSpacing = '';
+      document.fonts.dispatchEvent(new Event('loadingdone'));
+      await frames();
+      return { before, after };
+    })()`);
+    check('the hero is sized again when a font finishes loading', refit.before.over > 0 && refit.after.size < refit.before.size, JSON.stringify(refit));
+    await page.setViewport(390, 844);
+    await page.sleep(300);
     // Proportional figures on screen and in the hidden copies its size is
     // judged on, whose every digit is the font's widest: the widest of the
     // hidden row of ten digits after them.
@@ -755,7 +784,7 @@ const sections = {
     await page.click(`${TABS} a[href="#activity"]`);
     await until(heading('Activity'));
     await page.click(`${TABS} a[href="/"]`);
-    await until(heading('Overview'));
+    await until(heading('Home'));
     check('the Harvest tab is still chosen after a visit to Activity', await exists('input[name="metric"][value="harvest"]:checked'));
     await metric('profit');
     check('back on Profit the big number is the net again', (await text(hero)).includes(formatCurrency(s.net)), `${await text(hero)} vs ${formatCurrency(s.net)}`);
@@ -777,7 +806,7 @@ const sections = {
     await page.sleep(400);
     const periodsOnWeek = await segmentsOf('granularity');
     check(
-      'choosing Week moves the semibold to Week, and no segment moves or changes size',
+      'choosing Week moves the heavy weight to Week, and no segment moves or changes size',
       choiceShows(periodsOnWeek, 'weekly') && unmoved(periodsOnMonth, periodsOnWeek),
       `${segmentsDetail(periodsOnMonth)} → ${segmentsDetail(periodsOnWeek)}`,
     );
@@ -797,8 +826,8 @@ const sections = {
     check('in two rows of four on a phone', new Set(cells.map((c) => c.top)).size === 2, JSON.stringify(cells));
     // The bottom row opens Activity already filtered; Back returns.
     // Final review: a keyboard user's Tab stop in a radio group is the chosen
-    // radio, so the chosen (mint) chip's focus ring must stand out from the
-    // mint, 3:1 or more, in light and dark mode. Lands on that radio by
+    // radio, so the chosen (ink) chip's focus ring must stand out from the
+    // ink, 3:1 or more, in light and dark mode. Lands on that radio by
     // keyboard (one stop back with Shift+Tab, then Tab into the group) and
     // measures the ring against what's under it. It never Tabs past the end
     // of the page: focus leaving the page there stops later keys reaching it.
@@ -829,17 +858,17 @@ const sections = {
     };
     const ringClear = (result) => ['light', 'dark'].every((theme) => result[theme]?.focusVisible && result[theme].ratio >= 3);
     const periodRing = await chosenChipRing('granularity');
-    check('the chosen period chip shows its keyboard focus ring 3:1 or more against the mint, in light and dark mode', ringClear(periodRing), JSON.stringify(periodRing));
+    check('the chosen period chip shows its keyboard focus ring 3:1 or more against its fill, in light and dark mode', ringClear(periodRing), JSON.stringify(periodRing));
     for (const [name, filter] of [['Sales list', 'sales'], ['Expenses list', 'expenses'], ['Harvests list', 'harvests'], ['All activity', 'all']]) {
       await page.click(`button[aria-label="${name}"]`);
       await until(heading('Activity'));
       check(`${name} opens Activity filtered to ${filter}`, await exists(`input[name="activity-filter"][value="${filter}"]:checked`));
       if (filter === 'sales') {
         const filterRing = await chosenChipRing('activity-filter');
-        check('the chosen Activity filter chip shows its keyboard focus ring 3:1 or more against the mint, in light and dark mode', ringClear(filterRing), JSON.stringify(filterRing));
+        check('the chosen Activity filter chip shows its keyboard focus ring 3:1 or more against its fill, in light and dark mode', ringClear(filterRing), JSON.stringify(filterRing));
       }
       await back();
-      await until(heading('Overview'));
+      await until(heading('Home'));
     }
     // Review Focus 1: at 200% text the grid drops columns, never overlaps.
     await page.evaluate(`document.documentElement.style.fontSize = '200%'`);
@@ -886,7 +915,7 @@ const sections = {
     await page.sleep(300);
     const bar = await page.evaluate(`(() => { const r = document.querySelector('input[name="granularity"]').closest('label').getBoundingClientRect(); return Math.round(r.height); })()`);
     check('the period control is 36px tall', bar === 36, `${bar}px`);
-    // The period control is a row of chips: the chosen one mint with black
+    // The period control is a row of chips: the chosen one ink with white
     // text, and on a phone it sits under the big number, as in the sketch.
     const chip = await page.evaluate(`(() => {
       const label = document.querySelector('input[name="granularity"]:checked').closest('label');
@@ -897,7 +926,7 @@ const sections = {
         belowHero: label.getBoundingClientRect().top > document.querySelector('.hero-amount').getBoundingClientRect().bottom,
       };
     })()`);
-    check('the chosen period chip is mint with black text', chip.fill === 'rgb(46, 232, 142)' && chip.text === 'rgb(0, 0, 0)', JSON.stringify(chip));
+    check('the chosen period is an ink pill with white text', chip.fill === 'rgb(25, 25, 25)' && chip.text === 'rgb(255, 255, 255)', JSON.stringify(chip));
     check('on a phone the period chips sit under the big number', chip.belowHero, JSON.stringify(chip));
 
     // Review Focus 1: the figure never clips, down to the smallest phone.
@@ -926,7 +955,7 @@ const sections = {
       await page.sleep(400);
       const fit = await fits();
       check('a ₱99,999,000,000.00 profit shows in full', (await text(hero)).includes('₱99,999,000,000.00'), await text(hero));
-      check('and it fits by shrinking below 34px', fit.hero && fit.page && fit.size < 34, `${fit.size}px`);
+      check('and it fits by shrinking below 36px', fit.hero && fit.page && fit.size < 36, `${fit.size}px`);
       await shot('07-overview-huge');
       // A second huge sale, 8 days ago: in the year but never today, so the
       // year has a digit more than the day. Rolling down from it, the first
@@ -972,7 +1001,7 @@ const sections = {
     check('its message says why and what to do', errorBody === "Your records are kept online and didn't come through this time. Check your connection, then retry.", errorBody);
     await page.blockUrls([]);
     await page.click({ text: 'Retry' });
-    check('Retry once it can load shows the Overview', await until(`!!document.querySelector('.hero-amount')`, 5000));
+    check('Retry once it can load shows Home', await until(`!!document.querySelector('.hero-amount')`, 5000));
 
     // A refresh fails after a good load: the figures stay, with a banner.
     const jump = `(() => { const real = Date.now.bind(Date); const skew = (window.__skew || 0) + 60000; window.__skew = skew; if (!window.__realNow) window.__realNow = real; Date.now = () => window.__realNow() + window.__skew; })()`;
@@ -1001,7 +1030,7 @@ const sections = {
     await page.mouseAway();
   },
 
-  // The rest of the Overview: the profit chart (bars, selecting, keys, the
+  // The rest of Home: the profit chart (bars, selecting, keys, the
   // table, the mouse popover), the details list, the two breakdowns, the
   // empty ledger and the two-column layout. Expected figures come from the
   // lib functions the client uses, as in `overview`. Starts on Month with
@@ -1182,7 +1211,7 @@ const sections = {
     // Every list says it's one: WebKit drops the role of a list whose
     // bullets are styled away, and VoiceOver then never says "list, 4 items".
     const overviewLists = await page.evaluate(`[...document.querySelectorAll('ul')].map((ul) => ul.getAttribute('role'))`);
-    check('the Overview\'s lists (its details, both breakdowns, Latest) each say role="list"', overviewLists.length >= 4 && overviewLists.every((role) => role === 'list'), `${overviewLists.length} lists: ${overviewLists.join(', ')}`);
+    check('Home\'s lists (its details, both breakdowns, Latest) each say role="list"', overviewLists.length >= 4 && overviewLists.every((role) => role === 'list'), `${overviewLists.length} lists: ${overviewLists.join(', ')}`);
     await page.mouseAway();
     await page.evaluate(`document.querySelector('section.details')?.scrollIntoView({ block: 'start', behavior: 'instant' })`);
     await page.sleep(300);
@@ -1264,7 +1293,7 @@ const sections = {
     check('at 1280px the details sit beside the balance card', !!wide && wide.detailsLeft >= wide.cardRight, JSON.stringify(wide));
     // The columns split even inside the phone-width column, so the width
     // is checked too: a breakpoint-order slip once kept it at 640px.
-    check('and the Overview widens to 1040px for them', wide?.mainWidth === 1040, JSON.stringify(wide));
+    check('and Home widens to 1040px for them', wide?.mainWidth === 1040, JSON.stringify(wide));
     await page.mouseAway();
     await shot('14-overview-wide');
 
@@ -1362,7 +1391,7 @@ const sections = {
     const largeRowAfter = await periodPlace();
     const rowBoxes = (row) => JSON.stringify([row.title, row.period, row.account]);
     check(
-      'and choosing Day there moves the semibold to Day, with nothing in the row moving',
+      'and choosing Day there moves the heavy weight to Day, with nothing in the row moving',
       choiceShows(largePeriodsAfter, 'daily') && unmoved(largePeriods, largePeriodsAfter) && rowBoxes(largeRow) === rowBoxes(largeRowAfter),
       `${segmentsDetail(largePeriods)} → ${segmentsDetail(largePeriodsAfter)}; row ${rowBoxes(largeRow)} → ${rowBoxes(largeRowAfter)}`,
     );
@@ -1456,7 +1485,7 @@ const sections = {
     const sheetThumb = await thumbContrast(`document.querySelector(${JSON.stringify(`${SHEET} .sheet-body`)})`);
     check('a sheet\'s scrollbar thumb stands out 3:1 or more from the sheet, in light and dark mode', thumbClear(sheetThumb), JSON.stringify(sheetThumb));
     const types = await segmentsOf('entry-type');
-    check('the chosen type, Sale, is the one label drawn in semibold; the others are regular', choiceShows(types, 'sale'), segmentsDetail(types));
+    check('the chosen type, Sale, is the one label drawn heavy; the others are lighter', choiceShows(types, 'sale'), segmentsDetail(types));
     check(`the size is the last sale's (${size})`, await exists(`${FORM} input[name="egg-size"][value="${size}"]:checked`));
     // The prices start empty: each sale's price is typed, never carried
     // over from the last sale.
@@ -1529,7 +1558,7 @@ const sections = {
     await page.click(sizeSegment(other));
     const sizesAfter = await segmentsOf('egg-size', FORM);
     check(
-      `choosing ${other} moves the semibold to it, and none of the seven size segments moves or changes size`,
+      `choosing ${other} moves the heavy weight to it, and none of the seven size segments moves or changes size`,
       choiceShows(sizesAfter, other) && unmoved(sizesBefore, sizesAfter),
       `${segmentsDetail(sizesBefore)} → ${segmentsDetail(sizesAfter)}`,
     );
@@ -1543,6 +1572,11 @@ const sections = {
     // still moves none of them.
     await page.evaluate(`document.documentElement.style.fontSize = '200%'`);
     await page.sleep(300);
+    // A click scrolls what it presses to the middle first. Done here ahead
+    // of measuring, so the only thing left that could move a segment is the
+    // choice itself.
+    await page.evaluate(`document.querySelector(${JSON.stringify(sizeSegment(third))}).scrollIntoView({ block: 'center', behavior: 'instant' })`);
+    await page.sleep(100);
     const largeSizes = await segmentsOf('egg-size', FORM);
     await page.click(sizeSegment(third));
     const largeSizesAfter = await segmentsOf('egg-size', FORM);
@@ -1674,7 +1708,7 @@ const sections = {
     })()`);
     check(
       'Keep editing\'s keyboard ring is drawn inside it, following its rounded corner',
-      ring.label === 'Keep editing' && ring.visible && ring.outline === 'solid 2px' && ring.offset === '-2px' && ring.corner === '14px' && ring.inside,
+      ring.label === 'Keep editing' && ring.visible && ring.outline === 'solid 2px' && ring.offset === '-2px' && ring.corner === '20px' && ring.inside,
       JSON.stringify(ring),
     );
     await page.click({ text: 'Discard' });
@@ -1826,7 +1860,7 @@ const sections = {
     await page.mouseAway();
   },
 
-  // Recording an expense and a harvest, from the Overview's quick actions.
+  // Recording an expense and a harvest, from Home's quick actions.
   // The expense's three prices stay linked (a Per item change sets Total, a
   // Total change sets Per item); the harvest shows the good eggs as it is
   // typed; and the three forms keep their input while the owner switches
@@ -1863,7 +1897,7 @@ const sections = {
     await page.click(`${EXP} label:has(input[name="expense-item"][value="Fly Trap"])`);
     const itemsAfter = await segmentsOf('expense-item', EXP);
     check(
-      'choosing Fly Trap moves the semibold to it, and no item segment moves or changes size',
+      'choosing Fly Trap moves the heavy weight to it, and no item segment moves or changes size',
       choiceShows(itemsAfter, 'Fly Trap') && unmoved(itemsBefore, itemsAfter),
       `${segmentsDetail(itemsBefore)} → ${segmentsDetail(itemsAfter)}`,
     );
@@ -2010,7 +2044,7 @@ const sections = {
     await page.mouseAway();
   },
 
-  // The Activity tab and the Overview's Latest section: the first page, Show
+  // The Activity tab and Home's Latest section: the first page, Show
   // more, the filters and their totals line, search, the empty states, what
   // the tab remembers, and the Unpaid shortcuts. Expected values come from
   // the lib functions the client uses, applied to the ledger as it is now
@@ -2027,7 +2061,7 @@ const sections = {
     const searchValue = () => page.evaluate(`document.querySelector(${JSON.stringify(SEARCH)})?.value ?? null`);
     const onActivity = () => until(heading('Activity'));
     const toActivity = async () => { await page.click(`${TABS} a[href="#activity"]`); await onActivity(); };
-    const toOverview = async () => { await page.click(`${TABS} a[href="/"]`); await until(heading('Overview')); };
+    const toOverview = async () => { await page.click(`${TABS} a[href="/"]`); await until(heading('Home')); };
     const filtered = (filter, query = '') => filterActivity(E, { filter, query });
 
     // The first page: 30 rows, and the first day's header with its net.
@@ -2141,14 +2175,14 @@ const sections = {
     check('the search text is at least 16px', sizes.font >= 16, `${sizes.font}px`);
     check('a row is at least 60px tall, and the page is no wider than the screen', sizes.row >= 60 && sizes.page, `${sizes.row}px`);
 
-    // Memory: the filter survives a trip to the Overview.
+    // Memory: the filter survives a trip to Home.
     await page.click(chip('expenses'));
     await toOverview();
     await toActivity();
-    check('the filter is remembered after a trip to the Overview', await isChecked('expenses'));
+    check('the filter is remembered after a trip to Home', await isChecked('expenses'));
     await page.click(chip('all'));
 
-    // Shortcuts from the Overview.
+    // Shortcuts from Home.
     await toOverview();
     await page.click('button[aria-label^="Unpaid sales"]');
     await onActivity();
@@ -2437,9 +2471,9 @@ const sections = {
   // the screen: the login ↔ app slide-in used to stick out 14px, which zooms
   // phones out.
   async signOut() {
-    if ((await text('h1')) !== 'Overview') {
+    if ((await text('h1')) !== 'Home') {
       await page.click(`${TABS} a[href="/"]`);
-      await until(heading('Overview'));
+      await until(heading('Home'));
     }
     await openAccountSheet();
     await page.evaluate(`(() => {

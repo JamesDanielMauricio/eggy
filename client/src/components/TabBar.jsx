@@ -15,7 +15,7 @@ export const TAB_BAR_CLEARANCE = 'var(--tab-bar-clearance)';
 
 // A flat bar across the bottom of the screen, in the page's own colour with
 // a hairline above it, as in a money app: Home and Activity either side of a
-// mint + that rises above the bar. The + is a button, not a tab, since it
+// + that rises above the bar. The + is a button, not a tab, since it
 // opens a sheet rather than a screen. On wide screens the bar still spans
 // the window, and its three cells sit together in the middle 400px.
 //
@@ -46,14 +46,14 @@ export function TabBar({ tab, onOverview, onActivity, onAdd }) {
               its size when the phone's text gets larger. In rem it doubled
               with 200% text and spread over the labels beside it. It's
               centred on the bar's top edge (self-start, then up by half its
-              height), black on mint (13.1:1), with a soft neutral shadow
-              that lifts it in both themes. */}
+              height), in ink, with a soft neutral shadow that lifts it in
+              both themes. */}
           <div className="flex justify-center self-start">
             <button
               type="button"
               aria-label="Add entry"
               onClick={onAdd}
-              className="flex size-[56px] items-center justify-center rounded-full bg-accent text-on-accent shadow-[0_4px_12px_rgba(0,0,0,0.18)] hover:brightness-105 active:brightness-95 dark:shadow-[0_4px_12px_rgba(0,0,0,0.5)]"
+              className="flex size-[56px] items-center justify-center rounded-full bg-label text-on-ink shadow-[0_4px_12px_rgba(0,0,0,0.18)] hover:opacity-90 active:opacity-80 dark:shadow-[0_4px_12px_rgba(0,0,0,0.5)]"
               style={{ marginTop: `calc(-1 * ${TAB_BAR_OVERHANG})` }}
             >
               <Plus size={24} strokeWidth={2.5} aria-hidden="true" />
@@ -101,7 +101,7 @@ function TabLink({ href, label, icon: Icon, current, onSelect }) {
       className={`flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl py-1 no-underline ${current ? 'text-tint' : 'text-label-2 hover:text-label'}`}
     >
       <Icon size={24} aria-hidden="true" />
-      <span className="text-caption2 font-medium">{label}</span>
+      <span className="text-small">{label}</span>
     </a>
   );
 }

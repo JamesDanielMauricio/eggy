@@ -319,14 +319,14 @@ function SheetLayer({ wide, fitContent, visibleHeight, titleId, titleRef, title,
 
   const panel = wide
     ? {
-        className: 'absolute inset-0 m-auto h-fit w-[480px] max-w-[calc(100%-2rem)] rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.2)]',
+        className: 'absolute inset-0 m-auto h-fit w-[480px] max-w-[calc(100%-2rem)] rounded-sheet shadow-[0_8px_32px_rgba(0,0,0,0.2)]',
         style: { maxHeight: height },
         initial: { opacity: 0, scale: 0.96 },
         animate: { opacity: 1, scale: 1, transition: reduce ? INSTANT : { opacity: { duration: 0.2, ease: 'easeOut' }, scale: SPRING } },
         exit: { opacity: 0, scale: 0.96, transition: leave },
       }
     : {
-        className: 'absolute inset-x-0 bottom-0 rounded-t-2xl',
+        className: 'absolute inset-x-0 bottom-0 rounded-t-sheet',
         // That height is a ceiling for a fitContent sheet, and exact for the
         // rest. (Wide screens, above, always fit their content.)
         style: fitContent ? { maxHeight: height } : { height },
@@ -372,7 +372,7 @@ function SheetLayer({ wide, fitContent, visibleHeight, titleId, titleRef, title,
             the buttons take the first line and the title gets the second to
             itself, instead of being cut down to "New…". */}
         <div className="@container touch-none" onPointerDown={(event) => dragControls.start(event)}>
-          <div className="sheet-grabber mx-auto mt-[5px] h-[5px] w-9 rounded-full bg-label-3" aria-hidden="true" />
+          <div className="sheet-grabber mx-auto mt-[5px] h-[5px] w-9 rounded-full bg-label-2" aria-hidden="true" />
           <div className="grid min-h-11 grid-cols-[minmax(max-content,1fr)_minmax(0,max-content)_minmax(max-content,1fr)] items-center gap-2 px-4 @max-[18rem]:grid-cols-2">
             <div className="justify-self-start">{leading}</div>
             <h2 id={titleId} ref={titleRef} tabIndex={-1} className="dialog-title truncate text-center text-headline @max-[18rem]:col-span-2 @max-[18rem]:row-start-2">{title}</h2>
@@ -406,7 +406,7 @@ export function BarButton({ children, onClick, type = 'button', form, emphasis =
       form={form}
       aria-disabled={busy || undefined}
       onClick={handleClick}
-      className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 text-body ${emphasis ? 'font-semibold' : ''} ${busy ? 'text-label-2' : 'text-tint hover:opacity-70 active:opacity-50'}`}
+      className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 text-body ${emphasis ? 'font-black' : 'font-extrabold'} ${busy ? 'text-label-2' : 'text-tint hover:opacity-70 active:opacity-50'}`}
     >
       {busy && <LoaderCircle size={17} className="motion-safe:animate-spin" aria-hidden="true" />}
       {busy ? 'Saving…' : children}

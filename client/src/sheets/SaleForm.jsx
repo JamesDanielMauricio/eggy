@@ -112,7 +112,7 @@ export function SaleForm({ id, sale, sales, today, onSubmit, onDirtyChange, onSa
           </div>
         )}
         <FormSection title="Size" bare>
-          <Segmented name="egg-size" label="Size" options={SIZE_OPTIONS} value={eggSize} onChange={setEggSize} proportional />
+          <Segmented raised name="egg-size" label="Size" options={SIZE_OPTIONS} value={eggSize} onChange={setEggSize} proportional />
         </FormSection>
         <FormSection
           title="Quantity"

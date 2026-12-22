@@ -27,7 +27,7 @@ export function QuickActions({ unpaidCount, onAdd, onUnpaid, onShowActivity }) {
     // the card (less the gaps) or than 4.5rem, whichever is wider. The 4.5rem
     // is in rem, so large text widens it and the grid drops to fewer
     // columns instead of overlapping its labels.
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(max(4.5rem,calc((100%-1.5rem)/4)),1fr))] gap-2 rounded-2xl bg-surface p-2">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(max(4.25rem,calc((100%-1.5rem)/4)),1fr))] gap-2 rounded-card bg-surface p-2">
       {ADDS.map(({ kind, label, Icon }) => (
         <Action key={kind} label={label} Icon={Icon} onClick={() => onAdd(kind)} />
       ))}
@@ -62,7 +62,7 @@ function Action({ label, ariaLabel, Icon, onClick, badge }) {
         {badge !== null && badge !== undefined && (
           <span
             aria-hidden="true"
-            className="absolute -right-3 -top-2 grid h-5 min-w-5 place-items-center rounded-full bg-badge px-1.5 text-caption font-semibold text-white"
+            className="absolute -right-3 -top-2 grid h-5 min-w-5 place-items-center rounded-full bg-utang px-1.5 text-small text-on-kind"
           >
             {badge}
           </span>

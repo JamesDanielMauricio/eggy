@@ -103,7 +103,7 @@ export function ToastProvider({ children }) {
           {toast && (
             <motion.p
               key={toast.id}
-              className="toast pointer-events-auto max-w-[360px] rounded-3xl bg-label px-4 py-2.5 text-center text-subhead font-medium text-bg shadow-[0_4px_16px_rgba(0,0,0,0.16)]"
+              className="toast pointer-events-auto max-w-[360px] rounded-3xl bg-label px-4 py-2.5 text-center text-subhead font-bold text-on-ink shadow-[0_4px_16px_rgba(0,0,0,0.16)]"
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 8 }}

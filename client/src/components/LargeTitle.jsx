@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 // It's defined in index.css, because the page's scroll padding needs it too.
 export const COMPACT_BAR_HEIGHT = 'var(--compact-bar-height)';
 
-// A tab's 34px title, with an optional button beside it (`trailing`),
+// A tab's 30px title, with an optional button beside it (`trailing`),
 // something between the two (`accessory`: the Overview's period control, on
 // wide screens) and content under it (`below`). Once the title scrolls up
 // out of sight, a compact bar fades in at the top with the same title, as on
@@ -37,7 +37,7 @@ export function LargeTitle({ title, accessory, trailing, below }) {
         <div
           ref={barRef}
           aria-hidden="true"
-          className={`compact-bar fixed inset-x-0 top-0 z-20 border-b-[0.5px] border-separator bg-surface/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl motion-safe:transition-opacity motion-safe:duration-150 motion-safe:ease-out ${compact ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+          className={`compact-bar fixed inset-x-0 top-0 z-20 border-b-[0.5px] border-separator bg-bg pt-[env(safe-area-inset-top)] motion-safe:transition-opacity motion-safe:duration-150 motion-safe:ease-out ${compact ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
         >
           <div className="mx-auto flex max-w-[640px] items-center justify-center px-12" style={{ minHeight: COMPACT_BAR_HEIGHT }}>
             <span className="truncate text-headline">{title}</span>

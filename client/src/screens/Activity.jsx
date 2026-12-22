@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { ActivityRow } from '../components/ActivityRow';
 import { LargeTitle } from '../components/LargeTitle';
+import { ChoiceLabel } from '../components/Segmented';
 import { InsetList } from '../components/ListGroup';
 import { FILTERS, activityEntries, activityTotals, filterActivity, groupByDay } from '../lib/activity';
 import { formatSigned } from '../lib/format';
@@ -67,7 +68,7 @@ export function Activity({ ledger, today, state, onStateChange, onOpenEntry, not
     <>
       <LargeTitle title="Activity" below={notice} />
       <div className="relative mt-4">
-        <Search size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-label-2" aria-hidden="true" />
+        <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-label-2" aria-hidden="true" />
         <input
           ref={searchRef}
           type="search"
@@ -77,11 +78,7 @@ export function Activity({ ledger, today, state, onStateChange, onOpenEntry, not
           onChange={(event) => changeQuery(event.target.value)}
           // The browser draws its own × inside a search field. It's hidden so
           // the only clear control is ours, which is a proper 44px button.
-          // The hint is the text colour at 60% rather than the secondary
-          // grey other hints use: on this field's grey fill that grey
-          // measured 4.1:1 in light mode, under the 4.5:1 text needs; this
-          // is 5.3:1 (and 6.8:1 in dark), and still reads as a hint.
-          className="h-11 w-full rounded-[10px] bg-fill pl-9 pr-11 text-body text-label placeholder:text-label/60 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
+          className="h-11 w-full rounded-full bg-surface pl-10 pr-11 text-body text-label placeholder:text-label-2 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
         />
         {query !== '' && (
           <button
@@ -98,25 +95,26 @@ export function Activity({ ledger, today, state, onStateChange, onOpenEntry, not
       {/* Native radios, as in the period control, so the arrow keys and screen
           readers work without extra code. The row scrolls sideways when the
           five chips don't fit, and bleeds to the screen edges.
-          The space after the last chip is a spacer (the ::after, 8px plus the
+          The space after the last chip is a spacer (the ::after, 12px plus the
           8px gap), not padding: some browsers drop a scrolling row's end
           padding, which left "Unpaid" flush with the screen edge. And
-          scroll-padding keeps the same 16px when choosing a chip that's half
+          scroll-padding keeps the same 20px when choosing a chip that's half
           off screen scrolls it into view; without it the browser stops the
           chip right at the edge. */}
       <div
         role="radiogroup"
         aria-label="Filter"
-        className="-mx-4 mt-3 flex scroll-px-4 gap-2 overflow-x-auto pl-4 [scrollbar-width:none] after:w-2 after:shrink-0 [&::-webkit-scrollbar]:hidden"
+        className="-mx-5 mt-3 flex scroll-px-5 gap-2 overflow-x-auto pl-5 [scrollbar-width:none] after:w-3 after:shrink-0 [&::-webkit-scrollbar]:hidden"
       >
         {FILTERS.map((value) => {
           const selected = filter === value;
-          // The chosen chip's focus ring is black like its text: a tint
-          // ring is mint in dark mode and would vanish on the mint chip.
+          const text = value === 'unpaid' && unpaidCount > 0 ? `Unpaid ${unpaidCount}` : CHIP_LABELS[value];
+          // The chosen chip is filled with ink, so its focus ring takes the
+          // colour of its text.
           return (
             <label
               key={value}
-              className={`relative flex h-9 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full px-4 text-subhead has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 ${selected ? 'bg-accent font-semibold text-on-accent has-focus-visible:outline-on-accent' : 'bg-fill font-medium text-label has-focus-visible:outline-tint'}`}
+              className={`relative flex h-9 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full px-4 text-subhead has-focus-visible:outline-2 has-focus-visible:-outline-offset-4 ${selected ? 'bg-label text-on-ink has-focus-visible:outline-on-ink' : 'bg-surface has-focus-visible:outline-tint'}`}
             >
               <input
                 type="radio"
@@ -126,7 +124,7 @@ export function Activity({ ledger, today, state, onStateChange, onOpenEntry, not
                 onChange={() => changeFilter(value)}
                 className="absolute inset-0 size-full cursor-pointer opacity-0"
               />
-              {value === 'unpaid' && unpaidCount > 0 ? `Unpaid ${unpaidCount}` : CHIP_LABELS[value]}
+              <ChoiceLabel text={text} selected={selected} />
             </label>
           );
         })}
@@ -164,7 +162,7 @@ export function Activity({ ledger, today, state, onStateChange, onOpenEntry, not
             <button
               type="button"
               onClick={showMore}
-              className="mt-6 flex min-h-11 w-full items-center justify-center rounded-2xl bg-surface text-body text-tint active:bg-fill"
+              className="mt-6 flex min-h-11 w-full items-center justify-center rounded-card bg-surface text-body font-extrabold text-tint active:bg-fill"
             >
               Show more
             </button>

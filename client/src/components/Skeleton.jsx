@@ -16,13 +16,13 @@ export function OverviewSkeleton() {
   // the title row from 1100px, under the big number below that
   // (OVERVIEW_WIDE_QUERY).
   const wide = useMediaQuery(OVERVIEW_WIDE_QUERY);
-  const title = <div className={`skeleton-title ${BLOCK} h-[2.125rem] w-36 rounded-lg`} />;
+  const title = <div className={`skeleton-title ${BLOCK} h-9 w-36 rounded-lg`} />;
   const account = <div className={`skeleton-account ${BLOCK} mr-1 size-9 rounded-full`} />;
-  const period = `skeleton-period ${BLOCK} h-9 rounded-lg`;
+  const period = `skeleton-period ${BLOCK} h-9 rounded-full`;
   return (
     <div aria-busy="true">
       <p className="sr-only">Loading…</p>
-      <div className={`mx-auto w-full px-4 md:max-w-[640px] ${OVERVIEW_WIDE_WIDTH}`} style={{ paddingBottom: TAB_BAR_CLEARANCE }}>
+      <div className={`mx-auto w-full px-5 md:max-w-[640px] ${OVERVIEW_WIDE_WIDTH}`} style={{ paddingBottom: TAB_BAR_CLEARANCE }}>
         {/* The skeleton-title, -period and -account classes are for the
             smoke test, which checks where the period block sits. On wide
             screens the row is built like LargeTitle's with an accessory:
@@ -52,13 +52,13 @@ export function OverviewSkeleton() {
             <div className="flex flex-col gap-4">
               <div className="skeleton-card flex flex-col gap-4">
                 <div className={`${BLOCK} h-11 rounded-lg`} />
-                <div className={`${BLOCK} h-[3.25rem] w-3/4 rounded-lg`} />
+                <div className={`${BLOCK} h-[3.7125rem] w-3/4 rounded-lg`} />
                 <div className={`${BLOCK} h-5 w-1/2 rounded`} />
               </div>
               {!wide && <div className={period} />}
             </div>
-            <div className={`${BLOCK} h-[10.5rem] rounded-2xl`} />
-            <div className={`${BLOCK} h-64 rounded-2xl`} />
+            <div className={`${BLOCK} h-[10.5rem] rounded-card`} />
+            <div className={`${BLOCK} h-64 rounded-card`} />
           </div>
           {/* Some list rows: a heading and its list, twice, where the details
               and the first breakdown will be. Beside the card on wide screens
@@ -67,8 +67,8 @@ export function OverviewSkeleton() {
           <div className={`skeleton-rows ${OVERVIEW_COLUMN}`}>
             {[5, 4].map((rows, group) => (
               <div key={group}>
-                <div className={`${BLOCK} h-[1.5625rem] w-28 rounded-md`} />
-                <div className="mt-2 flex flex-col gap-0.5 overflow-hidden rounded-2xl">
+                <div className={`${BLOCK} h-[1.625rem] w-28 rounded-md`} />
+                <div className="mt-2 flex flex-col gap-0.5 overflow-hidden rounded-card">
                   {Array.from({ length: rows }, (_, i) => (
                     <div key={i} className={`${BLOCK} h-[3.25rem]`} />
                   ))}

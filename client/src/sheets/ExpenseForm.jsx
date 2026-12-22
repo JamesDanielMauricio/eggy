@@ -116,7 +116,7 @@ export function ExpenseForm({ id, expense, expenses, today, onSubmit, onDirtyCha
           </div>
         )}
         <FormSection title="Item" bare>
-          <Segmented name="expense-item" label="Item" options={ITEM_OPTIONS} value={item} onChange={setItem} />
+          <Segmented raised name="expense-item" label="Item" options={ITEM_OPTIONS} value={item} onChange={setItem} />
         </FormSection>
         <FormSection title="Quantity" error={errorFor('quantity')} errorId={errorId}>
           <Stepper

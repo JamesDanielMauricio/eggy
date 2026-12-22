@@ -22,7 +22,7 @@ export function ActivityRow({ entry, onOpen }) {
         // The pressed colour follows the list's rounded corners on the first
         // and last rows; the focus ring sits just inside the row so no
         // neighbour can cut it off.
-        className="activity-row flex min-h-[60px] w-full items-stretch pl-4 text-left hover:bg-fill focus-visible:-outline-offset-2 active:bg-fill group-first/row:rounded-t-xl group-last/row:rounded-b-xl"
+        className="activity-row flex min-h-[60px] w-full items-stretch pl-4 text-left hover:bg-fill focus-visible:-outline-offset-2 active:bg-fill group-first/row:rounded-t-card group-last/row:rounded-b-card"
       >
         <span className="my-auto mr-3 flex">
           <KindTile kind={entry.kind} item={entry.kind === 'expense' ? entry.title : undefined} />

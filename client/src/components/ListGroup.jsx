@@ -7,7 +7,7 @@ import { ChevronRight } from 'lucide-react';
 // once its bullets are styled away (Tailwind's base does that to every
 // list), and VoiceOver would then never say "list, 6 items".
 export function InsetList({ children }) {
-  return <ul role="list" className="rounded-2xl bg-surface">{children}</ul>;
+  return <ul role="list" className="rounded-card bg-surface">{children}</ul>;
 }
 
 // One row: a label on the left, its value on the right, and an optional
@@ -43,7 +43,7 @@ export function ListRow({ label, value, sub, onClick }) {
         <button
           type="button"
           onClick={onClick}
-          className="flex w-full pl-4 text-left hover:bg-fill focus-visible:-outline-offset-2 active:bg-fill group-first/row:rounded-t-2xl group-last/row:rounded-b-2xl"
+          className="flex w-full pl-4 text-left hover:bg-fill focus-visible:-outline-offset-2 active:bg-fill group-first/row:rounded-t-card group-last/row:rounded-b-card"
         >
           {content}
         </button>

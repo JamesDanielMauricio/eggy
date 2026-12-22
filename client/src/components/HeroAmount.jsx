@@ -2,16 +2,16 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 're
 import { animate, useReducedMotion } from 'motion/react';
 import { formatCount, formatCurrency, splitCurrency } from '../lib/format';
 
-// The three sizes the figure steps down through, widest first: 48, 40 and
-// 34px at the usual text size. They're in rem, like all the app's text, so
-// the phone's text-size setting scales the figure too; in px it stayed 48px
-// while the text around it doubled.
-const SIZES = [3, 2.5, 2.125];
-const MEASURE_SIZE = 3;
+// The three sizes the figure steps down through, widest first: 54, 44 and
+// 36px at the usual text size. They're in rem, like all the app's text, so
+// the phone's text-size setting scales the figure too; in px it would stay
+// 54px while the text around it doubled.
+const SIZES = [3.375, 2.75, 2.25];
+const MEASURE_SIZE = 3.375;
 const DIGITS = '0123456789';
 
 // The biggest size (in rem) at which a text `needed` px wide, measured at
-// 3rem, fits in `available` px. Text width grows in step with font size, so
+// MEASURE_SIZE, fits in `available` px. Text width grows in step with font size, so
 // one measurement is enough to judge every size. If even the smallest step
 // is too wide the figure shrinks continuously instead, so it never clips.
 function fitSize(needed, available) {
@@ -23,7 +23,7 @@ function fitSize(needed, available) {
   return Math.floor(((MEASURE_SIZE * available) / needed) * 1000) / 1000;
 }
 
-// The figure: pesos large, cents at 60% on the same baseline, in
+// The figure: pesos large, cents at 55% on the same baseline, in
 // proportional figures (each digit its own natural width, as the spec's
 // type calls for) at rest and all through the roll. A screen reader gets the
 // whole amount as one plain string; the styled pieces are hidden from it so
@@ -44,15 +44,15 @@ export function HeroAmount({ value, format = 'currency' }) {
   // has, not just how many. So the size is judged on hidden copies drawn
   // with every digit as the font's widest one: no figure with the same
   // digits, commas and sign can be wider than its copy. Which digit is the
-  // widest depends on the font (in Segoe UI it's the 4, a pixel wider at
-  // 48px than the 0), so it's read once, off a hidden row of the ten
-  // digits; until then the 0 stands in. A layout effect, so it's known
-  // before the first paint.
+  // widest depends on the font (in Segoe UI it's the 4; Nunito's are all the
+  // same), so it's read off a hidden row of the ten digits; until then the 0
+  // stands in. A layout effect, so it's known before the first paint.
   const [widestDigit, setWidestDigit] = useState(DIGITS[0]);
-  useLayoutEffect(() => {
+  const measureDigits = () => {
     const widths = [...digitsRef.current.children].map((digit) => digit.getBoundingClientRect().width);
     setWidestDigit(DIGITS[widths.indexOf(Math.max(...widths))]);
-  }, []);
+  };
+  useLayoutEffect(measureDigits, []);
 
   // What's on screen. It trails `value` while the roll runs, then equals it.
   const [shown, setShown] = useState(value);
@@ -126,12 +126,24 @@ export function HeroAmount({ value, format = 'currency' }) {
     observer.observe(ref.current);
     return () => observer.disconnect();
   }, []);
+  // And when a font finishes loading. Until Nunito arrives the figure is
+  // measured in the phone's own font, and the swap makes the text wider or
+  // narrower without touching its box, so the observer above never hears of
+  // it and the figure would keep a size worked out for the wrong font.
+  useEffect(() => {
+    const onFont = () => {
+      measureDigits();
+      refit();
+    };
+    document.fonts.addEventListener('loadingdone', onFont);
+    return () => document.fonts.removeEventListener('loadingdone', onFont);
+  }, []);
 
   return (
     <p
       ref={ref}
       className="hero-amount relative block w-full whitespace-nowrap text-hero proportional-nums"
-      style={{ fontSize: `${size}rem`, lineHeight: 1.0833 }}
+      style={{ fontSize: `${size}rem`, lineHeight: 1.1 }}
     >
       <span className="sr-only">{finalText}</span>
       <span aria-hidden="true">
@@ -168,7 +180,7 @@ function Figure({ value, format, digit }) {
     <>
       {sign}
       {draw(pesos)}
-      <span style={{ fontSize: '0.6em' }}>{draw(cents)}</span>
+      <span style={{ fontSize: '0.55em' }}>{draw(cents)}</span>
     </>
   );
 }

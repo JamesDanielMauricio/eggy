@@ -173,7 +173,7 @@ export function Overview({ ledger, today, state, onStateChange, onAdd, onOpenEnt
   return (
     <>
       <LargeTitle
-        title="Overview"
+        title="Home"
         accessory={wide ? <div className={OVERVIEW_TITLE_PERIOD}>{periodControl}</div> : null}
         trailing={account}
         below={notice}

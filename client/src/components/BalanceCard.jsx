@@ -29,18 +29,18 @@ export function BalanceCard({ metric, onMetricChange, periodName, figure, change
           doesn't jump when the tab or the period changes. */}
       <div className="mt-3 flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1">
         {emptyLedger ? (
-          <p className="text-footnote font-semibold">No entries yet</p>
+          <p className="text-footnote font-extrabold">No entries yet</p>
         ) : metric === 'profit' ? (
           change && (
             // The arrow is a line icon at 1em, with a slightly heavier stroke
-            // to sit with the semibold letters. Hidden from screen readers,
+            // to sit with the heavy letters. Hidden from screen readers,
             // which hear "Up" or "Down" in the words instead. Black on the
             // grey fill, so it reads in both themes.
             // With large text the pill wraps, so it has a card's corners
             // rather than a full round end, the arrow stays beside the first
             // line (a box one line tall, 1lh), and the compared range
             // ("vs Nov 1-8") is kept on one line instead of breaking at the dash.
-            <p className="change-pill inline-flex items-start gap-1 rounded-2xl bg-fill px-3 py-1 text-footnote font-semibold text-label">
+            <p className="change-pill inline-flex items-start gap-1 rounded-2xl bg-fill px-3 py-1 text-footnote font-extrabold text-label">
               {Arrow && (
                 <span className="flex h-[1lh] shrink-0 items-center">
                   <Arrow className="size-[1em]" strokeWidth={2.5} aria-hidden="true" />
@@ -64,10 +64,10 @@ export function BalanceCard({ metric, onMetricChange, periodName, figure, change
 
 // The four tabs. They're native radio buttons, like the period control, so
 // the arrow keys, form semantics and screen-reader announcements come from
-// the browser. The chosen tab is black and semibold with a green line under
-// it; the others are grey and regular. The weight and colour carry the
+// the browser. The chosen tab is black and heavy with a line under it; the
+// others are grey and lighter. The weight and colour carry the
 // choice on their own (the line is a second cue), and every label is laid
-// out at its semibold width, so a new choice moves nothing.
+// out at its heavy width, so a new choice moves nothing.
 // "₱11,712.18 vs Nov 1-8": the part from "vs" on never breaks across lines,
 // so a wrapped pill never strands the end of a date range on a line alone.
 // The words read the same either way ("Same as ..." and "No entries ..."
@@ -107,7 +107,7 @@ function MetricTabs({ value, onChange }) {
               />
               <span
                 data-label={METRIC_LABELS[option]}
-                className={`relative whitespace-nowrap ${selected ? 'font-semibold' : ''} after:invisible after:block after:h-0 after:overflow-hidden after:font-semibold after:content-[attr(data-label)]`}
+                className={`relative whitespace-nowrap ${selected ? 'font-black' : ''} after:invisible after:block after:h-0 after:overflow-hidden after:font-black after:content-[attr(data-label)]`}
               >
                 {METRIC_LABELS[option]}
               </span>

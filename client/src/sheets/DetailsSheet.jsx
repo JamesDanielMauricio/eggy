@@ -57,7 +57,7 @@ function ActionRow({ children, onClick, busy = false, disabled = false, destruct
         type="button"
         aria-disabled={busy || disabled || undefined}
         onClick={busy || disabled ? undefined : onClick}
-        className={`flex w-full pl-4 text-left text-body hover:bg-fill focus-visible:-outline-offset-2 active:bg-fill group-first/row:rounded-t-xl group-last/row:rounded-b-xl ${destructive ? 'text-destructive' : 'text-tint'} ${disabled && !busy ? 'opacity-50' : ''}`}
+        className={`flex w-full pl-4 text-left text-body hover:bg-fill focus-visible:-outline-offset-2 active:bg-fill group-first/row:rounded-t-card group-last/row:rounded-b-card ${destructive ? 'text-destructive' : 'text-tint'} ${disabled && !busy ? 'opacity-50' : ''}`}
       >
         <span className="flex min-h-11 flex-1 items-center gap-2 border-t-[0.5px] border-separator pr-4 group-first/row:border-t-0">
           {busy && <LoaderCircle size={17} className="motion-safe:animate-spin" aria-hidden="true" />}

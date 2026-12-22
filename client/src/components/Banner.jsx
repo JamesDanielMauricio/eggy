@@ -8,7 +8,7 @@ import { CircleAlert } from 'lucide-react';
 // like the sheet's other cards, to keep a visible edge.
 export function Banner({ children, actionLabel, onAction, raised = false }) {
   return (
-    <div role="alert" className={`flex items-start gap-3 rounded-2xl px-4 py-3 ${raised ? 'bg-surface-raised' : 'bg-surface'}`}>
+    <div role="alert" className={`flex items-start gap-3 rounded-card px-4 py-3 ${raised ? 'bg-surface-raised' : 'bg-surface'}`}>
       <CircleAlert size={20} className="shrink-0 text-destructive" aria-hidden="true" />
       <p className="min-w-0 flex-1 text-subhead">{children}</p>
       {actionLabel && (
@@ -17,7 +17,7 @@ export function Banner({ children, actionLabel, onAction, raised = false }) {
         <button
           type="button"
           onClick={onAction}
-          className="-my-3 -mr-2 min-h-11 shrink-0 px-2 text-subhead font-semibold text-tint hover:opacity-70 active:opacity-50"
+          className="-my-3 -mr-2 min-h-11 shrink-0 px-2 text-subhead font-extrabold text-tint hover:opacity-70 active:opacity-50"
         >
           {actionLabel}
         </button>

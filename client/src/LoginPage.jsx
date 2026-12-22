@@ -28,11 +28,11 @@ export default function LoginPage({ onLoggedIn }) {
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-bg px-4 py-10">
+    <div className="flex min-h-dvh items-center justify-center bg-bg px-5 py-10">
       <div className="w-full max-w-[400px]">
         <div className="mb-8 flex flex-col items-center text-center">
           <AppIcon size={72} />
-          <h1 className="mt-4 text-[1.75rem] font-bold leading-9 text-label">Egg Farm Ledger</h1>
+          <h1 className="mt-4 text-large-title">Egg Farm Ledger</h1>
           <p className="mt-1 text-body text-label-2">Sign in to the farm&rsquo;s ledger</p>
         </div>
 
@@ -40,7 +40,7 @@ export default function LoginPage({ onLoggedIn }) {
           {/* An inset list: one rounded surface, a hairline between the rows.
               The hairline starts where the text starts, as in every other
               list in the app, so it sits on the password row's inner box. */}
-          <div className="rounded-2xl bg-surface">
+          <div className="rounded-card bg-surface">
             <label className="flex min-h-11 items-center gap-3 px-4">
               <span className="w-24 shrink-0 text-body text-label">Username</span>
               {/* Phones capitalise the first letter of a text field by default,
@@ -92,7 +92,7 @@ export default function LoginPage({ onLoggedIn }) {
           <button
             type="submit"
             disabled={submitting}
-            className="mt-6 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-accent text-body font-semibold text-on-accent active:opacity-80 disabled:opacity-70"
+            className="mt-6 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-button bg-label text-headline text-on-ink active:opacity-80 disabled:opacity-70"
           >
             {submitting && <LoaderCircle size={17} className="motion-safe:animate-spin" aria-hidden="true" />}
             {submitting ? 'Signing in…' : 'Sign in'}

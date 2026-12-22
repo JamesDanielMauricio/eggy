@@ -14,8 +14,8 @@ import { periodName } from '../lib/labels';
 
 // Shared by the text fields. Each is shorter than its row, so the keyboard
 // focus ring drawn around it (see index.css) stays inside the row.
-// Placeholders use the secondary grey, not the fainter placeholder grey:
-// placeholder text needs the same 4.5:1 contrast as any other text.
+// Placeholders use the secondary grey, not a fainter one: placeholder text
+// needs the same 4.5:1 contrast as any other text.
 const FIELD = 'min-w-0 rounded-md bg-transparent py-1 text-body text-label placeholder:text-label-2';
 
 // The count fields (the stepper's and NumberRow's) keep their text as typed
@@ -37,7 +37,7 @@ export function FormSection({ title, footer, error, errorId, bare = false, child
   return (
     <div className="mt-5" role={grouped ? 'group' : undefined} aria-labelledby={grouped ? titleId : undefined}>
       {title && <h3 id={titleId} className="mb-2 px-4 text-footnote text-label-2 uppercase">{title}</h3>}
-      {bare ? children : <div className="rounded-2xl bg-surface-raised">{children}</div>}
+      {bare ? children : <div className="rounded-card bg-surface-raised">{children}</div>}
       {footer && <p className="mt-1.5 px-4 text-footnote text-pretty text-label-2">{footer}</p>}
       {error && <p id={errorId} className="field-error mt-1.5 px-4 text-footnote text-pretty text-destructive">{error}</p>}
     </div>
@@ -241,8 +241,8 @@ function FitInput({ inputRef, label, inputMode, prefix = '', placeholder, value,
 // invisible but covers the switch, and the row is its label, so a tap
 // anywhere on the row flips it. The track stands out from the row at 3:1
 // or more either way (WCAG 1.4.11; off, the white knob barely shows, so the
-// track is the switch's only outline): the tint when on, and label-2 grey
-// when off, 4.8:1 on the light grey row and 5.8:1 on the dark one.
+// track is the switch's only outline): the money-in green when on, and
+// label-2 grey when off, both 5.5:1 or more on the row in either theme.
 export function SwitchRow({ label, checked, onChange }) {
   return (
     <Row>
@@ -258,7 +258,7 @@ export function SwitchRow({ label, checked, onChange }) {
         {/* The checkbox is invisible, so the focus ring goes on the track. */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-full bg-label-2 peer-checked:bg-tint peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-tint motion-safe:transition-colors motion-safe:duration-200"
+          className="pointer-events-none absolute inset-0 rounded-full bg-label-2 peer-checked:bg-positive peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-tint motion-safe:transition-colors motion-safe:duration-200"
         />
         <span
           aria-hidden="true"
@@ -275,11 +275,10 @@ export function SwitchRow({ label, checked, onChange }) {
 // opens the phone's own date picker. That field is what keyboards and
 // screen readers use, so the visible text is hidden from screen readers,
 // which would otherwise read the date twice. A cleared date reads "None" in
-// the same colour as a date: the secondary grey on the grey pill is too
-// faint in dark mode (3.7:1, under the 4.5:1 that text needs).
+// the same colour as a date.
 export function DateRow({ value, onChange, today, inputRef, invalid, describedBy }) {
   return (
-    <div className="group/row relative pl-4 first:rounded-t-xl last:rounded-b-xl has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-tint">
+    <div className="group/row relative pl-4 first:rounded-t-card last:rounded-b-card has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-tint">
       {/* Wraps like Row (above) when large text leaves no room beside the label. */}
       <span aria-hidden="true" className="flex min-h-11 flex-wrap items-center gap-x-3 border-t-[0.5px] border-separator pr-4 group-first/row:border-t-0">
         <span className="min-w-0 flex-auto text-body">Date</span>

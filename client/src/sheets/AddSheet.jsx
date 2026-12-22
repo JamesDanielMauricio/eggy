@@ -109,7 +109,7 @@ export function AddSheet({ open, initialKind, ledger, actions, today, onClose })
         {/* Locked while a save runs, like the form itself, so the form
             being saved can't be swapped out of sight. */}
         <fieldset disabled={saving} className="min-w-0">
-          <Segmented name="entry-type" label="Entry type" options={KINDS} value={kind} onChange={setKind} />
+          <Segmented raised name="entry-type" label="Entry type" options={KINDS} value={kind} onChange={setKind} />
         </fieldset>
         {/* All three forms stay mounted while the sheet is open, so switching
             type and back loses nothing. They share one grid cell, so the

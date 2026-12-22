@@ -1,85 +1,123 @@
 @import "tailwindcss";
 
+/* Nunito, the app's one typeface: round and sturdy, so a figure reads at a
+   glance. It's one variable font (every weight from 200 to 1000 in the same
+   file), split in two: everyday letters and digits, and the rarer
+   characters, which is where the ₱ lives. The unicode-range lines tell the
+   browser which file holds which characters. Both are kept in the app
+   rather than fetched from Google, so they work offline and no visit is
+   reported to anyone. `swap` shows the phone's own font until they arrive,
+   and index.html preloads them so that moment is short. The licence is
+   beside them, in OFL.txt. */
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url('./assets/fonts/nunito-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122,
+    U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url('./assets/fonts/nunito-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF,
+    U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 /* Colours are CSS variables, not fixed Tailwind values, so one declaration
    per theme re-colours the whole app. Components never ask "is it dark?";
    they use `bg-surface` and the browser swaps the value underneath. This
-   block is the light theme: a white page with soft grey cards, black text
-   and a mint accent, in the style of the Maya money app. */
+   block is the light theme: a white page with warm grey cards, black "ink"
+   for text and buttons, and one bright colour for each kind of record.
+   test/palette.test.js reads this file and fails if any pair of colours
+   gets too close to tell apart. */
 :root {
   --bg: #FFFFFF;
-  /* Cards on the white page: the icon grid, the chart, lists, banners. */
-  --surface: #F4F5F6;
-  /* Groups inside sheets. Grey too, so a form's fields still show as
-     groups on the white sheet (the fields themselves have no fill). */
-  --surface-raised: #F4F5F6;
+  /* Cards, lists and unchosen pills on the page. */
+  --surface: #F4F3F0;
+  /* The same inside sheets, the question box and the chart's popover. */
+  --surface-raised: #F4F3F0;
   --sheet: #FFFFFF;
-  --fill: rgba(120, 120, 128, 0.12);
-  --separator: rgba(60, 60, 67, 0.29);
+  /* Pressed rows, stepper buttons, the date pill, the chart's chosen column. */
+  --fill: #E8E6E1;
+  /* Hairlines between rows. Decoration only: too faint to carry meaning. */
+  --separator: #E2DFD8;
 
-  --label: #000000;
-  --label-2: #6C6C70;
-  /* Placeholders only: too faint to carry content. */
-  --label-3: #8E8E93;
+  /* The ink: text, and the fill of chosen pills and main buttons, whose own
+     text is --on-ink (17.6:1). */
+  --label: #191919;
+  --on-ink: #FFFFFF;
+  /* Secondary text, hints and placeholders: 6.1:1 on a card. */
+  --label-2: #5B5B5B;
+  /* Tappable text and glyphs, the focus ring and the caret. */
+  --tint: var(--label);
 
-  /* Tappable text and glyphs, the focus ring and the caret: a dark green,
-     because mint itself is only 1.6:1 on white. 5.0:1 on the grey cards,
-     5.45:1 on white (AA text needs 4.5). */
-  --tint: #007A3D;
-  /* Mint is a fill only, always under black content (13.1:1): the +,
-     Sign in, Retry and the chosen chip. Never text, never a thin line. */
-  --accent: #2EE88E;
-  --on-accent: #000000;
+  /* One colour for each kind of record, and pink for utang. They're fills
+     only, always under --on-kind (6.9:1 or more): as text or thin lines on a
+     white page they'd be too faint to read. Colour never works alone either;
+     an icon or a word always says the same thing. */
+  --sale: #36D98A;
+  --expense: #FF7A5C;
+  --harvest: #FFC93D;
+  --utang: #FFB3D0;
+  --on-kind: #191919;
+  /* The unpaid row on Home, and its clock. */
+  --utang-row: #FFE4EF;
+  --pending: #A0124E;
 
-  /* Money in matches the tint: 5.0:1 on the grey cards. */
-  --positive: #007A3D;
-  --pending: #C93400;
-  --destructive: #D70015;
-  --badge: #C93400;
+  /* Money in, "Paid", and the switch when it's on: 5.5:1 on a card. */
+  --positive: #0B713D;
+  --destructive: #C4001A;
+  /* The line under the result, when things got better. */
+  --up-bg: #D9F7E7;
+  --up-text: #0B5A31;
 
-  --chart-profit: #007A3D;
-  --chart-loss: #E0315A;
-  /* Costs bars in the secondary grey: 4.8:1 on the card (bars need 3:1). */
-  --chart-costs: #6C6C70;
-  --chart-grid: #E5E5EA;
-  --chart-zero: #AEAEB2;
-
-  /* Not in the spec's table: the segmented control's sliding thumb. */
-  --thumb: #FFFFFF;
+  /* Bars are deeper than the fills above, because a bar needs 3:1 against
+     its card on its own. */
+  --chart-profit: #138A4C;
+  --chart-loss: #D62F55;
+  --chart-costs: #C8452B;
+  --chart-grid: var(--separator);
+  --chart-zero: #7F7B73;
 }
 
 /* The dark theme only re-declares what differs. It follows the phone's
-   setting automatically; there is no in-app toggle. --accent, --on-accent
-   and --badge stay as they are because what sits on them (black on mint,
-   white on orange) reads the same in both themes. */
+   setting automatically; there is no in-app toggle. The four kind colours
+   stay as they are, because what sits on them is dark in both themes. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #000000;
-    --surface: #141416;
-    /* One step up from the sheet (#141416), so groups keep an edge there. */
-    --surface-raised: #1E1E21;
-    --sheet: #141416;
-    --fill: rgba(120, 120, 128, 0.24);
-    --separator: rgba(84, 84, 88, 0.65);
+    --bg: #121211;
+    --surface: #1F1E1C;
+    /* A step up from the sheet, so groups keep an edge there. */
+    --surface-raised: #292724;
+    --sheet: #1A1917;
+    --fill: #33312D;
+    --separator: #38352F;
 
-    --label: #FFFFFF;
-    --label-2: #98989F;
-    --label-3: #636366;
+    /* The ink turns light, and what's written on it turns dark. */
+    --label: #F7F5F0;
+    --on-ink: #191919;
+    --label-2: #ACA89F;
 
-    /* Mint for tappable text on dark grounds: 10.3:1 even on raised. */
-    --tint: #2EE88E;
+    --utang-row: #3B1B29;
+    --pending: #FFB3D0;
 
-    /* Mint reads as text on dark grounds: 10.3:1 even on raised. */
-    --positive: #2EE88E;
-    --pending: #FF9F0A;
-    --destructive: #FF6961;
+    --positive: #4ADE97;
+    --destructive: #FF8A80;
+    --up-bg: #12351F;
+    --up-text: #8CEBB8;
 
-    --chart-profit: #2EE88E;
-    --chart-loss: #FF5C7C;
-    --chart-costs: #98989F;
-    --chart-grid: #38383A;
-    --chart-zero: #636366;
-
-    --thumb: #636366;
+    --chart-profit: #36D98A;
+    --chart-loss: #FF6B8A;
+    --chart-costs: #FF7A5C;
+    --chart-zero: #8A867D;
   }
 }
 
@@ -87,8 +125,8 @@
    `text-label-2`, `border-separator`…). Plain `@theme` would copy each
    value into the utility at build time, freezing the light colours;
    `inline` makes the utility say `var(--surface)` so it keeps following
-   the variable when the theme flips. Chart colours and the card gradient
-   are used as `var(--…)` directly, so they aren't listed here. */
+   the variable when the theme flips. Chart colours are used as `var(--…)`
+   directly, so they aren't listed here. */
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
@@ -98,75 +136,96 @@
   --color-separator: var(--separator);
   --color-label: var(--label);
   --color-label-2: var(--label-2);
-  --color-label-3: var(--label-3);
+  --color-on-ink: var(--on-ink);
   --color-tint: var(--tint);
-  --color-accent: var(--accent);
-  --color-on-accent: var(--on-accent);
+  --color-sale: var(--sale);
+  --color-expense: var(--expense);
+  --color-harvest: var(--harvest);
+  --color-utang: var(--utang);
+  --color-utang-row: var(--utang-row);
+  --color-on-kind: var(--on-kind);
   --color-positive: var(--positive);
   --color-pending: var(--pending);
   --color-destructive: var(--destructive);
-  --color-badge: var(--badge);
-  --color-thumb: var(--thumb);
+  --color-up-bg: var(--up-bg);
+  --color-up-text: var(--up-text);
 }
 
-/* The type scale follows iOS's text styles. Sizes are in rem, not px, so
-   the browser's text-size setting scales them (px would ignore it). Each
-   `text-<name>` utility also sets its own line height and, where the style
-   has one, weight, so a single class is a whole text style. `--font-sans`
-   is the phone's own system font, so nothing is downloaded: `ui-sans-serif`
-   and `system-ui` resolve to SF Pro on iPhone, Roboto on Android and
-   Segoe UI on Windows. It's spelled out because Tailwind's newer default
-   stack starts at `-apple-system`, which skips `ui-sans-serif`. */
+/* The type scale. Sizes are in rem, not px, so the browser's text-size
+   setting scales them (px would ignore it). Each `text-<name>` utility also
+   sets its own line height and weight, so a single class is a whole text
+   style. Weights run heavy: 600 for reading, 900 for what matters most.
+   After Nunito come the phone's own fonts, which draw anything Nunito has no
+   shape for (emoji in a note) and stand in until it arrives. */
 @theme {
-  --font-sans: ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
+  --font-sans: 'Nunito', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
     'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 
-  /* 28px: smaller than iOS's 34px, as in Maya, where the number is the hero. */
-  --text-large-title: 1.75rem;
-  --text-large-title--line-height: 2.125rem;
-  --text-large-title--font-weight: 700;
+  --text-large-title: 1.875rem;
+  --text-large-title--line-height: 2.25rem;
+  --text-large-title--font-weight: 900;
 
-  --text-hero: 3rem;
-  --text-hero--line-height: 3.25rem;
-  --text-hero--font-weight: 600;
+  --text-hero: 3.375rem;
+  --text-hero--line-height: 3.7125rem;
+  --text-hero--font-weight: 900;
+
+  /* The words around the hero figure. */
+  --text-sentence: 1.3125rem;
+  --text-sentence--line-height: 1.6875rem;
+  --text-sentence--font-weight: 700;
 
   --text-sheet-amount: 1.75rem;
   --text-sheet-amount--line-height: 2.125rem;
-  --text-sheet-amount--font-weight: 700;
+  --text-sheet-amount--font-weight: 900;
 
   --text-title3: 1.25rem;
-  --text-title3--line-height: 1.5625rem;
-  --text-title3--font-weight: 600;
+  --text-title3--line-height: 1.625rem;
+  --text-title3--font-weight: 900;
 
   --text-headline: 1.0625rem;
   --text-headline--line-height: 1.375rem;
-  --text-headline--font-weight: 600;
+  --text-headline--font-weight: 900;
 
   --text-body: 1.0625rem;
   --text-body--line-height: 1.375rem;
+  --text-body--font-weight: 600;
+
+  /* A record's title in a list. */
+  --text-record: 1rem;
+  --text-record--line-height: 1.3125rem;
+  --text-record--font-weight: 800;
 
   --text-subhead: 0.9375rem;
   --text-subhead--line-height: 1.25rem;
+  --text-subhead--font-weight: 600;
 
-  --text-footnote: 0.8125rem;
-  --text-footnote--line-height: 1.125rem;
+  --text-footnote: 0.875rem;
+  --text-footnote--line-height: 1.1875rem;
+  --text-footnote--font-weight: 600;
 
-  --text-caption: 0.75rem;
-  --text-caption--line-height: 1rem;
+  /* The smallest text in the app: tab names, tags, the boxes' labels. */
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.125rem;
+  --text-small--font-weight: 700;
 
-  --text-caption2: 0.6875rem;
-  --text-caption2--line-height: 0.8125rem;
+  /* Corners, named by what wears them. In rem too, so they stay in
+     proportion when the text grows. */
+  --radius-card: 1.25rem;
+  --radius-record: 1.375rem;
+  --radius-box: 1rem;
+  --radius-button: 1.125rem;
+  --radius-sheet: 1.5rem;
 }
 
 /* The two bars drawn over the page, measured in one place. The bottom bar
    is flat and full width on the screen's bottom edge, 4rem tall above the
    iPhone's home indicator (the bottom safe area, padded inside the bar).
-   Its mint + is a fixed 56px circle centred on the bar's top edge, so it
+   Its + is a fixed 56px circle centred on the bar's top edge, so it
    rises 28px above the bar; that's in px because the button is, and the
    two must match at any text size. Page content and keyboard focus stop
    1rem above the top of the +, so it never covers the last row. The
-   compact title bar is 2.75rem tall under the status bar. The components read these through the constants in
-   TabBar.jsx and LargeTitle.jsx, and the scroll padding below reads them
+   compact title bar is 2.75rem tall under the status bar. The components
+   read these through the constants in TabBar.jsx and LargeTitle.jsx, and the scroll padding below reads them
    too, so the two can't drift apart. */
 :root {
   --tab-bar-bottom: 0px;
@@ -187,12 +246,10 @@ html {
      this colours the thumb from the palette and follows light and dark.
      Once the app picks the colour, the thumb has to stand out 3:1 from
      what it's drawn on, like any other part of a control (WCAG 1.4.11).
-     The secondary label grey does on every ground a scrollbar appears on
-     (the page, a sheet, the chart table's card): 4.7:1 or more in light
-     mode and 5.9:1 or more in dark. The tertiary grey, used before,
-     measured 2.9:1 on the light page and 2.8:1 on a dark sheet. The
-     scrollbar-color value is inherited, so the sheets' and the table's
-     scrollbars get the same thumb. */
+     The secondary label grey does, by
+     6:1 or more, on every ground a scrollbar appears on (the page, a sheet,
+     the chart table's card). The scrollbar-color value is inherited, so the
+     sheets' and the table's scrollbars get the same thumb. */
   scrollbar-color: var(--label-2) transparent;
   /* The text cursor in inputs, the same reason: it inherits from here. */
   caret-color: var(--tint);
@@ -221,12 +278,15 @@ html:has(.scroll-edge-fade) {
 body {
   background: var(--bg);
   color: var(--label);
+  /* For text that sets no style of its own. Nunito's regular is thin at
+     these sizes; 600 is the app's reading weight. */
+  font-weight: 600;
 }
 
-/* Selected text gets a see-through tint instead of the browser's default
+/* Selected text gets a see-through green instead of the browser's default
    highlight, so the text stays readable in both themes. */
 ::selection {
-  background: color-mix(in srgb, var(--tint) 30%, transparent);
+  background: color-mix(in srgb, var(--sale) 35%, transparent);
 }
 
 /* The default underline sits tight against the letters; a little gap keeps
@@ -254,10 +314,20 @@ a {
   outline-offset: 2px;
 }
 
+/* On a control filled with ink or a kind's colour, the ring is drawn inside
+   it instead, in the colour of its own text (currentColor), which is chosen
+   to stand out from that fill. Both text colours are only ever used on such
+   a fill, so any button that wears one gets the right ring by itself. */
+.text-on-ink:focus-visible,
+.text-on-kind:focus-visible {
+  outline-color: currentColor;
+  outline-offset: -5px;
+}
+
 /* The confirm dialog's two answers fill its bottom edge, so a ring drawn
    outside them stood square past the dialog's rounded corners. There the
    same ring is drawn just inside the button instead. A ring follows its
-   element's corners, so it keeps each button's own shape, the dialog's 14px
+   element's corners, so it keeps each button's own shape, the dialog's round
    outer corners included, and nothing of it reaches past the dialog. Written
    here rather than as a utility class on the buttons: the rule above isn't
    in a Tailwind layer, so it would win over any utility. */

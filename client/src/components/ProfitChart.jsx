@@ -83,7 +83,7 @@ export function ProfitChart({
   const asTable = view === 'table';
 
   return (
-    <article className="profit-card rounded-2xl bg-surface p-4">
+    <article className="profit-card rounded-card bg-surface p-4">
       {/* The buttons' negative margins keep their 44px tap targets without
           making the header taller than its title. No gaps: the buttons'
           own padding spaces them, and on a 360px phone "Profit by month"
@@ -99,7 +99,7 @@ export function ProfitChart({
       <div className="flex flex-wrap items-center">
         <h2 className="min-w-0 flex-auto text-title3">{title}</h2>
         <div className="ml-auto flex items-center">
-          <button type="button" onClick={onToggleView} className={`${HEADER_BUTTON} gap-1 px-2 text-subhead font-semibold`}>
+          <button type="button" onClick={onToggleView} className={`${HEADER_BUTTON} gap-1 px-2 text-subhead font-extrabold`}>
             {asTable ? <ChartColumn size={17} aria-hidden="true" /> : <Table2 size={17} aria-hidden="true" />}
             {asTable ? 'Chart' : 'Table'}
           </button>
@@ -246,7 +246,7 @@ function Plot({ title, width, granularity, series, selected, empty, onSelect, ke
             y={PLOT + 16}
             textAnchor="middle"
             fontSize={11}
-            fontWeight={p.value === selected ? 600 : 400}
+            fontWeight={p.value === selected ? 900 : 600}
             style={{ fill: p.value === selected ? 'var(--label)' : 'var(--label-2)' }}
           >
             {tickLabel(granularity, p.value)}
@@ -317,12 +317,12 @@ function Popover({ granularity, point, columnLeft, columnRight, width }) {
       aria-hidden="true"
       className="chart-popover pointer-events-none absolute top-0 z-10 whitespace-nowrap rounded-xl border-[0.5px] border-separator bg-surface-raised px-3 py-2 shadow-[0_4px_16px_rgba(0,0,0,0.12)]"
     >
-      <p className="text-caption font-semibold">{periodShortName(granularity, point.value)}</p>
+      <p className="text-small font-black">{periodShortName(granularity, point.value)}</p>
       <div className="mt-1 grid grid-cols-[auto_auto] items-baseline gap-x-2">
         {rows.map(([name, amount]) => (
           <Fragment key={name}>
-            <span className="text-right text-footnote font-semibold tabular-nums">{formatCurrency(amount)}</span>
-            <span className="text-caption text-label-2">{name}</span>
+            <span className="text-right text-footnote font-extrabold tabular-nums">{formatCurrency(amount)}</span>
+            <span className="text-small text-label-2">{name}</span>
           </Fragment>
         ))}
       </div>
@@ -345,10 +345,10 @@ function ProfitTable({ granularity, series, selected, title }) {
         <caption className="sr-only">{`${title}, newest first`}</caption>
         <thead className="text-label-2">
           <tr>
-            <th scope="col" className={`${cell} text-left font-normal`}>Period</th>
-            <th scope="col" className={`${cell} text-right font-normal`}>Revenue</th>
-            <th scope="col" className={`${cell} text-right font-normal`}>Costs</th>
-            <th scope="col" className={`${cell} text-right font-normal`}>Net</th>
+            <th scope="col" className={`${cell} text-left font-semibold`}>Period</th>
+            <th scope="col" className={`${cell} text-right font-semibold`}>Revenue</th>
+            <th scope="col" className={`${cell} text-right font-semibold`}>Costs</th>
+            <th scope="col" className={`${cell} text-right font-semibold`}>Net</th>
           </tr>
         </thead>
         <tbody>
@@ -359,7 +359,7 @@ function ProfitTable({ granularity, series, selected, title }) {
             const fill = isSelected ? 'bg-fill' : '';
             return (
               <tr key={p.value}>
-                <th scope="row" className={`${cell} ${fill} rounded-l-lg text-left font-normal`}>
+                <th scope="row" className={`${cell} ${fill} rounded-l-lg text-left font-semibold`}>
                   {/* Each day number is held to its month by a no-break
                       space, so on the narrowest phones a long week wraps
                       after its dash ("Nov 30–" over "Dec 6"), never inside
