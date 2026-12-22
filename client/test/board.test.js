@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { activityEntries } from '../src/lib/activity.js';
 import {
-  LISTS, boardFor, boardHasToday, boardLists, boardName, boardResult, boardSpan, boardTone, dayGroups, dueLabel,
+  LISTS, allDates, boardFor, boardHasToday, boardLists, boardName, boardResult, boardSpan, boardTone, dayGroups, dueLabel,
   listLine, listOf, listTotals, periodRows, rangeProblem, sameBoard, startDate, todayResult,
 } from '../src/lib/board.js';
 import { periodSummary } from '../src/lib/summary.js';
@@ -106,6 +106,9 @@ test("each list's line and totals add up its own cards", () => {
   assert.equal(listLine('owe', got.owe), '₱450.00, not in your profit');
   assert.equal(listLine('harvest', got.harvest), '2,025 eggs, 2 harvests');
   assert.equal(listLine('expenses', []), '₱0.00, 0 expenses');
+  // A search adds up what it found, so a name shows what that customer paid and owes.
+  const nena = boardLists(activityEntries({ ...all, sales: [...all.sales, old, { ...old, id: 's7', description: 'nena' }] }), month('2026-12'), 'nena');
+  assert.deepEqual([listLine('paid', nena.paid), listLine('owe', nena.owe)], ['₱2,595.00, 2 sales', '₱2,385.00, not in your profit']);
   assert.deepEqual(listTotals('paid', got.paid), [
     { label: 'Medium', detail: '180 eggs, 40%', value: '₱1,260.00' },
     { label: 'Jumbo', detail: '270 eggs, 60%', value: '₱2,385.00' },
@@ -167,7 +170,10 @@ test('the list of months runs from the first record to today, empty months inclu
     ['October 2026', 0, 0, 0, false],
     ['September 2026', -300, 0, 0, false],
   ]);
-  for (const row of rows) assert.equal(row.net, periodSummary(ledger, 'monthly', row.board.value).net);
+  for (const row of rows) {
+    const { net, revenue, costs } = periodSummary(ledger, 'monthly', row.board.value);
+    assert.deepEqual([row.net, row.revenue, row.costs], [net, revenue, costs]);
+  }
 });
 
 test('a record dated ahead can be reached, and days without records are left out', () => {
@@ -185,6 +191,16 @@ test('a record with a mistyped year is listed without filling every week back to
     assert.ok(rows.length < 1000, `${rows.length} ${g} rows`);
     assert.equal(rows.at(-1).net, 2385);
   }
+});
+
+test('all dates is one board, from the first record to the last one or today', () => {
+  const board = allDates(ledger, TODAY);
+  assert.equal(boardName(board, TODAY), 'All dates');
+  assert.deepEqual(boardSpan(board), { from: '2026-09-15', to: TODAY });
+  assert.deepEqual(lists({}, board), { paid: ['sale:s3', 'sale:s1'], owe: ['sale:s2'], expenses: ['expense:e1', 'expense:e2'], harvest: ['harvest:h2', 'harvest:h1'] });
+  assert.equal(boardResult(ledger, board, TODAY).line, '7 records on these dates');
+  assert.equal(boardSpan(allDates({ ...ledger, sales: [{ ...sale, date: '2027-02-01' }] }, TODAY)).to, '2027-02-01');
+  assert.deepEqual(boardSpan(allDates({ sales: [], expenses: [], harvests: [] }, TODAY)), { from: TODAY, to: TODAY });
 });
 
 test('a range of dates needs both, in order', () => {

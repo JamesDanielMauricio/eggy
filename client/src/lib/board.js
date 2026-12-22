@@ -5,7 +5,7 @@
 //
 // A board is { g, value }, with the granularity and value periods.js uses
 // ({ g: 'monthly', value: '2026-12' }), or { g: 'range', from, to } for a
-// first and last day the owner picked.
+// first and last day the owner picked (or for all of them, see allDates).
 import { EGG_SIZES, expenseTotal, isPaid } from './catalog.js';
 import { formatCount, formatCurrency, formatDate, formatEggs, formatMonthDay, formatShare, formatSigned, formatTrays, parseDateLocal } from './format.js';
 import { periodLongName, periodName } from './labels.js';
@@ -41,7 +41,19 @@ export const boardHasToday = (board, today) => inside(today, boardSpan(board));
 
 export const sameBoard = (a, b) => a.g === b.g && a.value === b.value && a.from === b.from && a.to === b.to;
 
+// Every record in one place. It ends on today, or on a record dated ahead.
+export function allDates(ledger, today) {
+  let from = today;
+  let to = today;
+  for (const { date } of [...ledger.sales, ...ledger.expenses, ...ledger.harvests]) {
+    if (date < from) from = date;
+    if (date > to) to = date;
+  }
+  return { g: 'range', from, to, all: true };
+}
+
 export function boardName(board, today) {
+  if (board.all) return 'All dates';
   if (board.g === 'daily' && board.value === today) return `Today, ${formatMonthDay(parseDateLocal(today))}`;
   if (board.g !== 'range') return periodName(board.g, board.value, today);
   const { from, to } = board;
@@ -246,7 +258,7 @@ export function periodRows(ledger, g, today) {
   return [...rows].sort(([a], [b]) => (a < b ? 1 : -1)).map(([value, { revenue, costs, eggs, unpaid }]) => {
     const board = { g, value };
     // Subtracted once, at the end, as periodSummary does, so the two agree to the centavo.
-    return { board, name: boardName(board, today), net: revenue - costs, eggs, unpaid, current: value === now };
+    return { board, name: boardName(board, today), revenue, costs, net: revenue - costs, eggs, unpaid, current: value === now };
   });
 }
 

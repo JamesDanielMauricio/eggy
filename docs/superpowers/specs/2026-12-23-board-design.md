@@ -83,9 +83,13 @@ unpaid; rejected eggs for a harvest) and the note. An unpaid card leads with the
 who owes ("No name added" when it's empty), and has a yellow tag ("Tue, Dec 15, 8 days ago") and a
 **Mark as paid** button.
 
-**Totals**, a button on each list but Not paid yet, unfolds the breakdowns Home has today: sales by
-size with eggs, all sizes, the average for one egg; expenses by item; eggs harvested, rejected and
-good, and the usual harvest.
+**Totals**, a button on each list but Not paid yet, unfolds the breakdowns Home has today, with each
+part's share: sales by size with eggs, all sizes in eggs and trays, the average for one egg; expenses
+by item; eggs harvested, rejected and good, and the usual harvest with its usual rejects.
+
+A list's line and totals always add up **the cards it's showing**, also in a search: searching for a
+customer's name shows what they owe under Not paid yet and what they've paid under Paid sales. Cards
+show the whole note, however long.
 
 **Empty lists teach:** "Sales you've been paid for go here.", "Sales you're still waiting to be paid
 for go here." (or "Everyone has paid." once there are sales), "Feeds, medicine and anything else you
@@ -102,6 +106,10 @@ buy go here.", "The eggs you collect go here, day by day." With a search on: "No
 - The card moves **when the server confirms**, not before; until then it's faded and says "Saving…".
   Then: "Marked as paid. ₱2,385.00 now counts as profit in December 2026." with **Undo** for 7 seconds.
 - If it fails, the card stays where it was and a message with "Try again" stays on the board.
+- The board stays where it is, so several debts can be settled in a row, even when the sale belongs to
+  another month; the message names that month.
+- A card whose own form is open can't be moved: the form is where its paid choice is being made, and
+  saving it would undo the move.
 
 ## Adding and changing
 
@@ -121,11 +129,15 @@ there's room for it. The whole sale form, paid or unpaid, fits 390×664 and 360�
 
 - **Prices start empty.** The sample filled in the last price; today's app deliberately doesn't ("each
   sale's price is typed"). That rule protects money, so it stays. The last size and item still carry over.
-- **The date** starts on today, or on the last day of the board being looked at when that's in the past
-  (yesterday's board adds to yesterday). It's named in the preview, and in the message after saving
-  when it isn't today.
+- **The date** starts on today, or, on a past board **the owner opened**, on its last day (yesterday's
+  board adds to yesterday). A board the app moved to by itself, to show a card just saved, doesn't
+  count: the next card starts on today. The date is named in the preview, and in the message after
+  saving when it isn't today.
 - Changing Per tray / Per egg / Total only changes which price the box shows. What was typed last stays
   the one the others are worked out from, as today, and a typed or saved price never changes with the size.
+  An expense works as it does today: only the price of each is kept, so a new quantity changes the
+  total. Save, the preview and the card all show the money that will really be kept (₱1,000 for 3 is
+  kept as 3 × ₱333.33, ₱999.99).
 - **Every rule for a valid record stays** (whole numbers; a price is needed but may be 0; totals under
   1e18; rejected can't pass harvested; a date), except one addition: a harvest with both harvested
   boxes blank is refused ("Enter how many eggs you harvested."). Typing 0 is still allowed.
@@ -145,8 +157,9 @@ there's room for it. The whole sale form, paid or unpaid, fits 390×664 and 360�
 ## Other periods
 
 The period's name opens **Your months**: "All time, you made ₱…", a Days / Weeks / Months / Years /
-Dates choice, and one row a period, newest first, with its name, result, eggs harvested, how many are
-not paid, and a bar (green for profit, red for a loss, none for nothing). It replaces the chart: the
+Dates choice, and one row a period, newest first, with its name, result, paid sales and expenses, eggs
+harvested, how many are not paid, and a bar (green for profit, red for a loss, none for nothing). The
+all-time line opens a board of all dates, which is every record in one place. It replaces the chart: the
 same comparison, readable without axes. Today's period says "So far". Weeks, months and years are
 listed from the first record to the latest one or today, whichever is later, so a record dated ahead
 can be reached; days only when they hold records, plus today. 60 rows, then "Show more". **Dates**
@@ -154,14 +167,15 @@ asks for a first and last day ("Pick both dates.", "The first date must come bef
 
 Search covers every record of every date: what it is, size, item, note, amount and date. While
 there's something typed the band says "12 records match, from all dates" instead of a result that
-isn't about them.
+isn't about them, and each phone tab shows how many of its cards match.
 
 ## Signing in
 
 A blue screen with a very large "Egg Farm Ledger", "Sign in to the farm's ledger", and six eggs from
 Extra Small to Jumbo standing on the top edge of the form. Username and Password are labelled boxes,
 with the show-password eye; the error sits under the password; one green Sign in button. How signing
-in works doesn't change. Sign out is under the account button.
+in works doesn't change. The account button shows the account's first letter and opens "Signed in as
+…" with Sign out, because several accounts share the ledger.
 
 ## Loading and no internet
 
@@ -190,7 +204,7 @@ corners, the phone sign-in form's top corners).
 
 ## Colour and type
 
-The sample's palette, unchanged. Each board has a colour by its month (teal, olive, purple, blue in
+The approved sample's palette, unchanged; its values are in `client/src/index.css`. Each board has a colour by its month (teal, olive, purple, blue in
 turn; December, years and ranges are blue), always under white text. Green #1B7A4A is for the buttons
 that add or save, yellow #F4C94B for what's highlighted, red for money out and losses. Light and dark
 follow the phone. Text is 4.5:1 or better and controls 3:1 or better, checked by a test. Colour is
@@ -218,7 +232,9 @@ comparisons, refreshing on return, 400-day sign-in, working offline up to the da
 
 Home's figure, comparison, paid sales, expenses → the band and the lists. Unpaid row → the Not paid
 yet list and its count. Details and breakdowns → Totals. Chart and period stepper → Your months.
-Latest records and Records → the lists. Filters → the lists, search and Totals. Entry details → the
+Latest records and Records → the lists, and the all-dates board. The three Record buttons and the
+switch between kinds inside a form → each list's own Add button (knowingly: on a phone an expense or a
+harvest is a tab and a tap, as in the approved sample). Filters → the lists, search and Totals. Entry details → the
 card's form. All-time profit → Your months.
 
 ## Checks before it goes live
