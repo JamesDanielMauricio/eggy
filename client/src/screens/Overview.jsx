@@ -113,11 +113,12 @@ function useColumnHeight(ref) {
 
 // The first tab: the title, the period switch and stepper that scope
 // everything under them, the result, the Record buttons, what's still unpaid,
-// the profit chart, the period's details and its two breakdowns. On wide screens (1100px and up) the period
-// control moves up beside the title, and the rest splits into two columns,
-// the left one staying in view while the right one scrolls. `onOpenEntry`,
-// `onShowUnpaid` and `onShowActivity` are the shell's: opening an entry's
-// details, and going to Activity (on Unpaid, or as it stands). `notice` is the "Updating…" pill or the refresh banner,
+// the profit chart, the period's details and its two breakdowns. On wide
+// screens (1100px and up) the period control moves up beside the title, and
+// the rest splits into two columns, the left one staying in view while the
+// right one scrolls. `onOpenEntry`, `onShowUnpaid` and `onShowActivity` are
+// the shell's: opening an entry's details, and going to Records (on Unpaid,
+// or as it stands). `notice` is the "Updating…" pill or the refresh banner,
 // which AppShell decides on because they're about the whole ledger.
 export function Overview({ ledger, today, state, onStateChange, onAdd, onOpenEntry, onShowUnpaid, onShowActivity, account, notice }) {
   const leftColumn = useRef(null);

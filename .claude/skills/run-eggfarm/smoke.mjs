@@ -2328,6 +2328,19 @@ const sections = {
     // to show, or it's a blank grey stub that nobody would swipe to.
     const wordInView = await page.evaluate(`(() => { const text = document.querySelector('input[name="activity-filter"][value="unpaid"]').parentElement.querySelector('[data-label]').firstChild; const range = document.createRange(); range.setStart(text, 0); range.setEnd(text, 1); return Math.round(innerWidth - range.getBoundingClientRect().right); })()`);
     check('the start of the fifth filter, Unpaid, shows at the edge of a 390px screen', wordInView >= 0, `its U ends ${wordInView}px inside the screen`);
+    // And at every common phone width the edge cuts through a filter, unless
+    // all five fit. If one ended right at the edge, the row would look complete.
+    const looksComplete = [];
+    for (const width of [320, 360, 375, 390, 412, 430]) {
+      await page.setViewport(width, 844);
+      await page.sleep(150);
+      const chips = await page.evaluate(`[...document.querySelectorAll('label:has(input[name="activity-filter"])')].map((el) => { const r = el.getBoundingClientRect(); return { inside: Math.round(innerWidth - r.left), outside: Math.round(r.right - innerWidth) }; })`);
+      const allFit = chips.every((c) => c.outside <= 0);
+      if (!allFit && !chips.some((c) => c.inside >= 16 && c.outside >= 8)) looksComplete.push(`${width}px: ${JSON.stringify(chips.slice(-2))}`);
+    }
+    await page.setViewport(390, 844);
+    await page.sleep(150);
+    check('at every phone width the edge cuts through a filter, so the row looks like it goes on', looksComplete.length === 0, looksComplete.join('; '));
     check(`the first page holds ${Math.min(30, E.length)} rows`, (await rowCount()) === Math.min(30, E.length), String(await rowCount()));
     const { groups } = groupByDay(E, { today, limit: 30 });
     const header = await text('.day-header');

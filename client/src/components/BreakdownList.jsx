@@ -4,7 +4,7 @@ import { InsetList } from './ListGroup';
 
 const BAR_COLOURS = { profit: 'var(--chart-profit)', costs: 'var(--chart-costs)' };
 
-// "Sales by size" and "Costs by category": each row names a category and
+// "Sales by size" and "Expenses by type": each row names a category and
 // gives its amount and its share of the period's total, with a thin bar
 // drawing that share. Every row prints its own numbers, so the list is its
 // own table and needs no hover layer. With no rows it says so in one line.

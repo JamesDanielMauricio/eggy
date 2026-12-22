@@ -1,11 +1,11 @@
 import { ChevronRight } from 'lucide-react';
 
-// A block of rows on a soft grey card with 16px corners, sitting flat on the
-// white page. It's a real list (<ul>), so a
-// screen reader says how many rows it holds and can step through them. The
-// role repeats what <ul> already says because Safari drops a list's role
-// once its bullets are styled away (Tailwind's base does that to every
-// list), and VoiceOver would then never say "list, 6 items".
+// A block of rows on a soft grey card with 20px corners, sitting flat on the
+// white page. It's a real list (<ul>), so a screen reader says how many rows
+// it holds and can step through them. The role repeats what <ul> already says
+// because Safari drops a list's role once its bullets are styled away
+// (Tailwind's base does that to every list), and VoiceOver would then never
+// say "list, 6 items".
 export function InsetList({ children }) {
   return <ul role="list" className="rounded-card bg-surface">{children}</ul>;
 }

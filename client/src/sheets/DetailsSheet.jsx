@@ -325,10 +325,10 @@ export function DetailsSheet({ entryKey, ledger, actions, today, onClose }) {
                 </BigButton>
               </div>
             )}
-            {/* InsetList is on the surface colour, which in dark mode is also the
-                sheet's own colour, so the lists would have no edge. Forms in
-                sheets use the raised colour for this; the wrapper gives these
-                lists the same. */}
+            {/* InsetList is on the surface colour, which in dark mode is almost
+                the sheet's own, so the lists would have no clear edge. Forms
+                in sheets use the raised colour for this; the wrapper gives
+                these lists the same. */}
             <div className="[&>ul]:bg-surface-raised">
               <DetailRows kind={current.kind} record={record} />
             </div>

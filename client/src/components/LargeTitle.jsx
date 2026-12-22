@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 // The compact bar's height below the status bar (the safe area). Shared
-// with the Overview's sticky left column, which holds just under the bar.
+// with Home's sticky left column, which holds just under the bar.
 // It's defined in index.css, because the page's scroll padding needs it too.
 export const COMPACT_BAR_HEIGHT = 'var(--compact-bar-height)';
 
 // A tab's 30px title, with an optional button beside it (`trailing`),
-// something between the two (`accessory`: the Overview's period control, on
+// something between the two (`accessory`: Home's period switch, on
 // wide screens) and content under it (`below`). Once the title scrolls up
 // out of sight, a compact bar fades in at the top with the same title, as on
 // an iPhone, so the owner still knows which tab they're on. The bar is

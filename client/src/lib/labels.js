@@ -1,5 +1,5 @@
-// Display strings for periods and dates: Home, the chart, Activity
-// day headers and the details sheet all read their wording from here, so a
+// Display strings for periods and dates: Home, the chart, Records' day
+// headers and the details sheet all read their wording from here, so a
 // period is named the same way everywhere.
 //
 // Formatters are built once at module level (see format.js for why).
@@ -151,7 +151,7 @@ export function tickLabel(g, value, roomy = false) {
   }
 }
 
-// Activity day headers: "Today", "Yesterday", "Wednesday, December 2".
+// Records' day headers: "Today", "Yesterday", "Wednesday, December 2".
 export function dayLabel(dateStr, today) {
   if (dateStr === today) return 'Today';
   if (dateStr === addDays(today, -1)) return 'Yesterday';

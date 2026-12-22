@@ -258,14 +258,14 @@ html {
 /* Keyboard focus never lands under the bars. When Tab moves focus, the
    browser scrolls the control into view against the window and knows
    nothing of the fixed bars drawn over the page. A control it already
-   counted as in view could sit under the fade and the tab bar, ring and
-   all, and going back up with Shift+Tab, under the compact title bar.
+   counted as in view could sit under the tab bar, ring and all, and going
+   back up with Shift+Tab, under the compact title bar.
    Scroll padding narrows the part of the window that counts as in view:
    down to where page content stops above the tab bar, which keeps a focus
-   ring clear of the fade, and from 1rem under the compact bar, where the
-   Overview's sticky column holds too. scrollIntoView() lands in the same
-   place. Only screens with the tab bar draw the fade, so sign-in and the
-   full-screen error keep the whole window. */
+   ring clear of it, and from 1rem under the compact bar, where Home's
+   sticky column holds too. scrollIntoView() lands in the same
+   place. Only screens with the tab bar draw the .scroll-edge-fade marker, so
+   sign-in and the full-screen error keep the whole window. */
 html:has(.scroll-edge-fade) {
   scroll-padding-top: calc(env(safe-area-inset-top) + var(--compact-bar-height) + 1rem);
   scroll-padding-bottom: var(--tab-bar-clearance);

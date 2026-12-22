@@ -53,7 +53,7 @@ export function TabBar({ tab, onOverview, onActivity }) {
 // focus rings against it. Screens without the bar
 // (sign-in, the full-screen error) don't render it, so they keep the whole
 // window. The loading skeleton renders it too, so nothing moves when the
-// Home arrives. (The name is from the fade it replaced.)
+// real screen arrives. (The name is from the fade it replaced.)
 export function ScrollEdgeFade() {
   return (
     <div

@@ -41,8 +41,9 @@ export function BalanceCard({ sentence, change, emptyLedger, paidSales, expenses
   );
 }
 
-// Side by side while each has 8rem (the smallest phone just fits two) and room for its whole amount; when large
-// text or a huge amount needs more, the second one drops under the first.
+// Side by side while each has 8rem (the smallest phone just fits two) and room
+// for its whole amount; when large text or a huge amount needs more, the
+// second one drops under the first.
 function StatBox({ label, amount }) {
   return (
     <div className="stat-box max-w-full flex-[1_1_8rem] rounded-box bg-surface px-3.5 py-2.5">

@@ -12,9 +12,9 @@ function Initial({ name, className }) {
   );
 }
 
-// Sits beside the Overview's title and opens the account sheet. The circle
+// Sits beside Home's title and opens the account sheet. The circle
 // is 36px, but the button around it is 44px, the smallest comfortable tap.
-// Both are fixed in px, like the tab bar's +: the letter is a picture (the
+// Both are fixed in px, like the ‹ and › on Home: the letter is a picture (the
 // button is named "Account"), and a circle that grew with large text would
 // no longer fit beside the title, leaving an empty line of its own.
 export function AccountButton({ username, onClick }) {

@@ -4,7 +4,7 @@ import { CircleAlert } from 'lucide-react';
 // fix it (Retry). role="alert" makes screen readers announce it the moment
 // it appears. Unlike a toast it stays until the problem is gone.
 // `raised` is for a banner inside a sheet: in dark mode the sheet's own
-// background is the surface colour, so the banner takes the raised one,
+// background is close to the surface colour, so the banner takes the raised one,
 // like the sheet's other cards, to keep a visible edge.
 export function Banner({ children, actionLabel, onAction, raised = false }) {
   return (
