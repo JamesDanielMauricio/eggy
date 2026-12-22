@@ -19,28 +19,30 @@ export function ChoiceLabel({ text, selected, className = '' }) {
   );
 }
 
-// A row of exclusive choices, like iOS's segmented control. The choices are
-// native radio buttons, so the arrow keys, form semantics and screen-reader
-// announcements all come from the browser instead of being rebuilt here.
-// Each option's label is the segment, and an ink thumb glides to the chosen
-// one, whose label turns heavy and takes the colour that reads on ink.
-// `ariaLabel` is for an option whose visible text alone wouldn't make sense
-// read out. An option with a `kind` (sale, expense, harvest) wears that kind's
-// colour when chosen instead of ink, with its words and focus ring dark. `raised` is for a control inside a sheet, where the track takes
-// the raised colour, as the sheet's other groups do (see Banner).
+// A set of exclusive choices. They're native radio buttons, so the arrow
+// keys, form semantics and screen-reader announcements all come from the
+// browser instead of being rebuilt here. Each option's label is what's drawn
+// and tapped; the chosen one is filled, and its words turn heavy and take the
+// colour that reads on the fill. `raised` is for one inside a sheet, which
+// takes the raised colour, as the sheet's other groups do (see Banner).
 //
-// Segments are all the same width, unless `proportional`: then each is as
-// wide as its label plus an equal share of the room left over. That's for a
-// row of labels that differ a lot in length, like the seven egg sizes
-// ("Jumbo" beside "S"), which at equal widths would cut the long ones off.
+// Two shapes, by `variant`:
+// - 'switch', like iOS's segmented control: a few short choices in one track,
+//   all the same width, with a thumb that glides to the chosen one. An option
+//   with a `kind` (sale, expense, harvest) wears that kind's colour when
+//   chosen instead of ink, with its words and focus ring dark.
+// - 'pills': a wrapping row of separate pills, each as wide as its words.
+//   That's for choices with longer names, like the seven egg sizes, which
+//   would have to be cut down to "XS" and "XL" to share one track.
 //
-// No segment is ever narrower than its label (min-w-max): when large text
-// makes the labels too wide for one row, the row wraps onto a second one
-// instead of cutting them down to "D…", "W…".
-//
-// Segments are at least 44px tall: a minimum on each rather than a fixed
-// height on the row, so the row can grow when it wraps.
-export function Segmented({ name, label, options, value, onChange, proportional = false, raised = false }) {
+// No choice is ever narrower than its label (min-w-max): when large text
+// makes a track's labels too wide for one row, the row wraps onto a second
+// one instead of cutting them down to "D…", "W…". Each is at least 44px tall:
+// a minimum on each rather than a fixed height on the row, so the row can
+// grow when it wraps.
+export function Segmented({ name, label, options, value, onChange, variant = 'switch', raised = false }) {
+  const pills = variant === 'pills';
+  const ground = raised ? 'bg-surface-raised' : 'bg-surface';
   // The thumb is shared between segments through layoutId, which must be
   // unique to this control: two Segmented controls on a screen would
   // otherwise steal each other's thumb.
@@ -52,10 +54,13 @@ export function Segmented({ name, label, options, value, onChange, proportional 
       {/* The track's corners are half a segment's height (both in rem), so it
           has full round ends on one row, and keeps the same corners when
           large text wraps it onto two. */}
-      <div role="radiogroup" aria-label={label} className={`flex w-full flex-wrap rounded-[1.375rem] ${raised ? 'bg-surface-raised' : 'bg-surface'}`}>
+      <div role="radiogroup" aria-label={label} className={`flex w-full flex-wrap ${pills ? 'gap-2' : `rounded-[1.375rem] ${ground}`}`}>
         {options.map((option) => {
           const selected = option.value === value;
           const chosen = option.kind ? 'text-on-kind has-focus-visible:outline-on-kind' : 'text-on-ink has-focus-visible:outline-on-ink';
+          const shape = pills
+            ? `px-3 has-focus-visible:-outline-offset-4 ${selected ? 'bg-label' : ground}`
+            : 'flex-1 has-focus-visible:-outline-offset-7';
           return (
             <label
               key={option.value}
@@ -63,7 +68,7 @@ export function Segmented({ name, label, options, value, onChange, proportional 
               // segment when the radio inside has keyboard focus. Tab lands
               // on the chosen one, which is filled, so there the
               // ring is drawn inside the fill in the colour of its text.
-              className={`relative flex min-h-11 min-w-max ${proportional ? 'flex-auto' : 'flex-1'} cursor-pointer items-center justify-center rounded-full text-subhead has-focus-visible:outline-2 has-focus-visible:-outline-offset-7 ${selected ? chosen : 'has-focus-visible:outline-tint'}`}
+              className={`relative flex min-h-11 min-w-max cursor-pointer items-center justify-center rounded-full text-subhead has-focus-visible:outline-2 ${shape} ${selected ? chosen : 'has-focus-visible:outline-tint'}`}
             >
               <input
                 type="radio"
@@ -71,13 +76,12 @@ export function Segmented({ name, label, options, value, onChange, proportional 
                 value={option.value}
                 checked={selected}
                 onChange={() => onChange(option.value)}
-                aria-label={option.ariaLabel}
-                // Covers the whole segment so a tap anywhere on it lands on
+                // Covers the whole choice so a tap anywhere on it lands on
                 // the radio; opacity-0 rather than display:none keeps it
                 // focusable.
                 className="absolute inset-0 size-full cursor-pointer opacity-0"
               />
-              {selected && (
+              {selected && !pills && (
                 <motion.span
                   layoutId="segmented-thumb"
                   aria-hidden="true"
@@ -86,7 +90,7 @@ export function Segmented({ name, label, options, value, onChange, proportional 
                   transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: 'easeOut' }}
                 />
               )}
-              <ChoiceLabel text={option.label} selected={selected} className="px-2" />
+              <ChoiceLabel text={option.label} selected={selected} className={pills ? '' : 'px-2'} />
             </label>
           );
         })}

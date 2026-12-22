@@ -5,7 +5,7 @@ import { periodName } from '../lib/labels';
 
 // The building blocks of the entry forms, laid out like an iPhone settings
 // screen: sections of rows on a raised surface, each row a label on the
-// left and its field on the right, under a small uppercase header.
+// left and its field on the right, under a title in the page's own words.
 //
 // Every field's text is 17px, because phones zoom the page in when a field
 // under 16px gets focus. Every row is at least 44px tall, the smallest
@@ -23,23 +23,25 @@ const FIELD = 'min-w-0 rounded-md bg-transparent py-1 text-body text-label place
 // the eggs and the total, without a word; left as it is, a count that isn't
 // a whole number fails the form's check on Save, which names the field.
 
-// A titled group of rows: the 13px uppercase header, the rows on their
-// raised surface, then an optional footer, and the error Save found in
-// this section, if any. `errorId` lets the field at fault point at that
-// error (aria-describedby), so a screen reader reads the two together.
+// A titled group of rows: its title, an optional `hint` on how the rows work,
+// the rows on their raised surface, then an optional footer, and the error
+// Save found in this section, if any. `errorId` lets the field at fault point
+// at that error (aria-describedby), so a screen reader reads the two together.
 // `bare` leaves out the surface, for a control that brings its own, such as
 // a segmented control. text-pretty keeps a lone word off a note's last line.
-export function FormSection({ title, footer, error, errorId, bare = false, children }) {
+export function FormSection({ title, hint, footer, error, errorId, bare = false, children }) {
   const titleId = useId();
+  const hintId = useId();
   // A titled list is a group named by its header, so moving into its
-  // fields announces "Quantity, group" first.
+  // fields announces "How many, group" first, and its hint with it.
   const grouped = Boolean(title) && !bare;
   return (
-    <div className="mt-5" role={grouped ? 'group' : undefined} aria-labelledby={grouped ? titleId : undefined}>
-      {title && <h3 id={titleId} className="mb-2 px-4 text-footnote text-label-2 uppercase">{title}</h3>}
+    <div className="mt-5" role={grouped ? 'group' : undefined} aria-labelledby={grouped ? titleId : undefined} aria-describedby={grouped && hint ? hintId : undefined}>
+      {title && <h3 id={titleId} className={`${hint ? '' : 'mb-1.5'} px-1 text-record font-black`}>{title}</h3>}
+      {hint && <p id={hintId} className="mb-1.5 px-1 text-footnote text-pretty text-label-2">{hint}</p>}
       {bare ? children : <div className="rounded-card bg-surface-raised">{children}</div>}
-      {footer && <p className="mt-1.5 px-4 text-footnote text-pretty text-label-2">{footer}</p>}
-      {error && <p id={errorId} className="field-error mt-1.5 px-4 text-footnote text-pretty text-destructive">{error}</p>}
+      {footer && <p className="mt-1.5 px-1 text-footnote text-pretty text-label-2">{footer}</p>}
+      {error && <p id={errorId} className="field-error mt-1.5 px-1 text-footnote text-pretty text-destructive">{error}</p>}
     </div>
   );
 }
@@ -64,8 +66,10 @@ function Row({ as: Tag = 'label', children }) {
 }
 
 // A count with − and + either side of it, for trays. + on an empty field
-// gives 1, and − stops at 0. Typing the number works too.
-export function Stepper({ label, value, onChange, decreaseLabel, increaseLabel, inputRef, invalid, describedBy }) {
+// gives 1, and − stops at 0. Typing the number works too. `spokenLabel` is
+// for a form with two fields called "Trays": seen, the title above says which
+// is which, but someone moving between fields hears only the field's name.
+export function Stepper({ label, spokenLabel = label, value, onChange, decreaseLabel, increaseLabel, inputRef, invalid, describedBy }) {
   const fieldId = useId();
   const parsed = Number.parseInt(value, 10);
   const count = Number.isNaN(parsed) ? 0 : parsed;
@@ -84,7 +88,7 @@ export function Stepper({ label, value, onChange, decreaseLabel, increaseLabel, 
           type="text"
           inputMode="numeric"
           autoComplete="off"
-          aria-label={label}
+          aria-label={spokenLabel}
           aria-invalid={invalid || undefined}
           aria-describedby={describedBy}
           placeholder="0"
@@ -120,14 +124,14 @@ function StepButton({ label, disabled = false, onClick, children }) {
   );
 }
 
-// A whole number, right-aligned, such as loose pcs.
-export function NumberRow({ label, value, onChange, inputRef, invalid, describedBy }) {
+// A whole number, right-aligned, such as loose eggs. `spokenLabel` as above.
+export function NumberRow({ label, spokenLabel = label, value, onChange, inputRef, invalid, describedBy }) {
   return (
     <Row>
       <span className="min-w-0 flex-auto text-body">{label}</span>
       <FitInput
         inputRef={inputRef}
-        label={label}
+        label={spokenLabel}
         inputMode="numeric"
         placeholder="0"
         value={value}

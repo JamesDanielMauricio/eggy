@@ -185,6 +185,15 @@ const readSave = () => page.evaluate(`(() => {
 // and nothing but Cancel left in the top bar.
 const saveIs = (save, words, kind) => save?.count === 1 && save.text === words && save.fill === KIND_COLOURS[kind] && save.ink === 'rgb(25, 25, 25)'
   && save.pinned && !save.inBody && save.within && save.height >= 52 && save.wide === 32 && save.barButtons === 'Cancel';
+// Whether a form shows this message under one of its sections (apostrophes
+// compared like norm()).
+const refusedWith = (form, words) => until(`(document.querySelector(${JSON.stringify(`${form} .field-error`)})?.textContent ?? '').replace(/’/g, "'") === ${JSON.stringify(words)}`);
+// A form's section titles, how they're drawn, and the lines of small text in
+// each section (a hint above its rows, a note under them).
+const formSections = (form) => page.evaluate(`[...document.querySelectorAll(${JSON.stringify(`${form} h3`)})].map((h3) => {
+  const style = getComputedStyle(h3);
+  return { title: h3.textContent, plain: style.textTransform === 'none' && style.color === getComputedStyle(document.body).color, lines: [...h3.parentElement.querySelectorAll('p')].map((p) => p.textContent.replace(/’/g, "'")) };
+})`);
 async function openAccountSheet() {
   await page.click('button[aria-label="Account"]');
   await sheetReady('Account', 'the Account button');
@@ -1592,6 +1601,12 @@ const sections = {
     check('Per tray, Per egg and Total all start empty', Object.values(startPrices).every((v) => v === ''), JSON.stringify(startPrices));
     const saleHint = await page.evaluate(`document.querySelector(${JSON.stringify(field('Note'))})?.placeholder`);
     check('the sale\'s note hints at the customer', saleHint === 'Customer or note', saleHint);
+    const saleSections = await formSections(FORM);
+    check('the form asks for Egg size, How many and Price, in plain dark titles', saleSections.map((s) => s.title).join(' | ') === 'Egg size | How many | Price' && saleSections.every((s) => s.plain), JSON.stringify(saleSections));
+    check('and says the prices are linked', saleSections[2]?.lines[0] === 'Fill in any one. The other two are worked out.', JSON.stringify(saleSections[2]));
+    const sizePills = await page.evaluate(`[...document.querySelectorAll(${JSON.stringify(`${FORM} input[name="egg-size"]`)})].map((input) => { const box = input.closest('label').getBoundingClientRect(); return { text: input.closest('label').textContent, name: input.getAttribute('aria-label'), top: Math.round(box.top), height: Math.round(box.height) }; })`);
+    check('the seven sizes show their full names', sizePills.map((s) => s.text).join(' | ') === EGG_SIZES.join(' | ') && sizePills.every((s) => s.name === null), sizePills.map((s) => s.text).join(' | '));
+    check('on two rows of pills at least 44px tall', new Set(sizePills.map((s) => s.top)).size === 2 && sizePills.every((s) => s.height >= 44), JSON.stringify(sizePills));
     // A typical sale needs no scrolling: everything down to Paid shows above
     // Save, which shows too. Date (today) and Note (optional) come after.
     const fit = await page.evaluate(`(() => {
@@ -1684,7 +1699,7 @@ const sections = {
 
     // Quantity and price.
     await page.type(field('Trays'), '10');
-    await page.type(field('Loose pcs'), '5');
+    await page.type(field('Loose eggs'), '5');
     check('10 trays and 5 pcs read = 305 eggs', (await text(`${FORM} .qty-total`)) === '= 305 eggs', await text(`${FORM} .qty-total`));
     check('with no price typed, Total stays empty', (await valueOf('Total')) === '', await valueOf('Total'));
     // A size that has sold before, so choosing it could have filled in its
@@ -1751,10 +1766,12 @@ const sections = {
 
     // Paid.
     const SWITCH = `${FORM} input[role="switch"]`;
-    const UTANG = 'Saved as utang. It counts as revenue once you mark it paid.';
-    check('Paid starts on, with no utang note', (await page.evaluate(`document.querySelector(${JSON.stringify(SWITCH)})?.checked`)) === true && !norm(await text(FORM)).includes(UTANG));
+    const PAID_NOTE = "Turn this off if they'll pay later (utang).";
+    const UTANG = "Saved as utang. It's added to your profit once you mark it paid.";
+    const switchNote = async () => norm(await page.evaluate(`document.querySelector(${JSON.stringify(SWITCH)}).closest('label').parentElement.parentElement.querySelector('p')?.textContent`));
+    check('Paid starts on, and says when to turn it off', (await page.evaluate(`document.querySelector(${JSON.stringify(SWITCH)})?.checked`)) === true && (await switchNote()) === PAID_NOTE, await switchNote());
     await page.click(SWITCH);
-    check('turning Paid off says it will be saved as utang', norm(await text(FORM)).includes(UTANG));
+    check('turning Paid off says it will be saved as utang', (await switchNote()) === UTANG, await switchNote());
     // Final review: off, the track is all that outlines the switch (the
     // white knob barely shows on the row), so it must stand out from the
     // row 3:1 or more (WCAG 1.4.11), in light and dark mode.
@@ -1781,9 +1798,9 @@ const sections = {
 
     // Validation runs on Save: the message under the section at fault, and
     // focus on its first field, marked invalid and described by the message.
-    const QTY_ERROR = 'Enter a quantity greater than 0 (trays and/or pcs).';
+    const QTY_ERROR = 'Enter the trays or loose eggs you sold, in whole numbers.';
     await setNative(field('Trays'), '');
-    await setNative(field('Loose pcs'), '');
+    await setNative(field('Loose eggs'), '');
     await page.click(SAVE);
     check('Save with no quantity says what to fix', await until(`document.querySelector(${JSON.stringify(`${FORM} .field-error`)})?.textContent === ${JSON.stringify(QTY_ERROR)}`), await text(`${FORM} .field-error`));
     check('and focuses Trays', await until(`document.activeElement?.getAttribute('aria-label') === 'Trays'`), String(await page.evaluate(`document.activeElement?.getAttribute('aria-label')`)));
@@ -1797,12 +1814,12 @@ const sections = {
 
     // A count keeps the text it's given. "2.5" used to lose its point and
     // become 25, ten times the eggs and the total, with nothing said. Typed
-    // key by key (Trays) or pasted in one go (Loose pcs), it now stays as
+    // key by key (Trays) or pasted in one go (Loose eggs), it now stays as
     // it is, and Save's check refuses it with the quantity message.
     await page.type(field('Trays'), '2');
     for (const key of ['.', '5']) await page.send('Input.insertText', { text: key });
-    await page.type(field('Loose pcs'), '1.5');
-    const counts = { trays: await valueOf('Trays'), pcs: await valueOf('Loose pcs') };
+    await page.type(field('Loose eggs'), '1.5');
+    const counts = { trays: await valueOf('Trays'), pcs: await valueOf('Loose eggs') };
     check('a count typed or pasted as 2.5 keeps its point', counts.trays === '2.5' && counts.pcs === '1.5', JSON.stringify(counts));
     let refused = false;
     // Only then is Save pressed: a failed run holds 25 trays, a valid sale.
@@ -1813,8 +1830,21 @@ const sections = {
         && (await text(`${FORM} .field-error`)) === QTY_ERROR && (await exists(SHEET)) && (await ledger()).sales.length === salesBefore;
     }
     check('and Save refuses it with the quantity message, saving nothing', refused, await text(`${FORM} .field-error`));
+    // The other rules, in the order the fields appear: each names its fix and
+    // puts focus on the field to fix.
+    const refuses = async (words, label) => { await page.click(SAVE); return (await refusedWith(FORM, words)) && until(`document.activeElement?.getAttribute('aria-label') === '${label}'`); };
+    await setNative(field('Loose eggs'), '');
+    await page.type(field('Trays'), '1');
+    await page.type(field('Per tray'), '');
+    check('a sale with no price says which prices would do', await refuses('Enter a price: per tray, per egg or the total.', 'Per tray'), await text(`${FORM} .field-error`));
+    await page.type(field('Per tray'), '99999999999999999999');
+    check('a total too big to save says how to write one', await refuses('Enter the total as a number, like 2385.', 'Total'), await text(`${FORM} .field-error`));
+    await page.type(field('Per tray'), '230');
+    await setNative(field('Date'), '');
+    check('a sale with no date asks for one', await refuses('Choose a date.', 'Date'), await text(`${FORM} .field-error`));
+    await setNative(field('Date'), today);
     await setNative(field('Trays'), '');
-    await setNative(field('Loose pcs'), '');
+    await setNative(field('Loose eggs'), '');
 
     // Review Focus 2: unsaved input is never thrown away without asking.
     await page.type(field('Trays'), '7');
@@ -2037,6 +2067,10 @@ const sections = {
     check('Per item and Total start empty', expensePrices.perItem === '' && expensePrices.total === '', JSON.stringify(expensePrices));
     const expenseHint = await page.evaluate(`document.querySelector(${JSON.stringify(inField(EXP, 'Note'))})?.placeholder`);
     check('the expense\'s note hints at the supplier, not a customer', expenseHint === 'Supplier or note', expenseHint);
+    const expenseSections = await formSections(EXP);
+    check('it asks for Item, Quantity and Price, and says the prices are linked', expenseSections.map((s) => s.title).join(' | ') === 'Item | Quantity | Price' && expenseSections.every((s) => s.plain) && expenseSections[2].lines[0] === 'Fill in either one. The other is worked out.', JSON.stringify(expenseSections));
+    const itemNames = await page.evaluate(`[...document.querySelectorAll(${JSON.stringify(`${EXP} input[name="expense-item"]`)})].map((input) => input.closest('label').textContent).join(' | ')`);
+    check('the items show their full names', itemNames === 'Feeds | Fly Trap | Medicines/Vitamins | Others', itemNames);
     const expenseSave = await readSave();
     check('its button reads Save expense, in coral', saveIs(expenseSave, 'Save expense', 'expense'), JSON.stringify(expenseSave));
     await shot('16-add-expense');
@@ -2072,13 +2106,13 @@ const sections = {
     // Validation: first rule broken, focus on its field.
     await page.type(inField(EXP, 'Quantity'), '0');
     await page.click('button[form="expense-form"]');
-    const QTY_ERROR = 'Enter a whole-number quantity greater than 0.';
+    const QTY_ERROR = 'Enter how many you bought, in whole numbers.';
     check('Save with quantity 0 says what to fix', await until(`document.querySelector(${JSON.stringify(`${EXP} .field-error`)})?.textContent === ${JSON.stringify(QTY_ERROR)}`), await text(`${EXP} .field-error`));
     check('and focuses Quantity, marked invalid', await until(`document.activeElement?.getAttribute('aria-label') === 'Quantity' && document.activeElement.getAttribute('aria-invalid') === 'true'`));
     await page.type(inField(EXP, 'Quantity'), '2');
     await page.type(inField(EXP, 'Per item'), '');
     await page.click('button[form="expense-form"]');
-    check('an empty Per item says what to fix', await until(`document.querySelector(${JSON.stringify(`${EXP} .field-error`)})?.textContent === 'Enter a valid price of 0 or more.'`), await text(`${EXP} .field-error`));
+    check('an empty Per item says what to fix', await until(`document.querySelector(${JSON.stringify(`${EXP} .field-error`)})?.textContent === 'Enter a price: per item or the total.'`), await text(`${EXP} .field-error`));
     check('and focuses Per item', await until(`document.activeElement?.getAttribute('aria-label') === 'Per item'`));
     await page.type(inField(EXP, 'Per item'), '250');
     check('Total follows Per item again (500.00)', (await valueIn(EXP, 'Total')) === '500.00', await valueIn(EXP, 'Total'));
@@ -2135,11 +2169,16 @@ const sections = {
 
     // Harvest.
     check('Record a harvest opens the sheet under that name', await recordButton('harvest', 'Record a harvest'), await text(`${SHEET} h2`));
-    await page.type(inField(HAR, 'Harvested trays'), '34');
-    await page.type(inField(HAR, 'Harvested pcs'), '12');
-    await page.type(inField(HAR, 'Rejected pcs'), '24');
+    await page.type(inField(HAR, 'Trays harvested'), '34');
+    await page.type(inField(HAR, 'Loose eggs harvested'), '12');
+    await page.type(inField(HAR, 'Loose eggs rejected'), '24');
     const good = await text(`${HAR} .good-eggs`);
     check('34 trays + 12 pcs less 24 rejected reads the good eggs', good === 'Good eggs: 1,008 (33 trays + 18 pcs)', good);
+    const harvestSections = await formSections(HAR);
+    // innerText, not textContent: a number field keeps an unseen copy of its
+    // value beside it to set its width, and only what's seen counts here.
+    const harvestRows = await page.evaluate(`[...document.querySelectorAll(${JSON.stringify(`${HAR} h3 ~ div label`)})].map((el) => el.innerText.trim()).join(' | ')`);
+    check('Harvested and Rejected each ask for Trays and Loose eggs', harvestSections.map((s) => s.title).join(' | ') === 'Harvested | Rejected' && harvestSections.every((s) => s.plain) && harvestRows === 'Trays | Loose eggs | Trays | Loose eggs', `${JSON.stringify(harvestSections)} ${harvestRows}`);
     const harvestSave = await readSave();
     check('its button reads Save harvest, in yellow', saveIs(harvestSave, 'Save harvest', 'harvest'), JSON.stringify(harvestSave));
     await shot('17-add-harvest');
@@ -2152,19 +2191,25 @@ const sections = {
 
     // Harvest validation.
     await recordButton('harvest', 'Record a harvest');
-    await page.type(inField(HAR, 'Harvested pcs'), '5');
-    await page.type(inField(HAR, 'Rejected pcs'), '6');
+    for (const [part, words] of [['harvested', 'Enter the eggs harvested in whole numbers.'], ['rejected', 'Enter the eggs rejected in whole numbers.']]) {
+      await page.type(inField(HAR, `Loose eggs ${part}`), '1.5');
+      await page.click('button[form="harvest-form"]');
+      check(`1.5 loose eggs ${part} asks for whole numbers`, (await refusedWith(HAR, words)) && (await until(`document.activeElement?.getAttribute('aria-label') === 'Trays ${part}'`)), await text(`${HAR} .field-error`));
+      await page.type(inField(HAR, `Loose eggs ${part}`), '');
+    }
+    await page.type(inField(HAR, 'Loose eggs harvested'), '5');
+    await page.type(inField(HAR, 'Loose eggs rejected'), '6');
     await page.click('button[form="harvest-form"]');
-    check('rejected over harvested says so', await until(`document.querySelector(${JSON.stringify(`${HAR} .field-error`)})?.textContent === 'Rejected eggs cannot exceed harvested eggs.'`), await text(`${HAR} .field-error`));
+    check('rejected over harvested says so', await refusedWith(HAR, "Rejected eggs can't be more than the eggs harvested."), await text(`${HAR} .field-error`));
     check('the sheet stays open and saved nothing', (await exists(SHEET)) && (await ledger()).harvests.length === L2.harvests.length);
 
     // A failed save keeps what was typed, in both forms.
     await page.setNetwork({ offline: true });
-    await page.type(inField(HAR, 'Rejected pcs'), '1');
+    await page.type(inField(HAR, 'Loose eggs rejected'), '1');
     await page.click('button[form="harvest-form"]');
     check('an offline harvest save shows the error in the sheet', await until(`!!document.querySelector(${JSON.stringify(`${SHEET} [role="alert"]`)})`, 5000), await text(`${SHEET} [role="alert"]`));
     check('in the app\'s own words', (await text(`${SHEET} [role="alert"]`)) === 'Could not save your harvest. Please try again.', await text(`${SHEET} [role="alert"]`));
-    check('with Harvested pcs still 5', (await valueIn(HAR, 'Harvested pcs')) === '5', await valueIn(HAR, 'Harvested pcs'));
+    check('with the loose eggs harvested still 5', (await valueIn(HAR, 'Loose eggs harvested')) === '5', await valueIn(HAR, 'Loose eggs harvested'));
     await page.setNetwork({ offline: false });
     await page.click({ text: 'Cancel' });
     await until(`${CONFIRM_TITLE} === 'Discard this harvest?'`);
@@ -2181,12 +2226,18 @@ const sections = {
     })()`);
     await recordButton('expense', 'Record an expense');
     await page.type(inField(EXP, 'Per item'), '150');
+    await setDate(EXP, '');
+    await page.click('button[form="expense-form"]');
+    check('an expense with no date asks for one', await refusedWith(EXP, 'Choose a date.'), await text(`${EXP} .field-error`));
     await setDate(EXP, yesterday);
     await page.click('button[form="expense-form"]');
     check(`a back-dated expense's toast ends ${suffix}`, await until(`(${TOAST}).startsWith('Expense saved') && (${TOAST}).endsWith(${JSON.stringify(suffix)})`, 5000), await page.evaluate(TOAST));
     await until(noDialogOpen);
     await recordButton('harvest', 'Record a harvest');
-    await page.type(inField(HAR, 'Harvested pcs'), '9');
+    await page.type(inField(HAR, 'Loose eggs harvested'), '9');
+    await setDate(HAR, '');
+    await page.click('button[form="harvest-form"]');
+    check('a harvest with no date asks for one', await refusedWith(HAR, 'Choose a date.'), await text(`${HAR} .field-error`));
     await setDate(HAR, yesterday);
     await page.click('button[form="harvest-form"]');
     check(`a back-dated harvest's toast ends ${suffix}`, await until(`(${TOAST}).startsWith('Harvest saved') && (${TOAST}).endsWith(${JSON.stringify(suffix)})`, 5000), await page.evaluate(TOAST));

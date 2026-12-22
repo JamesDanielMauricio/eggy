@@ -5,19 +5,13 @@ import { TRAY_SIZE } from './salePricing.js';
 
 // Smallest to largest; Reject (cracked or unsellable) goes last.
 export const EGG_SIZES = ['Extra Small', 'Small', 'Medium', 'Large', 'Extra Large', 'Jumbo', 'Reject'];
-export const SIZE_SHORT = {
-  'Extra Small': 'XS', Small: 'S', Medium: 'M', Large: 'L', 'Extra Large': 'XL', Jumbo: 'Jumbo', Reject: 'Reject',
-};
 
-// The full names are what the database stores; the short ones are display only.
+// These names are what the database stores, and what the forms show.
 export const EXPENSE_ITEMS = ['Feeds', 'Fly Trap', 'Medicines/Vitamins', 'Others'];
-export const ITEM_SHORT = {
-  Feeds: 'Feeds', 'Fly Trap': 'Fly trap', 'Medicines/Vitamins': 'Meds', Others: 'Others',
-};
 
 export const expenseTotal = (expense) => expense.quantity * expense.price;
 
-// Blank fields default to 0 (a partial "3 trays, no loose pcs" entry is
+// Blank fields default to 0 (a partial "3 trays, no loose eggs" entry is
 // normal), but a genuinely invalid number (negative, non-integer) returns
 // null so the caller can reject it instead of silently treating it as 0.
 export function trayPcsToTotal(trays, pcs) {

@@ -3,11 +3,10 @@ import { Banner } from '../components/Banner';
 import { DateRow, FormSection, MoneyRow, NoteRow, Stepper } from '../components/FormFields';
 import { Segmented } from '../components/Segmented';
 import { lastExpenseDefaults } from '../lib/carryOver';
-import { EXPENSE_ITEMS, ITEM_SHORT } from '../lib/catalog';
+import { EXPENSE_ITEMS } from '../lib/catalog';
 import { useEntryForm } from './useEntryForm';
 
-// Short labels fit all four items on one row; each is read out in full.
-const ITEM_OPTIONS = EXPENSE_ITEMS.map((item) => ({ value: item, label: ITEM_SHORT[item], ariaLabel: item }));
+const ITEM_OPTIONS = EXPENSE_ITEMS.map((item) => ({ value: item, label: item }));
 
 // A money field's number, or null when it holds nothing usable.
 const amount = (text) => {
@@ -77,9 +76,9 @@ export function ExpenseForm({ id, expense, expenses, today, onSubmit, onDirtyCha
 
   // The first rule broken, in the order the fields appear.
   function findProblem() {
-    if (q === 0) return { field: 'quantity', message: 'Enter a whole-number quantity greater than 0.' };
-    if (amount(perItem) === null) return { field: 'perItem', message: 'Enter a valid price of 0 or more.' };
-    if (!date) return { field: 'date', message: 'Select a date.' };
+    if (q === 0) return { field: 'quantity', message: 'Enter how many you bought, in whole numbers.' };
+    if (amount(perItem) === null) return { field: 'perItem', message: 'Enter a price: per item or the total.' };
+    if (!date) return { field: 'date', message: 'Choose a date.' };
     return null;
   }
 
@@ -116,7 +115,7 @@ export function ExpenseForm({ id, expense, expenses, today, onSubmit, onDirtyCha
           </div>
         )}
         <FormSection title="Item" bare>
-          <Segmented raised name="expense-item" label="Item" options={ITEM_OPTIONS} value={item} onChange={setItem} />
+          <Segmented raised variant="pills" name="expense-item" label="Item" options={ITEM_OPTIONS} value={item} onChange={setItem} />
         </FormSection>
         <FormSection title="Quantity" error={errorFor('quantity')} errorId={errorId}>
           <Stepper
@@ -130,7 +129,12 @@ export function ExpenseForm({ id, expense, expenses, today, onSubmit, onDirtyCha
             describedBy={described('quantity')}
           />
         </FormSection>
-        <FormSection title="Price" error={errorFor('perItem')} errorId={errorId}>
+        <FormSection
+          title="Price"
+          hint="Fill in either one. The other is worked out."
+          error={errorFor('perItem')}
+          errorId={errorId}
+        >
           <MoneyRow
             label="Per item"
             value={perItem}

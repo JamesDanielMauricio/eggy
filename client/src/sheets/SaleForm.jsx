@@ -3,19 +3,20 @@ import { Banner } from '../components/Banner';
 import { DateRow, FormSection, MoneyRow, NoteRow, NumberRow, Stepper, SwitchRow } from '../components/FormFields';
 import { Segmented } from '../components/Segmented';
 import { lastSaleDefaults } from '../lib/carryOver';
-import { EGG_SIZES, SIZE_SHORT, trayPcsToTotal } from '../lib/catalog';
+import { EGG_SIZES, trayPcsToTotal } from '../lib/catalog';
 import { formatEggs } from '../lib/format';
 import { TRAY_SIZE } from '../lib/salePricing';
 import { useSalePricing } from '../lib/useSalePricing';
 import { useEntryForm } from './useEntryForm';
 
-// Short labels fit all seven sizes on one row (each segment sized to its
-// label, so "Jumbo" and "Reject" fit beside "S"); each is read out in full.
-const SIZE_OPTIONS = EGG_SIZES.map((size) => ({ value: size, label: SIZE_SHORT[size], ariaLabel: size }));
+const SIZE_OPTIONS = EGG_SIZES.map((size) => ({ value: size, label: size }));
 
-const UTANG_NOTE = 'Saved as utang. It counts as revenue once you mark it paid.';
+// Under the Paid switch, whichever way it's set: what the other way is for,
+// and what this one does.
+const PAID_NOTE = 'Turn this off if they’ll pay later (utang).';
+const UTANG_NOTE = 'Saved as utang. It’s added to your profit once you mark it paid.';
 
-// A sale: size, trays and loose pcs, the three linked prices, paid or
+// A sale: size, trays and loose eggs, the three linked prices, paid or
 // utang, the date and a note. New, or (given `sale`) an edit of that sale.
 // A new sale starts on the last sale's size, with the price fields empty:
 // each sale's price is typed.
@@ -48,7 +49,7 @@ export function SaleForm({ id, sale, sales, today, onSubmit, onDirtyChange, onSa
   const totalRef = useRef(null);
   const dateRef = useRef(null);
 
-  // Blank counts as 0, so "3 trays" needs no "0 pcs". null means a field
+  // Blank counts as 0, so "3 trays" needs no "0 loose eggs". null means a field
   // holds something that isn't a whole number.
   const quantity = trayPcsToTotal(trays, pcs);
   const pricing = useSalePricing(quantity ?? 0, sale);
@@ -62,17 +63,17 @@ export function SaleForm({ id, sale, sales, today, onSubmit, onDirtyChange, onSa
   // The first rule broken, in the order the fields appear.
   function findProblem() {
     if (quantity === null || quantity <= 0) {
-      return { field: 'trays', message: 'Enter a quantity greater than 0 (trays and/or pcs).' };
+      return { field: 'trays', message: 'Enter the trays or loose eggs you sold, in whole numbers.' };
     }
     const perEgg = Number(pricing.perEgg);
     if (pricing.perEgg === '' || !Number.isFinite(perEgg) || perEgg < 0) {
-      return { field: 'perTray', message: 'Enter a valid price of 0 or more.' };
+      return { field: 'perTray', message: 'Enter a price: per tray, per egg or the total.' };
     }
     const total = Number(pricing.total);
     if (pricing.total === '' || !Number.isFinite(total) || total < 0 || total >= 1e18) {
-      return { field: 'total', message: 'Enter a valid sale total.' };
+      return { field: 'total', message: 'Enter the total as a number, like 2385.' };
     }
-    if (!date) return { field: 'date', message: 'Select a date.' };
+    if (!date) return { field: 'date', message: 'Choose a date.' };
     return null;
   }
 
@@ -111,11 +112,11 @@ export function SaleForm({ id, sale, sales, today, onSubmit, onDirtyChange, onSa
             <Banner raised>{failure}</Banner>
           </div>
         )}
-        <FormSection title="Size" bare>
-          <Segmented raised name="egg-size" label="Size" options={SIZE_OPTIONS} value={eggSize} onChange={setEggSize} proportional />
+        <FormSection title="Egg size" bare>
+          <Segmented raised variant="pills" name="egg-size" label="Egg size" options={SIZE_OPTIONS} value={eggSize} onChange={setEggSize} />
         </FormSection>
         <FormSection
-          title="Quantity"
+          title="How many"
           footer={<span className="qty-total">= {formatEggs(quantity ?? 0)}</span>}
           error={errorFor('trays')}
           errorId={errorId}
@@ -130,9 +131,14 @@ export function SaleForm({ id, sale, sales, today, onSubmit, onDirtyChange, onSa
             invalid={invalid('trays')}
             describedBy={described('trays')}
           />
-          <NumberRow label="Loose pcs" value={pcs} onChange={setPcs} />
+          <NumberRow label="Loose eggs" value={pcs} onChange={setPcs} />
         </FormSection>
-        <FormSection title="Price" error={errorFor('perTray', 'total')} errorId={errorId}>
+        <FormSection
+          title="Price"
+          hint="Fill in any one. The other two are worked out."
+          error={errorFor('perTray', 'total')}
+          errorId={errorId}
+        >
           <MoneyRow
             label="Per tray"
             value={pricing.perTray}
@@ -151,7 +157,7 @@ export function SaleForm({ id, sale, sales, today, onSubmit, onDirtyChange, onSa
             describedBy={described('total')}
           />
         </FormSection>
-        <FormSection footer={paid ? null : UTANG_NOTE}>
+        <FormSection footer={paid ? PAID_NOTE : UTANG_NOTE}>
           <SwitchRow label="Paid" checked={paid} onChange={setPaid} />
         </FormSection>
         <FormSection error={errorFor('date')} errorId={errorId}>

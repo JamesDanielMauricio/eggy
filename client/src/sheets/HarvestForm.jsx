@@ -6,7 +6,7 @@ import { formatCount, formatTrays } from '../lib/format';
 import { useEntryForm } from './useEntryForm';
 
 // A harvest: the eggs collected and the eggs rejected, each as trays and
-// loose pcs, and the date. There's no note, and no edit: the API can't
+// loose eggs, and the date. There's no note, and no edit: the API can't
 // change a harvest. The footer shows the good eggs as the numbers are typed.
 // Save lives in the sheet's footer and reaches this form through its `id`,
 // as in SaleForm; `onSubmit(payload)` returns a promise, and a rejection
@@ -33,10 +33,10 @@ export function HarvestForm({ id, today, onSubmit, onDirtyChange, onSavingChange
 
   // The first rule broken, in the order the fields appear.
   function findProblem() {
-    if (harvested === null) return { field: 'harvested', message: 'Enter a valid number of trays/pcs harvested (0 or more).' };
-    if (rejected === null) return { field: 'rejected', message: 'Enter a valid number of trays/pcs rejected (0 or more).' };
-    if (rejected > harvested) return { field: 'rejected', message: 'Rejected eggs cannot exceed harvested eggs.' };
-    if (!date) return { field: 'date', message: 'Select a date.' };
+    if (harvested === null) return { field: 'harvested', message: 'Enter the eggs harvested in whole numbers.' };
+    if (rejected === null) return { field: 'rejected', message: 'Enter the eggs rejected in whole numbers.' };
+    if (rejected > harvested) return { field: 'rejected', message: 'Rejected eggs can’t be more than the eggs harvested.' };
+    if (!date) return { field: 'date', message: 'Choose a date.' };
     return null;
   }
 
@@ -66,7 +66,8 @@ export function HarvestForm({ id, today, onSubmit, onDirtyChange, onSavingChange
         )}
         <FormSection title="Harvested" error={errorFor('harvested')} errorId={errorId}>
           <Stepper
-            label="Harvested trays"
+            label="Trays"
+            spokenLabel="Trays harvested"
             value={harvestedTrays}
             onChange={setHarvestedTrays}
             decreaseLabel="One tray fewer harvested"
@@ -75,7 +76,7 @@ export function HarvestForm({ id, today, onSubmit, onDirtyChange, onSavingChange
             invalid={invalid('harvested')}
             describedBy={described('harvested')}
           />
-          <NumberRow label="Harvested pcs" value={harvestedPcs} onChange={setHarvestedPcs} />
+          <NumberRow label="Loose eggs" spokenLabel="Loose eggs harvested" value={harvestedPcs} onChange={setHarvestedPcs} />
         </FormSection>
         <FormSection
           title="Rejected"
@@ -84,7 +85,8 @@ export function HarvestForm({ id, today, onSubmit, onDirtyChange, onSavingChange
           errorId={errorId}
         >
           <Stepper
-            label="Rejected trays"
+            label="Trays"
+            spokenLabel="Trays rejected"
             value={rejectedTrays}
             onChange={setRejectedTrays}
             decreaseLabel="One tray fewer rejected"
@@ -93,7 +95,7 @@ export function HarvestForm({ id, today, onSubmit, onDirtyChange, onSavingChange
             invalid={invalid('rejected')}
             describedBy={described('rejected')}
           />
-          <NumberRow label="Rejected pcs" value={rejectedPcs} onChange={setRejectedPcs} />
+          <NumberRow label="Loose eggs" spokenLabel="Loose eggs rejected" value={rejectedPcs} onChange={setRejectedPcs} />
         </FormSection>
         <FormSection error={errorFor('date')} errorId={errorId}>
           <DateRow

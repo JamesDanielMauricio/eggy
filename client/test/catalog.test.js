@@ -1,15 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { EGG_SIZES, EXPENSE_ITEMS, ITEM_SHORT, SIZE_SHORT, expenseTotal, isPaid, trayPcsToTotal } from '../src/lib/catalog.js';
+import { EGG_SIZES, EXPENSE_ITEMS, expenseTotal, isPaid, trayPcsToTotal } from '../src/lib/catalog.js';
 
-test('sizes run small to large and each has a short label', () => {
+test('sizes run small to large', () => {
   assert.deepEqual(EGG_SIZES, ['Extra Small', 'Small', 'Medium', 'Large', 'Extra Large', 'Jumbo', 'Reject']);
-  assert.deepEqual(EGG_SIZES.map((s) => SIZE_SHORT[s]), ['XS', 'S', 'M', 'L', 'XL', 'Jumbo', 'Reject']);
 });
 
-test('expense items keep their stored names and get short labels', () => {
+test('expense items keep their stored names', () => {
   assert.deepEqual(EXPENSE_ITEMS, ['Feeds', 'Fly Trap', 'Medicines/Vitamins', 'Others']);
-  assert.deepEqual(EXPENSE_ITEMS.map((i) => ITEM_SHORT[i]), ['Feeds', 'Fly trap', 'Meds', 'Others']);
 });
 
 test('trays and loose pcs add up to eggs; blanks count as zero', () => {
