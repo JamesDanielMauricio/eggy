@@ -78,7 +78,7 @@ export function ProfitChart({ empty, ...chart }) {
   return (
     <article className="profit-card rounded-card bg-surface p-4">
       <h2 className="text-title3">{title}</h2>
-      <p className="mt-1 text-subhead text-label-2">{emptyChartText(chart.granularity)}</p>
+      <p className="mt-1 text-subhead text-pretty text-label-2">{emptyChartText(chart.granularity)}</p>
     </article>
   );
 }
@@ -325,14 +325,14 @@ function Popover({ granularity, point, columnLeft, columnRight, width }) {
 // for, readable without pointing at anything. Scrolls sideways inside the
 // card if huge amounts ever make it wider than a narrow phone.
 function ProfitTable({ granularity, series, selected, title }) {
-  // 12px between columns: as much as four columns of money can spare on a
-  // 360px phone.
-  const cell = 'px-1.5 py-2';
+  // 13px text with 8px between columns: as much as four columns of money can
+  // spare on a 360px phone. Any wider, and Profit is the one out of sight.
+  const cell = 'px-1 py-2';
   return (
-    <div className="-mx-1.5 overflow-x-auto">
+    <div className="-mx-1 overflow-x-auto">
       {/* Separate borders (with no spacing): in the collapsed mode tables
           default to, cells ignore their rounded corners. */}
-      <table className="profit-table w-full border-separate border-spacing-0 text-footnote">
+      <table className="profit-table w-full border-separate border-spacing-0 text-small font-semibold">
         <caption className="sr-only">{`${title}, newest first`}</caption>
         <thead className="text-label-2">
           <tr>

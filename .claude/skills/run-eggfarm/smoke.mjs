@@ -28,7 +28,7 @@ import { breakdown } from '../../../client/src/lib/rows.js';
 import { harvestTotals } from '../../../client/src/lib/metrics.js';
 import { activityEntries, activityTotals, filterActivity, groupByDay } from '../../../client/src/lib/activity.js';
 
-const ORDER = ['signIn', 'shell', 'overview', 'chart', 'addSale', 'addOther', 'activity', 'details', 'signOut'];
+const ORDER = ['signIn', 'shell', 'overview', 'chart', 'addSale', 'addOther', 'activity', 'details', 'fits', 'signOut'];
 
 const argv = process.argv.slice(2);
 const flag = (name, fallback) => { const i = argv.indexOf(`--${name}`); return i === -1 ? fallback : argv[i + 1]; };
@@ -341,6 +341,27 @@ const sections = {
     })()`);
     check('the show-password button is at least 44x44', fields.w >= 44 && fields.h >= 44, `${fields.w}x${fields.h}`);
     check('the username input text is at least 16px', fields.font >= 16, `${fields.font}px`);
+    // With large text the fields used to shrink to nothing beside their
+    // labels, so nobody could see what they typed. Edge also drew an eye of
+    // its own in the password field, next to ours.
+    await page.evaluate(`document.documentElement.style.fontSize = '200%'`);
+    await page.sleep(200);
+    const largeFields = await page.evaluate(`[...document.querySelectorAll('input')].map((el) => { const r = el.getBoundingClientRect(); return [Math.round(r.width), r.left >= 0 && r.right <= innerWidth]; })`);
+    check('at 200% text both sign-in fields still have room to type, 160px or more, on the screen', largeFields.length === 2 && largeFields.every(([width, inside]) => width >= 160 && inside), JSON.stringify(largeFields));
+    // The ring is 2px, drawn round the outside of the field.
+    const ringRoom = await page.evaluate(`(() => { const field = document.querySelector('input[type="password"]').getBoundingClientRect(); const card = document.querySelector('form .rounded-card').getBoundingClientRect(); return Math.round(card.bottom - field.bottom); })()`);
+    check('and the password field keeps its focus ring inside the card', ringRoom >= 4, `${ringRoom}px below the field`);
+    await page.evaluate(`document.documentElement.style.fontSize = ''`);
+    // getComputedStyle can't read that eye, so this looks for the rule that
+    // hides it, on this field. Browsers that don't draw one drop the rule.
+    const ownEye = await page.evaluate(`(() => {
+      if (!CSS.supports('selector(::-ms-reveal)')) return 'not drawn here';
+      const field = document.querySelector('input[type="password"]');
+      const rules = (list) => [...list].flatMap((rule) => [rule, ...(rule.cssRules ? rules(rule.cssRules) : [])]);
+      const hides = [...document.styleSheets].flatMap((sheet) => rules(sheet.cssRules)).some((rule) => rule.selectorText?.endsWith('::-ms-reveal') && rule.style.display === 'none' && field.matches(rule.selectorText.replace('::-ms-reveal', '')));
+      return hides ? 'hidden' : 'drawn';
+    })()`);
+    check("the password field has one eye, the app's own", ownEye !== 'drawn', ownEye);
     await page.type('input[autocomplete="username"]', 'demo');
     await page.type('input[autocomplete="current-password"]', 'wrong');
     await page.click('button[aria-label="Show password"]');
@@ -2427,6 +2448,11 @@ const sections = {
     await page.click('.unpaid-row');
     await onActivity();
     check('the unpaid row opens Records on Unpaid', await isChecked('unpaid'));
+    // Unpaid is the last filter, past the edge of a phone until the row is
+    // scrolled. Arriving on it has to show which filter is on.
+    await page.sleep(400);
+    const chosenChip = await page.evaluate(`(() => { const r = document.querySelector('input[name="activity-filter"]:checked').parentElement.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), innerWidth]; })()`);
+    check('and the chosen filter is in view', chosenChip[0] >= 0 && chosenChip[1] <= chosenChip[2], chosenChip.join(' '));
 
     // Latest.
     await toOverview();
@@ -2772,6 +2798,81 @@ const sections = {
     await page.setViewport(390, 844);
     await page.sleep(300);
     await page.mouseAway();
+  },
+
+  // Nothing is wider than the screen, on the smallest phone and with text at
+  // twice its size: Home, Records, the three record forms and a sale's
+  // details. #root clips what sticks out sideways, so the widths alone could
+  // agree while something was cut off: each thing drawn is checked against
+  // the screen's own edges as well.
+  async fits() {
+    const TOO_WIDE = `(() => {
+      const root = document.documentElement;
+      const sheet = document.querySelector(${JSON.stringify(SHEET)});
+      const body = sheet?.querySelector('.sheet-body');
+      const wide = [];
+      if (root.scrollWidth > root.clientWidth) wide.push('page ' + root.scrollWidth + ' > ' + root.clientWidth);
+      if (body && body.scrollWidth > body.clientWidth) wide.push('sheet ' + body.scrollWidth + ' > ' + body.clientWidth);
+      // The filters scroll sideways on purpose. An unseen field, a hidden
+      // form and text for screen readers only (1px wide) aren't drawn.
+      const scrollsSideways = (el) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowX) && p !== body) return true; return false; };
+      for (const el of (sheet ?? document.body).querySelectorAll('*')) {
+        const r = el.getBoundingClientRect();
+        if (r.width <= 1 || r.height <= 1 || (r.left >= -0.5 && r.right <= root.clientWidth + 0.5)) continue;
+        const style = getComputedStyle(el);
+        if (style.visibility === 'hidden' || style.opacity === '0' || scrollsSideways(el)) continue;
+        wide.push(el.tagName.toLowerCase() + '.' + String(el.getAttribute('class') ?? '').slice(0, 40) + ' ' + Math.round(r.left) + '..' + Math.round(r.right));
+      }
+      return wide.slice(0, 4);
+    })()`;
+    const toTab = async (href, name) => { await page.click(`${TABS} a[href="${href}"]`); await until(heading(name)); await page.sleep(300); };
+    for (const { width, height, size, where } of [
+      { width: 320, height: 640, size: '', where: 'at 320×640' },
+      { width: 390, height: 844, size: '200%', where: 'at 390×844 with 200% text' },
+      { width: 360, height: 740, size: '200%', where: 'at 360×740 with 200% text' },
+    ]) {
+      await page.setViewport(width, height);
+      await page.evaluate(`document.documentElement.style.fontSize = '${size}'`);
+      await page.sleep(300);
+      const wide = {};
+      const look = async (name) => { wide[name] = await page.evaluate(TOO_WIDE); };
+      await toTab('/', 'Home');
+      await look('Home');
+      for (const kind of ['sale', 'expense', 'harvest']) {
+        await page.click(`button.record-button[data-kind="${kind}"]`);
+        await sheetReady(null, `Record ${kind}`);
+        await look(`${kind} form`);
+        await page.click({ text: 'Cancel' });
+        await until(noDialogOpen);
+      }
+      await toTab('#activity', 'Records');
+      await look('Records');
+      await page.evaluate(`[...document.querySelectorAll('.activity-row')].find((row) => row.textContent.includes('Sold')).click()`);
+      await sheetReady('Sale', 'a sale', 450);
+      await look("a sale's details");
+      await page.click({ text: 'Done' });
+      await until(noDialogOpen);
+      for (const [name, found] of Object.entries(wide)) check(`${where} nothing in ${name} is wider than the screen`, found.length === 0, found.join(' · '));
+    }
+    await page.evaluate(`document.documentElement.style.fontSize = ''`);
+    // A hint too long for its field ends in "…", not in half a letter.
+    const hint = await page.evaluate(`getComputedStyle(document.querySelector('input[type="search"]')).textOverflow`);
+    check('a search hint that doesn\'t fit ends in "…"', hint === 'ellipsis', hint);
+
+    // The table's four columns show without scrolling sideways on a 360px
+    // phone, or the last one, Profit, would be the one out of sight.
+    await page.setViewport(360, 740);
+    await toTab('/', 'Home');
+    await page.click({ text: 'Table' });
+    const tables = {};
+    for (const granularity of ['daily', 'weekly', 'monthly', 'yearly']) {
+      await page.click(`label:has(input[name="granularity"][value="${granularity}"])`);
+      await page.sleep(200);
+      tables[granularity] = await page.evaluate(`(() => { const box = document.querySelector('table.profit-table').parentElement; return [box.scrollWidth, box.clientWidth]; })()`);
+    }
+    check('at 360px the whole table fits its card, by day, week, month and year', Object.values(tables).every(([needs, has]) => needs <= has), JSON.stringify(tables));
+    await page.click({ text: 'Chart' });
+    await page.setViewport(390, 844);
   },
 
   // Log out and back in. Watches every frame for the page growing wider than

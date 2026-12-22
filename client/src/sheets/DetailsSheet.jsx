@@ -268,7 +268,7 @@ export function DetailsSheet({ entryKey, ledger, actions, today, onClose }) {
         fitContent
       >
         {current && editing && (
-          <div className="pt-2">
+          <div>
             {current.kind === 'sale' ? (
               <SaleForm
                 key={`edit-${editCount}`}

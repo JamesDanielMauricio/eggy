@@ -54,7 +54,9 @@ export function FormSection({ title, hint, footer, error, errorId, bare = false,
 // control wraps onto a line of its own under the label, kept at the right
 // (each control has ml-auto), rather than spilling past the sheet's edge.
 // That's why every row's label is flex-auto: it asks for its full width,
-// so the control is the one that moves.
+// so the control is the one that moves. And its 6px above and below, which
+// don't show on a 44px row, keep it off the row's edge when it's on its own.
+const ROW_LABEL = 'min-w-0 flex-auto py-1.5 text-body';
 function Row({ as: Tag = 'label', children }) {
   return (
     <Tag className="group/row block pl-4">
@@ -75,7 +77,7 @@ export function Stepper({ label, spokenLabel = label, value, onChange, decreaseL
   const count = Number.isNaN(parsed) ? 0 : parsed;
   return (
     <Row as="div">
-      <label htmlFor={fieldId} className="min-w-0 flex-auto text-body">{label}</label>
+      <label htmlFor={fieldId} className={ROW_LABEL}>{label}</label>
       {/* Pulled 6px right, so the + circle (not its wider tap area) lines
           up with the other rows' values. */}
       <span className="-mr-[6px] ml-auto flex shrink-0 items-center">
@@ -128,7 +130,7 @@ function StepButton({ label, disabled = false, onClick, children }) {
 export function NumberRow({ label, spokenLabel = label, value, onChange, inputRef, invalid, describedBy }) {
   return (
     <Row>
-      <span className="min-w-0 flex-auto text-body">{label}</span>
+      <span className={ROW_LABEL}>{label}</span>
       <FitInput
         inputRef={inputRef}
         label={spokenLabel}
@@ -153,7 +155,7 @@ export function NumberRow({ label, spokenLabel = label, value, onChange, inputRe
 export function MoneyRow({ label, value, onChange, inputRef, invalid, describedBy }) {
   return (
     <Row>
-      <span className="min-w-0 flex-auto text-body">{label}</span>
+      <span className={ROW_LABEL}>{label}</span>
       <FitInput
         inputRef={inputRef}
         label={label}
@@ -250,7 +252,7 @@ function FitInput({ inputRef, label, inputMode, prefix = '', placeholder, value,
 export function SwitchRow({ label, checked, onChange }) {
   return (
     <Row>
-      <span className="min-w-0 flex-auto text-body">{label}</span>
+      <span className={ROW_LABEL}>{label}</span>
       <span className="relative ml-auto flex h-[31px] w-[51px] shrink-0">
         <input
           type="checkbox"
@@ -285,7 +287,7 @@ export function DateRow({ value, onChange, today, inputRef, invalid, describedBy
     <div className="group/row relative pl-4 first:rounded-t-card last:rounded-b-card has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-tint">
       {/* Wraps like Row (above) when large text leaves no room beside the label. */}
       <span aria-hidden="true" className="flex min-h-11 flex-wrap items-center gap-x-3 border-t-[0.5px] border-separator pr-4 group-first/row:border-t-0">
-        <span className="min-w-0 flex-auto text-body">Date</span>
+        <span className={ROW_LABEL}>Date</span>
         <span className="date-value ml-auto shrink-0 rounded-lg bg-fill px-3 py-1.5 text-body">
           {value ? periodName('daily', value, today) : 'None'}
         </span>
@@ -327,7 +329,7 @@ function openPicker(event) {
 export function NoteRow({ value, onChange, placeholder = 'Customer or note' }) {
   return (
     <Row>
-      <span className="shrink-0 text-body">Note</span>
+      <span className="shrink-0 py-1.5 text-body">Note</span>
       <input
         type="text"
         aria-label="Note"
@@ -336,7 +338,7 @@ export function NoteRow({ value, onChange, placeholder = 'Customer or note' }) {
         autoComplete="off"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className={`${FIELD} -mr-1 flex-[1_1_8rem] px-1 text-right`}
+        className={`${FIELD} -mr-1 flex-[1_1_8rem] px-1 text-right text-ellipsis`}
       />
     </Row>
   );

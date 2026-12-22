@@ -3,6 +3,14 @@ import { Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import AppIcon from './components/AppIcon';
 import { login } from './lib/api';
 
+// Each field shares a line with its label while it has 5rem beside it. With
+// large text it doesn't, and wraps onto a line of its own under the label;
+// squeezed in beside it, it had no room left to show what was typed. The
+// focus ring's corners and the field's height are those of the other forms;
+// the rows' py-1 keeps that ring inside the card once a field has wrapped.
+const FIELD = '-ml-1 min-w-0 flex-[1_1_5rem] rounded-md bg-transparent px-1 py-1 text-body text-label';
+const FIELD_LABEL = 'w-24 shrink-0 py-1.5 text-body text-label';
+
 export default function LoginPage({ onLoggedIn }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -41,8 +49,8 @@ export default function LoginPage({ onLoggedIn }) {
               The hairline starts where the text starts, as in every other
               list in the app, so it sits on the password row's inner box. */}
           <div className="rounded-card bg-surface">
-            <label className="flex min-h-11 items-center gap-3 px-4">
-              <span className="w-24 shrink-0 text-body text-label">Username</span>
+            <label className="flex min-h-11 flex-wrap items-center gap-x-3 px-4 py-1">
+              <span className={FIELD_LABEL}>Username</span>
               {/* Phones capitalise the first letter of a text field by default,
                   which turned "demo" into "Demo" — and usernames are matched
                   exactly, so the login failed for no visible reason. */}
@@ -53,7 +61,7 @@ export default function LoginPage({ onLoggedIn }) {
                 autoCorrect="off"
                 spellCheck={false}
                 required
-                className="min-h-11 min-w-0 flex-1 bg-transparent text-body text-label"
+                className={FIELD}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
               />
@@ -61,13 +69,15 @@ export default function LoginPage({ onLoggedIn }) {
 
             <div className="pl-4">
               <div className="flex min-h-11 items-center gap-3 border-t-[0.5px] border-separator pr-1">
-                <label className="flex min-w-0 flex-1 items-center gap-3">
-                  <span className="w-24 shrink-0 text-body text-label">Password</span>
+                <label className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-3 py-1">
+                  <span className={FIELD_LABEL}>Password</span>
                   <input
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="current-password"
                     required
-                    className="min-h-11 min-w-0 flex-1 bg-transparent text-body text-label"
+                    // Edge draws a show-password eye of its own in here;
+                    // hidden, or there would be two side by side.
+                    className={`${FIELD} [&::-ms-reveal]:hidden`}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                   />

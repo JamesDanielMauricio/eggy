@@ -12,7 +12,7 @@ export function ChoiceLabel({ text, selected, className = '' }) {
   return (
     <span
       data-label={text}
-      className={`relative whitespace-nowrap text-center ${selected ? 'font-black' : 'font-bold'} after:invisible after:block after:h-0 after:overflow-hidden after:font-black after:content-[attr(data-label)] ${className}`}
+      className={`relative text-center ${selected ? 'font-black' : 'font-bold'} after:invisible after:block after:h-0 after:overflow-hidden after:font-black after:content-[attr(data-label)] ${className}`}
     >
       {text}
     </span>
@@ -35,11 +35,12 @@ export function ChoiceLabel({ text, selected, className = '' }) {
 //   That's for choices with longer names, like the seven egg sizes, which
 //   would have to be cut down to "XS" and "XL" to share one track.
 //
-// No choice is ever narrower than its label (min-w-max): when large text
-// makes a track's labels too wide for one row, the row wraps onto a second
-// one instead of cutting them down to "D…", "W…". Each is at least 44px tall:
-// a minimum on each rather than a fixed height on the row, so the row can
-// grow when it wraps.
+// No choice in a track is ever narrower than its label (min-w-max): when
+// large text makes the labels too wide for one row, the row wraps onto a
+// second one instead of cutting them down to "D…", "W…". A pill can fill a row
+// by itself, so its words wrap inside it if even that is too narrow. Each is
+// at least 44px tall: a minimum on each rather than a fixed height on the row,
+// so the row can grow when it wraps.
 export function Segmented({ name, label, options, value, onChange, variant = 'switch', raised = false }) {
   const pills = variant === 'pills';
   const ground = raised ? 'bg-surface-raised' : 'bg-surface';
@@ -59,8 +60,8 @@ export function Segmented({ name, label, options, value, onChange, variant = 'sw
           const selected = option.value === value;
           const chosen = option.kind ? 'text-on-kind has-focus-visible:outline-on-kind' : 'text-on-ink has-focus-visible:outline-on-ink';
           const shape = pills
-            ? `px-3 has-focus-visible:-outline-offset-4 ${selected ? 'bg-label' : ground}`
-            : 'flex-1 has-focus-visible:-outline-offset-7';
+            ? `max-w-full px-3 has-focus-visible:-outline-offset-4 ${selected ? 'bg-label' : ground}`
+            : 'min-w-max flex-1 has-focus-visible:-outline-offset-7';
           return (
             <label
               key={option.value}
@@ -68,7 +69,7 @@ export function Segmented({ name, label, options, value, onChange, variant = 'sw
               // segment when the radio inside has keyboard focus. Tab lands
               // on the chosen one, which is filled, so there the
               // ring is drawn inside the fill in the colour of its text.
-              className={`relative flex min-h-11 min-w-max cursor-pointer items-center justify-center rounded-full text-subhead has-focus-visible:outline-2 ${shape} ${selected ? chosen : 'has-focus-visible:outline-tint'}`}
+              className={`relative flex min-h-11 cursor-pointer items-center justify-center rounded-full text-subhead has-focus-visible:outline-2 ${shape} ${selected ? chosen : 'has-focus-visible:outline-tint'}`}
             >
               <input
                 type="radio"

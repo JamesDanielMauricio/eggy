@@ -1,5 +1,5 @@
 import { Plus, Search, X } from 'lucide-react';
-import { useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { ActivityRow } from '../components/ActivityRow';
 import { LargeTitle } from '../components/LargeTitle';
@@ -56,6 +56,19 @@ export function Activity({ ledger, today, state, onStateChange, onRecord, onOpen
     searchRef.current?.focus();
   };
 
+  // The filters scroll sideways on a phone, and the screen can open on one
+  // that's out of sight: Home's unpaid row opens it on Unpaid, the last of
+  // them. So it starts with the chosen one in the middle, or as near as the
+  // row goes. Only the row moves: scrollIntoView() could move the page too.
+  // Choosing one here needs none of this; the browser brings it into view.
+  const filtersRef = useRef(null);
+  useLayoutEffect(() => {
+    const row = filtersRef.current;
+    const rowBox = row.getBoundingClientRect();
+    const chip = row.querySelector('input:checked').parentElement.getBoundingClientRect();
+    row.scrollLeft += chip.left + chip.width / 2 - (rowBox.left + rowBox.width / 2);
+  }, []);
+
   // Show more hands focus to the first row it brings in, where the owner was
   // heading. The new rows are drawn at once (flushSync) so there's a row to
   // focus; and on the last page the button itself goes, which would have
@@ -95,7 +108,7 @@ export function Activity({ ledger, today, state, onStateChange, onRecord, onOpen
           onChange={(event) => changeQuery(event.target.value)}
           // The browser draws its own × inside a search field. It's hidden so
           // the only clear control is ours, which is a proper 44px button.
-          className="h-11 w-full rounded-full bg-surface pl-10 pr-11 text-body text-label placeholder:text-label-2 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
+          className="h-11 w-full rounded-full bg-surface pl-10 pr-11 text-body text-ellipsis text-label placeholder:text-label-2 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
         />
         {query !== '' && (
           <button
@@ -119,6 +132,7 @@ export function Activity({ ledger, today, state, onStateChange, onRecord, onOpen
           off screen scrolls it into view; without it the browser stops the
           chip right at the edge. */}
       <div
+        ref={filtersRef}
         role="radiogroup"
         aria-label="Filter"
         className="-mx-5 mt-3 flex scroll-px-5 gap-2 overflow-x-auto pl-5 [scrollbar-width:none] after:w-3 after:shrink-0 [&::-webkit-scrollbar]:hidden"
@@ -150,10 +164,12 @@ export function Activity({ ledger, today, state, onStateChange, onRecord, onOpen
       {totals && <p className="activity-totals mt-4 px-1 text-subhead text-label-2">{totals}</p>}
 
       {shown.length === 0 ? (
+        // These sentences can wrap, so they get more room between their lines
+        // (leading-6) than body text has in a one-line row.
         <div className="empty-state mt-6 flex flex-col items-center gap-3 px-4 py-10 text-center">
           {hasQuery ? (
             <>
-              <p className="text-body text-label-2">{`No results for "${query.trim()}"`}</p>
+              <p className="text-body leading-6 text-pretty text-label-2">{`No results for "${query.trim()}"`}</p>
               <button type="button" onClick={clearSearch} className="min-h-11 px-4 text-body text-tint">
                 Clear search
               </button>
@@ -162,7 +178,7 @@ export function Activity({ ledger, today, state, onStateChange, onRecord, onOpen
             <EmptyLedger onRecord={onRecord} />
           ) : (
             <>
-              <p className="text-body text-label-2">{EMPTY_TEXT[filter]}</p>
+              <p className="text-body leading-6 text-pretty text-label-2">{EMPTY_TEXT[filter]}</p>
               {KIND_OF_FILTER[filter] && (
                 <div className="mt-1 w-full max-w-sm">
                   <RecordButtons kinds={[KIND_OF_FILTER[filter]]} onRecord={onRecord} />
@@ -211,7 +227,7 @@ function EmptyLedger({ onRecord }) {
   return (
     <>
       <h2 className="text-title3">No records yet.</h2>
-      <p className="max-w-xs text-body text-pretty text-label-2">Sales, expenses and harvests you record show up here, newest first.</p>
+      <p className="max-w-xs text-body leading-6 text-pretty text-label-2">Sales, expenses and harvests you record show up here, newest first.</p>
       <div className="mt-2 w-full max-w-sm">
         <RecordButtons onRecord={onRecord} />
       </div>
