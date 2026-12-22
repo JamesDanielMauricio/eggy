@@ -1,11 +1,9 @@
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { ChartColumn, ChevronLeft, ChevronRight, Table2 } from 'lucide-react';
+import { ChartColumn, Table2 } from 'lucide-react';
 import { formatCurrency, formatTick } from '../lib/format';
-import { periodLongName, periodShortName, tickLabel } from '../lib/labels';
+import { PERIOD_UNITS, periodLongName, periodShortName, tickLabel } from '../lib/labels';
 import { chartScale } from '../lib/series';
-
-const UNITS = { daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year' };
 
 // Sizes in px. The bars get a 180px plot, with 24px of period labels under it.
 const PLOT = 180;
@@ -18,8 +16,6 @@ const MAX_BAND = 48;
 const POPOVER_GAP = 8;
 // Quick to start and gentle to land, the same curve as the screen slide.
 const EASE_OUT = [0.22, 1, 0.36, 1];
-
-const HEADER_BUTTON = '-my-2.5 flex min-h-11 shrink-0 items-center justify-center rounded-full text-tint not-aria-disabled:hover:opacity-70 not-aria-disabled:active:opacity-50 aria-disabled:opacity-30';
 
 // Judged in centavos, the way formatCurrency rounds: a net of −0.001 shows
 // as ₱0.00, so it mustn't be called a loss or drawn in the loss colour.
@@ -71,47 +67,31 @@ function useWidth(ref) {
 }
 
 // The profit card: one bar per period, tap one to select it. The header
-// has the Table/Chart switch and ‹ › to step through periods. `series` is
-// the window of periods (oldest first) and `empty` means the ledger holds
-// nothing at all.
+// has the Table/Chart switch. `canPrev`, `canNext`, `onPrev` and `onNext` are
+// for the arrow keys on the bars; the buttons that do the same are in
+// PeriodStepper. `series` is the window of periods (oldest first) and `empty`
+// means the ledger holds nothing at all.
 export function ProfitChart({
   granularity, series, selected, onSelect, canPrev, canNext, onPrev, onNext, onFirst, onLast, view, onToggleView, empty,
 }) {
-  const title = `Profit by ${UNITS[granularity]}`;
+  const title = `Profit by ${PERIOD_UNITS[granularity]}`;
   const bodyRef = useRef(null);
   const width = useWidth(bodyRef);
   const asTable = view === 'table';
 
   return (
     <article className="profit-card rounded-card bg-surface p-4">
-      {/* The buttons' negative margins keep their 44px tap targets without
-          making the header taller than its title. No gaps: the buttons'
-          own padding spaces them, and on a 360px phone "Profit by month"
-          only fits on one line without them. When it doesn't fit (large
-          text), the buttons wrap below the title as one group, kept at the
-          right, instead of being drawn over it.
-          The arrow buttons are 44px wide in px, not rem: they hold only an
-          icon, which keeps its size as the text grows. In rem they doubled
-          with 200% text, and the group no longer fitted a 360px phone.
-          At the ends they're aria-disabled rather than disabled, and ignore
-          the press: a disabled button drops keyboard focus to the page, so
-          › pressed onto the last period sent the next Tab back to the top. */}
+      {/* The button's negative margins keep its 44px tap target without making
+          the header taller than its title, and line its label up with the
+          right edge of the plot. When the two don't fit on one line (large
+          text), the button wraps below the title, kept at the right, instead
+          of being drawn over it. */}
       <div className="flex flex-wrap items-center">
         <h2 className="min-w-0 flex-auto text-title3">{title}</h2>
-        <div className="ml-auto flex items-center">
-          <button type="button" onClick={onToggleView} className={`${HEADER_BUTTON} gap-1 px-2 text-subhead font-extrabold`}>
-            {asTable ? <ChartColumn size={17} aria-hidden="true" /> : <Table2 size={17} aria-hidden="true" />}
-            {asTable ? 'Chart' : 'Table'}
-          </button>
-          <button type="button" aria-label="Previous period" onClick={canPrev ? onPrev : undefined} aria-disabled={!canPrev || undefined} className={`${HEADER_BUTTON} w-[44px]`}>
-            <ChevronLeft size={20} aria-hidden="true" />
-          </button>
-          {/* Pulled into the card's padding so its glyph lines up with the
-              right edge of the plot and the tick labels. */}
-          <button type="button" aria-label="Next period" onClick={canNext ? onNext : undefined} aria-disabled={!canNext || undefined} className={`${HEADER_BUTTON} -mr-[12px] w-[44px]`}>
-            <ChevronRight size={20} aria-hidden="true" />
-          </button>
-        </div>
+        <button type="button" onClick={onToggleView} className="-my-2.5 -mr-2 ml-auto flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-full px-2 text-subhead font-extrabold text-tint hover:opacity-70 active:opacity-50">
+          {asTable ? <ChartColumn size={17} aria-hidden="true" /> : <Table2 size={17} aria-hidden="true" />}
+          {asTable ? 'Chart' : 'Table'}
+        </button>
       </div>
       {/* Measured even while the table shows, so switching back draws the
           bars at once, at the right size. */}

@@ -20,11 +20,12 @@ import { addDays, getPeriodDefaultValue, getTodayLocal, stepPeriod } from '../..
 import { formatAmountInput, formatCount, formatCurrency, formatEggs, formatShortDate, formatSigned, formatTrays } from '../../../client/src/lib/format.js';
 import { lastExpenseDefaults, lastSaleDefaults } from '../../../client/src/lib/carryOver.js';
 import { salePrices } from '../../../client/src/lib/salePricing.js';
-import { periodLongName, periodName, periodShortName } from '../../../client/src/lib/labels.js';
-import { allTimeProfit, changeFor, changeText, periodEntries, periodSummary, unpaidSummary } from '../../../client/src/lib/summary.js';
+import { periodLongName, periodName, periodPhrase, periodShortName } from '../../../client/src/lib/labels.js';
+import { allTimeProfit, changeFor, changeText, periodEntries, periodSummary, resultSentence, unpaidSummary } from '../../../client/src/lib/summary.js';
 import { firstPeriodValue, periodSeries, windowCount } from '../../../client/src/lib/series.js';
 import { EGG_SIZES, expenseTotal, isPaid } from '../../../client/src/lib/catalog.js';
 import { breakdown } from '../../../client/src/lib/rows.js';
+import { harvestTotals } from '../../../client/src/lib/metrics.js';
 import { activityEntries, activityTotals, filterActivity, groupByDay } from '../../../client/src/lib/activity.js';
 
 const ORDER = ['signIn', 'shell', 'overview', 'chart', 'addSale', 'addOther', 'activity', 'details', 'signOut'];
@@ -661,7 +662,7 @@ const sections = {
     }
   },
 
-  // The top of Home: period control, balance card, quick actions,
+  // The top of Home: period switch and stepper, the result, quick actions,
   // then the states around them. Expected figures come from the same lib
   // functions the client uses, applied to the ledger as the client maps it.
   async overview() {
@@ -671,11 +672,15 @@ const sections = {
     const hero = '.hero-amount';
     const fontOf = (selector) => page.evaluate(`parseFloat(getComputedStyle(document.querySelector(${JSON.stringify(selector)})).fontSize)`);
 
+    // A paragraph as a screen reader hears it: without its hidden pieces.
+    const spoken = (selector) => page.evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}).cloneNode(true); el.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove()); return el.textContent.replace(/\\s+/g, ' ').trim(); })()`);
+    const sentenceFor = (summary, phrase) => { const s = resultSentence(summary.net, phrase); return `${s.before} ${formatCurrency(s.value)} ${s.after}`; };
+
     check('Month is selected on every launch', await exists('input[name="granularity"][value="monthly"]:checked'));
     const periodsOnMonth = await segmentsOf('granularity');
     check('the chosen period, Month, is the one label drawn heavy; the others are lighter', choiceShows(periodsOnMonth, 'monthly'), segmentsDetail(periodsOnMonth));
-    check('the balance card names the month',(await text('.balance-period')) === periodName('monthly', month, today), await text('.balance-period'));
-    check("the hero shows the month's net profit", (await text(hero)).includes(formatCurrency(s.net)), `${await text(hero)} vs ${formatCurrency(s.net)}`);
+    check('the stepper names the month', (await text('.balance-period')) === periodName('monthly', month, today), await text('.balance-period'));
+    check("the result reads as one sentence with the month's profit in it", (await spoken('.result-sentence')) === sentenceFor(s, 'this month'), `${await spoken('.result-sentence')} vs ${sentenceFor(s, 'this month')}`);
     check('the hero is 54px on a 390px screen', (await fontOf(hero)) === 54, `${await fontOf(hero)}px`);
     // The hero is really drawn in Nunito, its ₱ too (₱ lives in the second
     // font file). Asked of the browser itself, not of the CSS.
@@ -764,33 +769,20 @@ const sections = {
         worst: Math.max(...frames.map((f) => f.over)),
       };
     }
-    // The tabs over the big number: each switches it for the same month.
-    // Harvest is a count of eggs, never pesos.
-    const metric = async (value) => {
-      await page.click(`label:has(input[name="metric"][value="${value}"])`);
-      await page.sleep(400);
-      await until(atRest);
-    };
-    const harvested = periodEntries(L, 'monthly', month).harvests.reduce((n, h) => n + h.harvested, 0);
-    check('Profit is the tab on every launch', await exists('input[name="metric"][value="profit"]:checked'));
-    await metric('sales');
-    check('the Sales tab shows the paid sales', (await text(hero)).includes(formatCurrency(s.revenue)), `${await text(hero)} vs ${formatCurrency(s.revenue)}`);
-    await metric('costs');
-    check('the Costs tab shows the expenses', (await text(hero)).includes(formatCurrency(s.costs)), `${await text(hero)} vs ${formatCurrency(s.costs)}`);
-    await metric('harvest');
-    check('the Harvest tab shows the eggs harvested, with no peso sign', (await text(hero)).includes(formatCount(harvested)) && !(await text(hero)).includes('₱'), `${await text(hero)} vs ${formatCount(harvested)}`);
-    // Review Focus 4: the tab lives in the shell, so a visit to Activity
-    // doesn't reset it.
-    await page.click(`${TABS} a[href="#activity"]`);
-    await until(heading('Activity'));
-    await page.click(`${TABS} a[href="/"]`);
-    await until(heading('Home'));
-    check('the Harvest tab is still chosen after a visit to Activity', await exists('input[name="metric"][value="harvest"]:checked'));
-    await metric('profit');
-    check('back on Profit the big number is the net again', (await text(hero)).includes(formatCurrency(s.net)), `${await text(hero)} vs ${formatCurrency(s.net)}`);
-    const change = changeText(changeFor(L, 'monthly', month, today));
-    check('the change pill says how the month compares', (await text('.change-pill')).includes(change.text), `${await text('.change-pill')} vs ${change.text}`);
-    check('the pill is read out in words, not symbols', (await text('.change-pill .sr-only')) === change.spoken, await text('.change-pill .sr-only'));
+    // What the old tabs showed, each at its new home: sales and expenses in
+    // two boxes under the result, the harvest in the details.
+    const boxes = await page.evaluate(`[...document.querySelectorAll('.balance-card .stat-box')].map((el) => [el.querySelector('dt').textContent.trim(), el.querySelector('dd').textContent.trim()])`);
+    const boxesWanted = [['Paid sales', formatCurrency(s.revenue)], ['Expenses', formatCurrency(s.costs)]];
+    check('two boxes show the paid sales and the expenses', JSON.stringify(boxes) === JSON.stringify(boxesWanted), `${JSON.stringify(boxes)} vs ${JSON.stringify(boxesWanted)}`);
+    const { harvested, rejected } = harvestTotals(periodEntries(L, 'monthly', month).harvests);
+    const harvestRow = await page.evaluate(`(() => {
+      const row = [...document.querySelectorAll('section.details li')].find((li) => li.querySelector('.list-row-label')?.textContent.trim() === 'Eggs harvested');
+      return row ? row.textContent.replace(/\\s+/g, ' ').trim() : null;
+    })()`);
+    check('the details show the eggs harvested, with the rejected under it', harvestRow === `Eggs harvested${formatEggs(harvested)}${formatCount(rejected)} rejected`, String(harvestRow));
+    const change = changeText(changeFor(L, 'monthly', month, today), resultSentence(s.net, '').made);
+    check('the line under it says how the month compares', (await text('.change-pill')) === change.text, `${await text('.change-pill')} vs ${change.text}`);
+    check('in words plain enough to be read out as they are, with no hidden copy', !(await exists('.change-pill .sr-only')));
     // The arrow is a hidden line icon (lucide's arrow-up or arrow-down), not a
     // typed ▲ or ▼, and it points the way the period moved.
     const arrow = await page.evaluate(`[...document.querySelectorAll('.change-pill svg')].map((el) => ({ name: el.getAttribute('class'), hidden: el.getAttribute('aria-hidden') }))`);
@@ -812,7 +804,35 @@ const sections = {
     );
     const week = periodSummary(L, 'weekly', getPeriodDefaultValue('weekly'));
     check('Week names the period This week', (await text('.balance-period')) === 'This week', await text('.balance-period'));
-    check("Week shows the week's net profit", (await text(hero)).includes(formatCurrency(week.net)), `${await text(hero)} vs ${formatCurrency(week.net)}`);
+    check("and the sentence says how the week went", (await spoken('.result-sentence')) === sentenceFor(week, 'this week'), `${await spoken('.result-sentence')} vs ${sentenceFor(week, 'this week')}`);
+
+    // A losing day: the words change, there's no minus sign, and the figure
+    // never rolls across from a profit. The mock buys feed every week, so one
+    // of the last 14 days is a loss; the day after the latest one never is.
+    await page.click({ text: 'Day' });
+    await page.sleep(400);
+    const dayNet = (d) => periodSummary(L, 'daily', d).net;
+    const losing = Array.from({ length: 14 }, (_, i) => addDays(today, -1 - i)).find((d) => dayNet(d) < 0);
+    let roll = null;
+    for (let d = today; losing && d > losing; d = addDays(d, -1)) roll = await sampleRoll(() => page.click('button[aria-label="Previous day"]'));
+    const lossText = await spoken('.result-sentence');
+    check('a losing day reads You lost, with no minus sign', !!losing && lossText.startsWith('You lost ₱') && lossText === sentenceFor(periodSummary(L, 'daily', losing), periodPhrase('daily', losing, today)), lossText);
+    check('the figure never rolls between a profit and a loss', roll?.changed === 1, JSON.stringify(roll));
+    await page.click({ text: 'Month' });
+    await page.sleep(400);
+
+    // Review Focus 3: the longest period name, on the smallest phone and
+    // with large text, wraps between the arrows.
+    const stepperHolds = () => page.evaluate(`(() => {
+      const name = document.querySelector('.balance-period');
+      const was = name.textContent;
+      name.textContent = 'Dec 29, 2025–Jan 4, 2026';
+      const [prev, next] = [...document.querySelectorAll('button[aria-label^="Previous "], button[aria-label^="Next "]')].map((b) => b.getBoundingClientRect());
+      const box = name.getBoundingClientRect();
+      const ok = prev.left >= 0 && next.right <= document.documentElement.clientWidth && box.left >= prev.right - 0.5 && box.right <= next.left + 0.5 && name.scrollWidth <= name.clientWidth;
+      name.textContent = was;
+      return ok;
+    })()`);
 
     // Quick actions.
     const unpaid = unpaidSummary(L.sales).count;
@@ -843,7 +863,7 @@ const sections = {
         result[colorScheme] = found ? await page.evaluate(`(() => {
           const radio = document.activeElement;
           const chip = radio.closest('label');
-          const thumb = chip.querySelector('[data-chip-thumb]');
+          const thumb = chip.querySelector('[data-thumb]');
           const parse = (c) => c.match(/[0-9.]+/g).slice(0, 3).map(Number);
           const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
           const ring = getComputedStyle(chip).outlineColor;
@@ -858,7 +878,7 @@ const sections = {
     };
     const ringClear = (result) => ['light', 'dark'].every((theme) => result[theme]?.focusVisible && result[theme].ratio >= 3);
     const periodRing = await chosenChipRing('granularity');
-    check('the chosen period chip shows its keyboard focus ring 3:1 or more against its fill, in light and dark mode', ringClear(periodRing), JSON.stringify(periodRing));
+    check('the chosen period shows its keyboard focus ring 3:1 or more against its fill, in light and dark mode', ringClear(periodRing), JSON.stringify(periodRing));
     for (const [name, filter] of [['Sales list', 'sales'], ['Expenses list', 'expenses'], ['Harvests list', 'harvests'], ['All activity', 'all']]) {
       await page.click(`button[aria-label="${name}"]`);
       await until(heading('Activity'));
@@ -882,52 +902,46 @@ const sections = {
     // its own and leaving an empty band above the tabs.
     const titleRow = await page.evaluate(`(() => { const h = document.querySelector('h1').getBoundingClientRect(); const b = document.querySelector('button[aria-label="Account"]').getBoundingClientRect(); return { h1: [Math.round(h.top), Math.round(h.bottom)], button: [Math.round(b.top), Math.round(b.bottom)] }; })()`);
     check('at 200% text on a phone the account button stays on the title row', titleRow.button[0] < titleRow.h1[1] && titleRow.button[1] > titleRow.h1[0], JSON.stringify(titleRow));
-    // Finish review: the change pill's range ("vs Nov 1-8") never breaks
-    // across lines, the pill keeps a card's 1rem corners when it wraps, and
-    // the arrow sits by the first line rather than floating between lines.
+    // The change line keeps its 1rem corners when it wraps, and the arrow
+    // sits by the first line rather than floating between lines.
     const pill = await page.evaluate(`(() => {
       const el = document.querySelector('.change-pill');
       if (!el) return null;
-      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: (n) => n.parentElement.closest('.sr-only') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
-      const nodes = [];
-      while (walker.nextNode()) nodes.push(walker.currentNode);
-      const start = nodes.find((n) => n.data.includes('vs '));
-      if (!start) return { noRange: true };
-      const range = document.createRange();
-      range.setStart(start, start.data.indexOf('vs '));
-      const last = nodes[nodes.length - 1];
-      range.setEnd(last, last.data.length);
-      const tops = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       const first = document.createRange();
-      first.selectNodeContents(nodes[0]);
-      const line = first.getClientRects()[0];
+      first.selectNodeContents(walker.nextNode());
+      const lines = [...first.getClientRects()];
+      const line = lines[0];
       const svg = el.querySelector('svg');
       const arrow = svg ? svg.getBoundingClientRect() : null;
       return {
-        rangeLines: tops.size,
+        lines: lines.length,
         radius: parseFloat(getComputedStyle(el).borderTopLeftRadius),
         card: parseFloat(getComputedStyle(document.documentElement).fontSize),
         arrowOff: arrow ? Math.round(Math.abs((arrow.top + arrow.bottom) / 2 - (line.top + line.bottom) / 2)) : 0,
       };
     })()`);
-    check('at 200% text the change pill keeps its range on one line, with 1rem card corners and the arrow by the first line', pill === null || (pill.rangeLines === 1 && pill.radius === pill.card && pill.arrowOff <= 4), JSON.stringify(pill));
+    check('at 200% text the period\'s name stays between its arrows', await stepperHolds());
+    const boxRects = await page.evaluate(`[...document.querySelectorAll('.stat-box')].map((el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, cut: el.scrollWidth > el.clientWidth }; })`);
+    check('at 200% text the two boxes stack rather than overlap, and cut nothing off', boxRects.length === 2 && boxRects[1].top >= boxRects[0].bottom && boxRects.every((b) => !b.cut), JSON.stringify(boxRects));
+    check('at 200% text the change line wraps with 1rem corners and the arrow by its first line', pill?.lines > 1 && pill.radius === pill.card && pill.arrowOff <= 4, JSON.stringify(pill));
     await page.evaluate(`document.documentElement.style.fontSize = ''`);
     await page.sleep(300);
     const bar = await page.evaluate(`(() => { const r = document.querySelector('input[name="granularity"]').closest('label').getBoundingClientRect(); return Math.round(r.height); })()`);
-    check('the period control is 36px tall', bar === 36, `${bar}px`);
-    // The period control is a row of chips: the chosen one ink with white
-    // text, and on a phone it sits under the big number, as in the sketch.
+    check('the period switch is at least 44px tall', bar >= 44, `${bar}px`);
+    // The chosen period is ink with white text, and on a phone the switch
+    // and the stepper sit above the sentence they scope.
     const chip = await page.evaluate(`(() => {
       const label = document.querySelector('input[name="granularity"]:checked').closest('label');
-      const thumb = label.querySelector('[data-chip-thumb]');
+      const thumb = label.querySelector('[data-thumb]');
       return {
         fill: thumb && getComputedStyle(thumb).backgroundColor,
         text: getComputedStyle(label.lastElementChild).color,
-        belowHero: label.getBoundingClientRect().top > document.querySelector('.hero-amount').getBoundingClientRect().bottom,
+        above: label.getBoundingClientRect().bottom <= document.querySelector('.balance-period').getBoundingClientRect().top && document.querySelector('.balance-period').getBoundingClientRect().bottom <= document.querySelector('.result-sentence').getBoundingClientRect().top,
       };
     })()`);
     check('the chosen period is an ink pill with white text', chip.fill === 'rgb(25, 25, 25)' && chip.text === 'rgb(255, 255, 255)', JSON.stringify(chip));
-    check('on a phone the period chips sit under the big number', chip.belowHero, JSON.stringify(chip));
+    check('on a phone the period switch, then the stepper, sit above the sentence', chip.above, JSON.stringify(chip));
 
     // Review Focus 1: the figure never clips, down to the smallest phone.
     await page.setViewport(320, 640);
@@ -937,6 +951,7 @@ const sections = {
       const root = document.documentElement;
       return { hero: el.scrollWidth <= el.clientWidth, page: root.scrollWidth <= root.clientWidth, size: parseFloat(getComputedStyle(el).fontSize) };
     })()`);
+    check('at 320px the longest period name wraps between its arrows', await stepperHolds());
     for (const name of ['Day', 'Week', 'Month', 'Year']) {
       // Every frame of the roll stays inside the card, at one size: the one
       // the new figure gets, so nothing changes size when the roll ends.
@@ -1070,11 +1085,11 @@ const sections = {
     const firstBar = shown[0];
     await page.click(bar(firstBar));
     await page.sleep(400);
-    check('tapping the first bar names its month on the card', (await text('.balance-period')) === periodName('monthly', firstBar, today), await text('.balance-period'));
-    const firstNet = formatCurrency(periodSummary(L, 'monthly', firstBar).net);
+    check('tapping the first bar names its month in the stepper', (await text('.balance-period')) === periodName('monthly', firstBar, today), await text('.balance-period'));
+    const firstNet = formatCurrency(Math.abs(periodSummary(L, 'monthly', firstBar).net));
     check("and the hero shows that month's net", (await text(hero)).includes(firstNet), `${await text(hero)} vs ${firstNet}`);
-    const prevDisabled = await page.evaluate(`document.querySelector('button[aria-label="Previous period"]')?.getAttribute('aria-disabled') === 'true'`);
-    check(`Previous period is ${firstBar === first ? 'unavailable (aria-disabled) at the first month with entries' : 'available before it'}`, prevDisabled === (firstBar === first), String(prevDisabled));
+    const prevDisabled = await page.evaluate(`document.querySelector('button[aria-label="Previous month"]')?.getAttribute('aria-disabled') === 'true'`);
+    check(`Previous month is ${firstBar === first ? 'unavailable (aria-disabled) at the first month with entries' : 'available before it'}`, prevDisabled === (firstBar === first), String(prevDisabled));
 
     // The keys move the selection, and focus goes with it.
     await focusPressed();
@@ -1092,17 +1107,17 @@ const sections = {
     // focused and says it's unavailable, and a further press does nothing.
     // A disabled button drops focus to the page, so the next Tab started
     // again from the top.
-    const NEXT = 'button[aria-label="Next period"]';
-    await page.click('button[aria-label="Previous period"]');
+    const NEXT = 'button[aria-label="Next month"]';
+    await page.click('button[aria-label="Previous month"]');
     await page.sleep(300);
     await page.evaluate(`document.querySelector(${JSON.stringify(NEXT)}).focus()`);
     await page.press('Enter');
     await page.sleep(300);
     const atEnd = await page.evaluate(`(() => {
       const button = document.querySelector(${JSON.stringify(NEXT)});
-      return { focused: document.activeElement === button ? 'Next period' : document.activeElement === document.body ? 'the page' : document.activeElement?.tagName, unavailable: button.getAttribute('aria-disabled'), opacity: getComputedStyle(button).opacity };
+      return { focused: document.activeElement === button ? 'Next month' : document.activeElement === document.body ? 'the page' : document.activeElement?.tagName, unavailable: button.getAttribute('aria-disabled'), opacity: getComputedStyle(button).opacity };
     })()`);
-    check('› pressed onto the current month keeps focus, and says it\'s unavailable, drawn at 30%', (await pressed()) === month && atEnd.focused === 'Next period' && atEnd.unavailable === 'true' && atEnd.opacity === '0.3', JSON.stringify(atEnd));
+    check('› pressed onto the current month keeps focus, and says it\'s unavailable, drawn at 30%', (await pressed()) === month && atEnd.focused === 'Next month' && atEnd.unavailable === 'true' && atEnd.opacity === '0.3', JSON.stringify(atEnd));
     await page.press('Enter');
     await page.sleep(300);
     check('and pressing it again there changes nothing', (await pressed()) === month && (await text('.balance-period')) === periodName('monthly', month, today), String(await pressed()));
@@ -1112,6 +1127,7 @@ const sections = {
     await page.sleep(400);
     const days = await bars();
     check('Day shows 7 bars', days.length === 7, `${days.length} bars`);
+    check('and the arrows are named for days', (await exists('button[aria-label="Previous day"]')) && (await exists('button[aria-label="Next day"]')));
     const firstDay = firstPeriodValue(L, 'daily', today);
     await focusPressed();
     await page.press('Home');
@@ -1192,7 +1208,7 @@ const sections = {
       JSON.stringify(sizeRows) === JSON.stringify(sizes.map((row) => ({ name: row.name, value: formatEggs(row.value) }))) && sizeOrder.every((n, i) => n >= 0 && (i === 0 || n > sizeOrder[i - 1])),
       sizeRows.map((row) => `${row.name} ${row.value}`).join(' | '),
     );
-    const costRows = (await listRows('Costs by category')) ?? [];
+    const costRows = (await listRows('Expenses by type')) ?? [];
     const amounts = costRows.map((row) => Number((row.value ?? '').replace(/[^\d.]/g, '')));
     check(
       `the ${costs.length} cost rows run largest first`,
@@ -1201,7 +1217,7 @@ const sections = {
     );
     // Every tile draws its glyph at 20px, the small 28px cost tile included.
     const glyph = await page.evaluate(`(() => {
-      const section = [...document.querySelectorAll('section')].find((el) => el.querySelector('h2')?.textContent.trim() === 'Costs by category');
+      const section = [...document.querySelectorAll('section')].find((el) => el.querySelector('h2')?.textContent.trim() === 'Expenses by type');
       const svg = section?.querySelector('li > span[aria-hidden="true"] > svg');
       if (!svg) return null;
       const box = svg.getBoundingClientRect();
@@ -1219,15 +1235,11 @@ const sections = {
 
     // An empty ledger: zero, "No entries yet" on the card and the chart, one bar.
     await withMock({ days: 0 }, async () => {
-      check('an empty ledger shows ₱0.00', (await text(hero)).includes('₱0.00'), await text(hero));
-      check('the card reads No entries yet', (await text('.balance-card')).includes('No entries yet'), await text('.balance-card'));
-      // Review Focus 2: no tab shows NaN or undefined on an empty ledger.
-      for (const value of ['sales', 'costs', 'harvest', 'profit']) {
-        await page.click(`label:has(input[name="metric"][value="${value}"])`);
-        await page.sleep(300);
-        const card = await text('.balance-card');
-        check(`on an empty ledger the ${value} tab shows no NaN or undefined`, !/NaN|undefined/.test(card), card);
-      }
+      const zero = await page.evaluate(`(() => { const el = document.querySelector('.result-sentence').cloneNode(true); el.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove()); return el.textContent.replace(/\\s+/g, ' ').trim(); })()`);
+      check('an empty ledger reads You made ₱0.00 profit this month.', zero === 'You made ₱0.00 profit this month.', zero);
+      check('and says where to start', (await text('.change-pill')) === 'Nothing recorded yet. Start with a button below.', await text('.balance-card'));
+      const card = await text('.balance-card');
+      check('nothing on the empty card reads NaN or undefined', !/NaN|undefined/.test(card), card);
       check('the chart reads No entries yet', (await text('article.profit-card')).includes('No entries yet'), await text('article.profit-card'));
       const emptyBars = await bars();
       check('the empty chart has one bar, the current month', emptyBars.length === 1 && emptyBars[0] === month, emptyBars.join(' '));
@@ -1351,10 +1363,9 @@ const sections = {
     const held = await column(200);
     const pageEnd = await column(100000);
     // At rest the top of the chart card shows above the bar, the same rule
-    // as a phone's first viewport. (With the metric tabs and the two-row
-    // icon grid the column is about 40px taller than the old card, so the
-    // whole chart no longer fits above the bar before any scrolling; the
-    // sticky checks below make sure its end is always reachable.)
+    // as a phone's first viewport. (The whole chart
+    // doesn't fit above the bar before any scrolling; the sticky checks
+    // below make sure its end is always reachable.)
     const chartTop = await page.evaluate(`Math.round(document.querySelector('article.profit-card').getBoundingClientRect().top)`);
     check('at 1280×800 at rest the top of the chart card shows above the bar', chartTop < rest.fadeTop, JSON.stringify({ chartTop, fadeTop: rest.fadeTop }));
     check('the left column is sticky, never a scroll area of its own', rest.position === 'sticky' && rest.overflow === 'visible', JSON.stringify(rest));
@@ -1378,10 +1389,6 @@ const sections = {
     await column(0);
     const largeRow = await periodPlace();
     check('with 200% text the title row wraps rather than overflowing', !largeRow.overlap && largeRow.inside && largeRow.tooWide <= 0, JSON.stringify(largeRow));
-    // Review Focus 1: the four tabs wrap rather than overlap with large text.
-    const tabBoxes = await page.evaluate(`[...document.querySelectorAll('label:has(input[name="metric"])')].map((el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; })`);
-    const tabsMeet = tabBoxes.some((a, i) => tabBoxes.some((b, j) => i < j && a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5));
-    check('with 200% text the four metric tabs never overlap', tabBoxes.length === 4 && !tabsMeet, JSON.stringify(tabBoxes));
     // A new choice in that wrapped row moves nothing: not the segments, and
     // not the title or the account button beside them.
     const largePeriods = await segmentsOf('granularity');

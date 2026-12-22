@@ -37,8 +37,10 @@ test('periodPhrase fits after "No sales"', () => {
   assert.equal(periodPhrase('weekly', '2026-W49', TODAY), 'this week');
   assert.equal(periodPhrase('weekly', '2026-W48', TODAY), 'in the week of Nov 23');
   assert.equal(periodPhrase('weekly', '2026-W01', TODAY), 'in the week of Dec 29, 2025');
-  assert.equal(periodPhrase('monthly', '2026-12', TODAY), 'in December 2026');
-  assert.equal(periodPhrase('yearly', '2026', TODAY), 'in 2026');
+  assert.equal(periodPhrase('monthly', '2026-12', TODAY), 'this month');
+  assert.equal(periodPhrase('monthly', '2026-11', TODAY), 'in November 2026');
+  assert.equal(periodPhrase('yearly', '2026', TODAY), 'this year');
+  assert.equal(periodPhrase('yearly', '2025', TODAY), 'in 2025');
 });
 
 test('chart axis labels', () => {

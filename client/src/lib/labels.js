@@ -1,4 +1,4 @@
-// Display strings for periods and dates: the balance card, chart, Activity
+// Display strings for periods and dates: Home, the chart, Activity
 // day headers and the details sheet all read their wording from here, so a
 // period is named the same way everywhere.
 //
@@ -21,18 +21,14 @@ const dateTime = new Intl.DateTimeFormat('en-US', {
   month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit',
 });
 
-// Single-field formatters the comparison wording in summary.js needs ("Oct",
-// "Mon", "November 1"). Shared from here so that file builds no Intl objects.
-const weekdayShort = new Intl.DateTimeFormat('en-US', { weekday: 'short' });
-const weekdayLong = new Intl.DateTimeFormat('en-US', { weekday: 'long' });
-const monthShort = new Intl.DateTimeFormat('en-US', { month: 'short' });
 const monthLong = new Intl.DateTimeFormat('en-US', { month: 'long' });
-const monthLongDayOnly = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric' });
 
-export const dateFormats = {
-  weekdayShortMonthDay, weekdayShortFull, weekdayLongMonthDay, weekdayLongFull,
-  monthLongYear, weekdayShort, weekdayLong, monthShort, monthLong, monthLongDayOnly,
-};
+// What the comparison wording in summary.js needs ("October", "December
+// 2025"). Shared from here so that file builds no Intl objects.
+export const dateFormats = { monthLong, monthLongYear };
+
+// What one period is called: "Previous month", "Profit by month".
+export const PERIOD_UNITS = { daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year' };
 
 const yearOf = (dateStr) => Number(dateStr.slice(0, 4));
 const isSameYearAs = (dateStr, today) => yearOf(dateStr) === yearOf(today);
@@ -63,7 +59,7 @@ function shortDay(dateStr, today) {
   return fmt.format(parseDateLocal(dateStr));
 }
 
-// The balance card's period: "Today", "This week", "Nov 23–29", "December 2026".
+// The period as the stepper names it: "Today", "This week", "Nov 23–29", "December 2026".
 export function periodName(g, value, today) {
   switch (g) {
     case 'daily':
@@ -108,7 +104,8 @@ export function periodLongName(g, value) {
   }
 }
 
-// Reads after "No sales": "No sales today", "No sales in the week of Nov 23".
+// The period in words, to finish a sentence: "You made ₱500.00 profit this
+// month.", "No expenses in the week of Nov 23".
 // The weekly phrase names the week's Monday and adds the year only when that
 // Monday falls outside this year.
 export function periodPhrase(g, value, today) {
@@ -124,9 +121,10 @@ export function periodPhrase(g, value, today) {
       return `in the week of ${isSameYearAs(monday, today) ? formatMonthDay(date) : monthDayYear.format(date)}`;
     }
     case 'monthly':
+      if (value === periodValueOf(today, 'monthly')) return 'this month';
       return `in ${monthLongYear.format(parseDateLocal(`${value}-01`))}`;
     default:
-      return `in ${value}`;
+      return value === periodValueOf(today, 'yearly') ? 'this year' : `in ${value}`;
   }
 }
 

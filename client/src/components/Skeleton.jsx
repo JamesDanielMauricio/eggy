@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import { useMediaQuery } from '../lib/useMediaQuery';
-import { OVERVIEW_COLUMN, OVERVIEW_GRID, OVERVIEW_TITLE_PERIOD, OVERVIEW_WIDE_QUERY, OVERVIEW_WIDE_WIDTH } from '../screens/Overview';
+import { OVERVIEW_COLUMN, OVERVIEW_GRID, OVERVIEW_RESULT, OVERVIEW_TITLE_PERIOD, OVERVIEW_WIDE_QUERY, OVERVIEW_WIDE_WIDTH } from '../screens/Overview';
 import { ScrollEdgeFade, TAB_BAR_BOTTOM, TAB_BAR_CLEARANCE, TAB_BAR_HEIGHT, TAB_BAR_OVERHANG } from './TabBar';
 
 const BLOCK = 'bg-fill motion-safe:animate-pulse';
@@ -12,13 +12,12 @@ const BLOCK = 'bg-fill motion-safe:animate-pulse';
 // side by side within 1040px from 1100px. The pulse is what says
 // "loading", so reduced motion keeps the blocks still.
 export function OverviewSkeleton() {
-  // The period control's block goes where the Overview puts the control: in
-  // the title row from 1100px, under the big number below that
-  // (OVERVIEW_WIDE_QUERY).
+  // The period switch's block goes where the Overview puts the switch: in the
+  // title row from 1100px, under it below that (OVERVIEW_WIDE_QUERY).
   const wide = useMediaQuery(OVERVIEW_WIDE_QUERY);
   const title = <div className={`skeleton-title ${BLOCK} h-9 w-36 rounded-lg`} />;
   const account = <div className={`skeleton-account ${BLOCK} mr-1 size-9 rounded-full`} />;
-  const period = `skeleton-period ${BLOCK} h-9 rounded-full`;
+  const period = `skeleton-period ${BLOCK} h-11 rounded-full`;
   return (
     <div aria-busy="true">
       <p className="sr-only">Loading…</p>
@@ -46,16 +45,17 @@ export function OverviewSkeleton() {
         {/* skeleton-card and skeleton-rows are for the smoke test, which
             checks that the columns sit side by side on wide screens. */}
         <div className={OVERVIEW_GRID}>
-          {/* The tabs and the big number (with the period chips under them
-              on phones), the icon grid's card and the chart. */}
+          {/* The period switch (on phones) and stepper, the sentence with the
+              big figure, the two boxes, the icon grid's card and the chart. */}
           <div className={OVERVIEW_COLUMN}>
-            <div className="flex flex-col gap-4">
-              <div className="skeleton-card flex flex-col gap-4">
-                <div className={`${BLOCK} h-11 rounded-lg`} />
-                <div className={`${BLOCK} h-[3.7125rem] w-3/4 rounded-lg`} />
-                <div className={`${BLOCK} h-5 w-1/2 rounded`} />
-              </div>
+            <div className={OVERVIEW_RESULT}>
               {!wide && <div className={period} />}
+              <div className={`${BLOCK} h-11 rounded-full`} />
+              <div className="skeleton-card flex flex-col gap-3">
+                <div className={`${BLOCK} h-[7.0875rem] w-3/4 rounded-box`} />
+                <div className={`${BLOCK} h-8 w-full rounded-box`} />
+                <div className={`${BLOCK} h-15 rounded-box`} />
+              </div>
             </div>
             <div className={`${BLOCK} h-[10.5rem] rounded-card`} />
             <div className={`${BLOCK} h-64 rounded-card`} />

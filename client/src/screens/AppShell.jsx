@@ -27,7 +27,7 @@ export function AppShell({ username, onLogout, initialLedger }) {
   // switching away and back while the app is open.
   const [overview, setOverview] = useState(() => {
     const thisMonth = getPeriodDefaultValue('monthly');
-    return { granularity: 'monthly', selected: thisMonth, windowEnd: thisMonth, view: 'chart', metric: 'profit' };
+    return { granularity: 'monthly', selected: thisMonth, windowEnd: thisMonth, view: 'chart' };
   });
   const [activity, setActivity] = useState({ filter: 'all', query: '', limit: 30 });
   // null, { type: 'add', kind }, { type: 'details', key } or { type: 'account' }.

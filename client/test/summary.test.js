@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { allTimeProfit, changeFor, changeText, comparisonRange, netForRange, periodEntries, periodSummary, unpaidSummary } from '../src/lib/summary.js';
+import { allTimeProfit, changeFor, changeText, comparisonRange, netForRange, periodEntries, periodSummary, resultSentence, unpaidSummary } from '../src/lib/summary.js';
 import { expenses, ledger, sales } from './fixtures.js';
 
 test('netForRange sums paid sales minus costs between two dates, inclusive', () => {
@@ -25,88 +25,66 @@ test('periodEntries and periodSummary cover one period', () => {
   });
 });
 
-test('the current month compares with the same days of last month', () => {
-  assert.deepEqual(comparisonRange('monthly', '2026-12', '2026-12-04'),
-    { from: '2026-11-01', to: '2026-11-04', label: 'Nov 1–4', phrase: 'in Nov 1–4', spoken: 'November 1 to 4' });
-  const first = comparisonRange('monthly', '2026-12', '2026-12-01');
-  assert.deepEqual([first.from, first.to, first.label, first.phrase, first.spoken], ['2026-11-01', '2026-11-01', 'Nov 1', 'on Nov 1', 'November 1']);
-  const capped = comparisonRange('monthly', '2026-03', '2026-03-30');
-  assert.deepEqual([capped.from, capped.to, capped.label], ['2026-02-01', '2026-02-28', 'Feb 1–28']);
-  assert.equal(comparisonRange('monthly', '2028-03', '2028-03-31').to, '2028-02-29');
+test('the result reads as a sentence, judged in centavos', () => {
+  assert.deepEqual(resultSentence(53344.67, 'this month'), { made: true, value: 53344.67, before: 'You made', after: 'profit this month.' });
+  assert.deepEqual(resultSentence(-7080, 'in November 2026'), { made: false, value: 7080, before: 'You lost', after: 'in November 2026.' });
+  assert.deepEqual(resultSentence(0, 'today'), { made: true, value: 0, before: 'You made', after: 'profit today.' });
+  assert.deepEqual(resultSentence(-0.001, 'today'), { made: true, value: 0, before: 'You made', after: 'profit today.' });
 });
 
-test('a finished month compares with the whole month before', () => {
-  assert.deepEqual(comparisonRange('monthly', '2026-11', '2026-12-04'),
-    { from: '2026-10-01', to: '2026-10-31', label: 'Oct', phrase: 'in Oct', spoken: 'October 2026' });
-  assert.equal(comparisonRange('monthly', '2026-01', '2026-12-04').label, 'Dec 2025');
+test('each period is compared with the same stretch as before, in plain words', () => {
+  const cases = [
+    ['daily', '2026-12-04', '2026-12-04', '2026-12-03', '2026-12-03', 'yesterday'],
+    ['daily', '2026-12-02', '2026-12-04', '2026-12-01', '2026-12-01', 'the day before'],
+    ['weekly', '2026-W49', '2026-12-04', '2026-11-23', '2026-11-27', 'at this point last week'],
+    ['weekly', '2026-W49', '2026-12-06', '2026-11-23', '2026-11-29', 'last week'],
+    ['weekly', '2026-W48', '2026-12-04', '2026-11-16', '2026-11-22', 'the week before'],
+    ['monthly', '2026-12', '2026-12-04', '2026-11-01', '2026-11-04', 'at this point last month'],
+    ['monthly', '2026-12', '2026-12-30', '2026-11-01', '2026-11-30', 'last month'],
+    ['monthly', '2026-03', '2026-03-30', '2026-02-01', '2026-02-28', 'last month'],
+    ['monthly', '2028-03', '2028-03-31', '2028-02-01', '2028-02-29', 'last month'],
+    ['monthly', '2026-11', '2026-12-04', '2026-10-01', '2026-10-31', 'in October'],
+    ['monthly', '2026-01', '2026-12-04', '2025-12-01', '2025-12-31', 'in December 2025'],
+    ['yearly', '2026', '2026-12-04', '2025-01-01', '2025-12-04', 'at this point last year'],
+    ['yearly', '2028', '2028-02-29', '2027-01-01', '2027-02-28', 'at this point last year'],
+    ['yearly', '2026', '2026-12-31', '2025-01-01', '2025-12-31', 'last year'],
+    ['yearly', '2025', '2026-12-04', '2024-01-01', '2024-12-31', 'in 2024'],
+  ];
+  for (const [g, value, today, from, to, phrase] of cases) {
+    assert.deepEqual(comparisonRange(g, value, today), { from, to, phrase }, `${g} ${value} on ${today}`);
+  }
 });
 
-test('weeks compare the same weekdays, or the whole week once it is over', () => {
-  assert.deepEqual(comparisonRange('weekly', '2026-W49', '2026-12-04'),
-    { from: '2026-11-23', to: '2026-11-27', label: 'Mon–Fri last week', phrase: 'Mon–Fri last week', spoken: 'Monday to Friday last week' });
-  const monday = comparisonRange('weekly', '2026-W49', '2026-11-30');
-  assert.deepEqual([monday.from, monday.to, monday.label], ['2026-11-23', '2026-11-23', 'Mon last week']);
-  const sunday = comparisonRange('weekly', '2026-W49', '2026-12-06');
-  assert.deepEqual([sunday.from, sunday.to, sunday.label], ['2026-11-23', '2026-11-29', 'last week']);
-  assert.deepEqual(comparisonRange('weekly', '2026-W48', '2026-12-04'),
-    { from: '2026-11-16', to: '2026-11-22', label: 'week of Nov 16', phrase: 'in the week of Nov 16', spoken: 'the week of November 16' });
+test('changeFor measures the period so far against that stretch', () => {
+  assert.deepEqual(changeFor(ledger, 'monthly', '2026-12', '2026-12-04'), { delta: -1050, phrase: 'at this point last month', hasEntries: true });
+  assert.deepEqual(changeFor(ledger, 'monthly', '2026-11', '2026-12-04'), { delta: -800, phrase: 'in October', hasEntries: false });
 });
 
-test('a day compares with the whole day before', () => {
-  assert.deepEqual(comparisonRange('daily', '2026-12-04', '2026-12-04'),
-    { from: '2026-12-03', to: '2026-12-03', label: 'yesterday', phrase: 'yesterday', spoken: 'yesterday' });
-  assert.deepEqual(comparisonRange('daily', '2026-12-02', '2026-12-04'),
-    { from: '2026-12-01', to: '2026-12-01', label: 'Tue, Dec 1', phrase: 'on Tue, Dec 1', spoken: 'Tuesday, December 1' });
+test('the change line says more or less beside a profit, better or worse beside a loss', () => {
+  const change = (delta, phrase = 'at this point last month', hasEntries = true) => ({ delta, phrase, hasEntries });
+  assert.deepEqual(changeText(change(4611.85), true), { text: '₱4,611.85 more than at this point last month', direction: 'up' });
+  assert.deepEqual(changeText(change(-4611.85), true), { text: '₱4,611.85 less than at this point last month', direction: 'down' });
+  assert.deepEqual(changeText(change(2000), false), { text: '₱2,000.00 better than at this point last month', direction: 'up' });
+  assert.deepEqual(changeText(change(-11712.18), false), { text: '₱11,712.18 worse than at this point last month', direction: 'down' });
+  assert.deepEqual(changeText(change(0.001, 'yesterday'), true), { text: 'Same as yesterday', direction: null });
+  assert.deepEqual(changeText(change(300, 'in October', false), true), { text: 'No sales or expenses in October', direction: null });
+  assert.deepEqual(changeText(change(300, 'at this point last month', false), true), { text: 'No sales or expenses by this point last month', direction: null });
 });
 
-test('years compare the same dates last year, capping 29 February', () => {
-  assert.deepEqual(comparisonRange('yearly', '2026', '2026-12-04'),
-    { from: '2025-01-01', to: '2025-12-04', label: 'Jan 1–Dec 4, 2025', phrase: 'in Jan 1–Dec 4, 2025', spoken: 'January 1 to December 4, 2025' });
-  const leap = comparisonRange('yearly', '2028', '2028-02-29');
-  assert.deepEqual([leap.from, leap.to, leap.label], ['2027-01-01', '2027-02-28', 'Jan 1–Feb 28, 2027']);
-  const newYear = comparisonRange('yearly', '2026', '2026-01-01');
-  assert.deepEqual([newYear.from, newYear.to, newYear.label], ['2025-01-01', '2025-01-01', 'Jan 1, 2025']);
-  assert.deepEqual(comparisonRange('yearly', '2025', '2026-12-04'),
-    { from: '2024-01-01', to: '2024-12-31', label: '2024', phrase: 'in 2024', spoken: '2024' });
-});
-
-test('changeFor measures the current period so far against its comparison', () => {
-  assert.deepEqual(changeFor(ledger, 'monthly', '2026-12', '2026-12-04'),
-    { delta: -1050, label: 'Nov 1–4', phrase: 'in Nov 1–4', spoken: 'November 1 to 4', hasEntries: true });
-  assert.deepEqual(changeFor(ledger, 'monthly', '2026-11', '2026-12-04'),
-    { delta: -800, label: 'Oct', phrase: 'in Oct', spoken: 'October 2026', hasEntries: false });
-});
-
-test('changeText words the pill; the arrow icon and the spoken words carry the direction', () => {
-  assert.deepEqual(changeText({ delta: 5120, label: 'Nov', phrase: 'in Nov', spoken: 'November 2026', hasEntries: true }),
-    { text: '₱5,120.00 vs Nov', spoken: 'Up ₱5,120.00 compared with November 2026', direction: 'up' });
-  assert.deepEqual(changeText({ delta: -1050, label: 'Nov 1–4', phrase: 'in Nov 1–4', spoken: 'November 1 to 4', hasEntries: true }),
-    { text: '₱1,050.00 vs Nov 1–4', spoken: 'Down ₱1,050.00 compared with November 1 to 4', direction: 'down' });
-  assert.deepEqual(changeText({ delta: 0.001, label: 'Nov', phrase: 'in Nov', spoken: 'November 2026', hasEntries: true }),
-    { text: 'Same as Nov', spoken: 'Same as November 2026', direction: null });
-  assert.deepEqual(changeText({ delta: 300, label: 'yesterday', phrase: 'yesterday', spoken: 'yesterday', hasEntries: false }),
-    { text: 'No entries yesterday', spoken: 'No entries yesterday', direction: null });
+test('the change line follows the sentence, even with an entry dated ahead', () => {
+  // ₱1,050 dated 20 December counts in December's sentence, but the
+  // comparison stops at today, when the month still stood at a loss.
+  const ahead = {
+    sales: [{ ...sales[2], date: '2026-12-20' }],
+    expenses: [{ ...expenses[1], date: '2026-12-02' }, { ...expenses[1], id: 'e3', date: '2026-11-02', price: 500 }],
+    harvests: [],
+  };
+  const { made } = resultSentence(periodSummary(ahead, 'monthly', '2026-12').net, 'this month');
+  assert.equal(made, true);
+  assert.equal(changeText(changeFor(ahead, 'monthly', '2026-12', '2026-12-04'), made).text, '₱200.00 more than at this point last month');
 });
 
 test('unpaid is all-time; all-time profit leaves utang out', () => {
   assert.deepEqual(unpaidSummary(sales), { total: 450, count: 1 });
   assert.equal(allTimeProfit(sales, expenses), -50);
-});
-
-// Ruling: the year is added only when the compared stretch starts in a
-// different calendar year from the selected period's start.
-test('comparison labels add the year only across a year boundary', () => {
-  const w = comparisonRange('weekly', '2027-W01', '2027-01-20');
-  assert.deepEqual([w.from, w.label, w.phrase, w.spoken], ['2026-12-28', 'week of Dec 28, 2026', 'in the week of Dec 28, 2026', 'the week of December 28, 2026']);
-  assert.equal(comparisonRange('weekly', '2026-W02', '2026-12-04').label, 'week of Dec 29, 2025');
-  assert.equal(comparisonRange('weekly', '2026-W01', '2026-12-04').label, 'week of Dec 22');
-  assert.equal(comparisonRange('daily', '2027-01-01', '2027-01-20').label, 'Thu, Dec 31, 2026');
-  assert.equal(comparisonRange('monthly', '2026-01', '2026-01-10').label, 'Dec 1–10, 2025');
-});
-
-test('changeText reads a same-as and a no-entries stretch with the right preposition', () => {
-  assert.deepEqual(changeText({ delta: 0, label: 'last week', phrase: 'last week', spoken: 'last week', hasEntries: true }),
-    { text: 'Same as last week', spoken: 'Same as last week', direction: null });
-  assert.deepEqual(changeText({ delta: 1, label: 'Oct', phrase: 'in Oct', spoken: 'October 2026', hasEntries: false }),
-    { text: 'No entries in Oct', spoken: 'No entries in October 2026', direction: null });
 });

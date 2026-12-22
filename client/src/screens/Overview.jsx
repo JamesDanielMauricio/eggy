@@ -4,6 +4,7 @@ import { BalanceCard } from '../components/BalanceCard';
 import { BreakdownList } from '../components/BreakdownList';
 import { COMPACT_BAR_HEIGHT, LargeTitle } from '../components/LargeTitle';
 import { InsetList, ListRow } from '../components/ListGroup';
+import { PeriodStepper } from '../components/PeriodStepper';
 import { ProfitChart } from '../components/ProfitChart';
 import { QuickActions } from '../components/QuickActions';
 import { Segmented } from '../components/Segmented';
@@ -13,10 +14,10 @@ import { EGG_SIZES, expenseTotal, isPaid } from '../lib/catalog';
 import { formatCount, formatCurrency, formatEggs, formatTrays } from '../lib/format';
 import { periodName, periodPhrase } from '../lib/labels';
 import { getPeriodDefaultValue, periodValueOf, stepPeriod } from '../lib/periods';
-import { harvestTotals, metricFigure } from '../lib/metrics';
+import { harvestTotals } from '../lib/metrics';
 import { breakdown } from '../lib/rows';
 import { firstPeriodValue, nextWindowEnd, periodSeries, windowCount } from '../lib/series';
-import { allTimeProfit, changeFor, changeText, periodEntries, periodSummary, unpaidSummary } from '../lib/summary';
+import { allTimeProfit, changeFor, changeText, periodEntries, periodSummary, resultSentence, unpaidSummary } from '../lib/summary';
 import { useMediaQuery } from '../lib/useMediaQuery';
 
 const PERIODS = [
@@ -27,14 +28,17 @@ const PERIODS = [
 ];
 
 // The Overview's layout, written once and shared with AppShell (the page
-// width) and the loading skeleton (all three), so the grey blocks sit
+// width) and the loading skeleton (all of it), so the grey blocks sit
 // exactly where the real ones will arrive. One column on phones; from
 // 1100px (68.75rem: AppShell says why it's rem) the page widens to 1040px
 // and splits in two, with the money and the chart on the left and the
 // period's detail on the right.
 export const OVERVIEW_WIDE_WIDTH = 'min-[68.75rem]:max-w-[1040px]';
-export const OVERVIEW_GRID = 'mt-6 grid gap-6 min-[68.75rem]:grid-cols-2';
+export const OVERVIEW_GRID = 'mt-3 grid gap-6 min-[68.75rem]:mt-6 min-[68.75rem]:grid-cols-2';
 export const OVERVIEW_COLUMN = 'flex min-w-0 flex-col gap-6';
+// The period switch, the stepper and the result, closer together than the
+// blocks around them because they're read as one.
+export const OVERVIEW_RESULT = 'flex flex-col gap-3';
 
 // From the same 1100px the period control moves up into the title row,
 // between the title and the account button; on phones and in the 640px
@@ -52,7 +56,7 @@ export const OVERVIEW_COLUMN = 'flex min-w-0 flex-col gap-6';
 export const OVERVIEW_WIDE_QUERY = '(min-width: 68.75rem)';
 export const OVERVIEW_TITLE_PERIOD = 'flex-[0_1_24rem]';
 
-// On wide screens the left column (the card, the quick actions and the
+// On wide screens the left column (the result, the quick actions and the
 // chart) stays in view while the longer right column scrolls past it. It's
 // sticky: it scrolls with the page until it reaches the place where it
 // holds, then stays there. A column that fits on the screen holds 1rem
@@ -106,9 +110,9 @@ function useColumnHeight(ref) {
   }, [ref]);
 }
 
-// The first tab: the title, the period control that scopes everything under
-// it, the balance card, the quick actions, the profit chart, the period's
-// details and its two breakdowns. On wide screens (1100px and up) the period
+// The first tab: the title, the period switch and stepper that scope
+// everything under them, the result, the quick actions, the profit chart, the
+// period's details and its two breakdowns. On wide screens (1100px and up) the period
 // control moves up beside the title, and the rest splits into two columns,
 // the left one staying in view while the right one scrolls. `onOpenEntry`,
 // `onShowUnpaid` and `onShowActivity` are the shell's: opening an entry's
@@ -118,9 +122,8 @@ export function Overview({ ledger, today, state, onStateChange, onAdd, onOpenEnt
   const leftColumn = useRef(null);
   useColumnHeight(leftColumn);
   const wide = useMediaQuery(OVERVIEW_WIDE_QUERY);
-  const { granularity, selected, windowEnd, view, metric } = state;
+  const { granularity, selected, windowEnd, view } = state;
   const summary = periodSummary(ledger, granularity, selected);
-  const change = changeText(changeFor(ledger, granularity, selected, today));
   const emptyLedger = ledger.sales.length + ledger.expenses.length + ledger.harvests.length === 0;
   const unpaid = unpaidSummary(ledger.sales);
   const latest = activityEntries(ledger).slice(0, 3);
@@ -147,28 +150,30 @@ export function Overview({ ledger, today, state, onStateChange, onAdd, onOpenEnt
     onStateChange({ ...state, selected: value, windowEnd: nextWindowEnd(granularity, windowEnd, value, firstValue, current) });
   }
 
+  // One step either way, for the stepper's arrows and the chart's arrow keys.
+  const canPrev = !emptyLedger && selected > firstValue;
+  const canNext = selected < current;
+  const selectPrev = () => select(stepPeriod(granularity, selected, -1));
+  const selectNext = () => select(stepPeriod(granularity, selected, 1));
+
   const entries = periodEntries(ledger, granularity, selected);
   const phrase = periodPhrase(granularity, selected, today);
+  const harvest = harvestTotals(entries.harvests);
+  const sentence = resultSentence(summary.net, phrase);
+  const change = changeText(changeFor(ledger, granularity, selected, today), sentence.made);
   // Only categories with something in them get a row. Sizes keep their
-  // natural order (smallest first); costs go largest first.
+  // natural order (smallest first); expenses go largest first, so the first
+  // row is where most of the money went.
   const sizeRows = breakdown(entries.sales.filter(isPaid), (sale) => sale.eggSize, (sale) => sale.quantity, EGG_SIZES)
     .filter((row) => row.value > 0)
     .map((row) => ({ name: row.name, valueText: formatEggs(row.value), share: row.share }));
-  const costBreakdown = breakdown(entries.expenses, (expense) => expense.item, expenseTotal).filter((row) => row.value > 0);
-  const costRows = costBreakdown.map((row) => ({ name: row.name, valueText: formatCurrency(row.value), share: row.share, item: row.name }));
-  // What the chosen tab over the big number shows. Costs come largest
-  // first, so the first row is where most of the money went.
-  const figure = metricFigure(metric, {
-    summary,
-    harvest: harvestTotals(entries.harvests),
-    topCost: costBreakdown[0] ? { name: costBreakdown[0].name, value: costBreakdown[0].value } : null,
-    phrase,
-  });
-
+  const costRows = breakdown(entries.expenses, (expense) => expense.item, expenseTotal)
+    .filter((row) => row.value > 0)
+    .map((row) => ({ name: row.name, valueText: formatCurrency(row.value), share: row.share, item: row.name }));
   // One period control, rendered in one place or the other (see
   // OVERVIEW_WIDE_QUERY): in the title row on wide screens, and on narrower
-  // ones as a row of chips under the big number it scopes.
-  const periodControl = <Segmented name="granularity" label="Period" size="sm" variant="chips" options={PERIODS} value={granularity} onChange={changeGranularity} />;
+  // ones under the title, above everything it scopes.
+  const periodControl = <Segmented name="granularity" label="Period" options={PERIODS} value={granularity} onChange={changeGranularity} />;
 
   return (
     <>
@@ -180,16 +185,17 @@ export function Overview({ ledger, today, state, onStateChange, onAdd, onOpenEnt
       />
       <div className={OVERVIEW_GRID}>
         <div ref={leftColumn} className={`overview-left ${OVERVIEW_COLUMN} ${STICKY_COLUMN}`} style={{ top: STICKY_TOP }} onFocus={finishFocusScroll}>
-          <div className="flex flex-col gap-4">
-            <BalanceCard
-              metric={metric}
-              onMetricChange={(next) => onStateChange({ ...state, metric: next })}
-              periodName={periodName(granularity, selected, today)}
-              figure={figure}
-              change={change}
-              emptyLedger={emptyLedger}
-            />
+          <div className={OVERVIEW_RESULT}>
             {!wide && periodControl}
+            <PeriodStepper
+              granularity={granularity}
+              name={periodName(granularity, selected, today)}
+              canPrev={canPrev}
+              canNext={canNext}
+              onPrev={selectPrev}
+              onNext={selectNext}
+            />
+            <BalanceCard sentence={sentence} change={change} emptyLedger={emptyLedger} paidSales={summary.revenue} expenses={summary.costs} />
           </div>
           <QuickActions unpaidCount={unpaid.count} onAdd={onAdd} onUnpaid={onShowUnpaid} onShowActivity={onShowActivity} />
           <ProfitChart
@@ -197,10 +203,10 @@ export function Overview({ ledger, today, state, onStateChange, onAdd, onOpenEnt
             series={series}
             selected={selected}
             onSelect={select}
-            canPrev={!emptyLedger && selected > firstValue}
-            canNext={selected < current}
-            onPrev={() => select(stepPeriod(granularity, selected, -1))}
-            onNext={() => select(stepPeriod(granularity, selected, 1))}
+            canPrev={canPrev}
+            canNext={canNext}
+            onPrev={selectPrev}
+            onNext={selectNext}
             onFirst={() => select(firstValue)}
             onLast={() => select(current)}
             view={view}
@@ -213,13 +219,14 @@ export function Overview({ ledger, today, state, onStateChange, onAdd, onOpenEnt
             <h2 className="text-title3">Details</h2>
             <div className="mt-2">
               <InsetList>
-                <ListRow label="Eggs sold" value={summary.eggsSold ? formatEggs(summary.eggsSold) : null} sub={formatTrays(summary.eggsSold)} />
-                <ListRow label="Average price per egg" value={summary.avgPricePerEgg === null ? null : formatCurrency(summary.avgPricePerEgg)} />
+                <ListRow label="Eggs harvested" value={harvest.count ? formatEggs(harvest.harvested) : null} sub={`${formatCount(harvest.rejected)} rejected`} />
                 <ListRow
                   label="Average harvest"
                   value={summary.avgHarvest === null ? null : formatEggs(summary.avgHarvest)}
                   sub={`${formatCount(summary.avgRejected)} rejected`}
                 />
+                <ListRow label="Eggs sold" value={summary.eggsSold ? formatEggs(summary.eggsSold) : null} sub={formatTrays(summary.eggsSold)} />
+                <ListRow label="Average price per egg" value={summary.avgPricePerEgg === null ? null : formatCurrency(summary.avgPricePerEgg)} />
                 {/* All-time, not this period's: utang is owed until it's
                     paid. Orange, the colour unpaid amounts wear everywhere.
                     Always a button (so always a function, even before the
@@ -234,8 +241,8 @@ export function Overview({ ledger, today, state, onStateChange, onAdd, onOpenEnt
               </InsetList>
             </div>
           </section>
-          <BreakdownList title="Sales by size" rows={sizeRows} tone="profit" emptyText={`No sales ${phrase}`} />
-          <BreakdownList title="Costs by category" rows={costRows} tone="costs" emptyText={`No costs ${phrase}`} />
+          <BreakdownList title="Sales by size" rows={sizeRows} tone="profit" emptyText={`No paid sales ${phrase}`} />
+          <BreakdownList title="Expenses by type" rows={costRows} tone="costs" emptyText={`No expenses ${phrase}`} />
           {/* The newest three entries, whatever the period: it's the quick
               way back to what was just recorded. With none, one line. */}
           <section className="latest">
