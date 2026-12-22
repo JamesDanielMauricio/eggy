@@ -58,9 +58,9 @@ const commands = {
     await page.type('input[autocomplete="username"]', user);
     await page.type('input[autocomplete="current-password"]', pass);
     await page.click('button[type="submit"]');
-    // Only the loaded app has the tab bar: the loading skeleton draws its
-    // stand-in as a plain div, so this waits for real data.
-    await page.waitFor('nav[aria-label="Tabs"]');
+    // The board is only there once the ledger has loaded; until then there's
+    // the skeleton.
+    await page.waitFor('[data-board]');
     await page.mouseAway();
   },
   'login-cookie': async () => page.setLoginCookie(),
@@ -75,7 +75,7 @@ const commands = {
     const [n, text] = splitFirst(more);
     await page.type(selector, text, Number(n));
   },
-  // Escape, Enter, Tab, ArrowLeft, ArrowRight, Home or End.
+  // Escape, Enter, Tab, Home, End or an arrow (ArrowDown).
   press: async (rest) => page.press(rest),
   // The phone's Back button, then a moment for the app to react.
   back: async () => { await page.evaluate('history.back()'); await page.sleep(300); },

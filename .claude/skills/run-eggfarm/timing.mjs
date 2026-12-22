@@ -1,4 +1,4 @@
-// How long a signed-in user waits for Home, on a throttled
+// How long a signed-in user waits for the board, on a throttled
 // phone-like profile: 4x CPU slowdown, "slow 4G" network, and extra latency
 // on every API call (default 250ms ≈ the Philippines → US server hop).
 // Reports the median of several runs, for a first visit (nothing cached) and
@@ -16,14 +16,14 @@ const flag = (name, fallback) => { const i = argv.indexOf(`--${name}`); return i
 const runs = Number(flag('runs', 3));
 const dist = flag('dist', DEFAULT_DIST);
 
-// Records (from navigation start) when the hero amount appears — it only
-// renders once data has arrived — and when the profit chart is drawn.
+// Records (from navigation start) when the result appears, which is only once
+// data has arrived, and when the first card does.
 const OBSERVER = `
   window.__marks = {};
   new MutationObserver(() => {
     const m = window.__marks;
-    if (!m.figures && document.querySelector('.hero-amount')) m.figures = performance.now();
-    if (!m.chart && document.querySelector('svg.profit-chart')) m.chart = performance.now();
+    if (!m.figures && document.querySelector('.result-amount')) m.figures = performance.now();
+    if (!m.card && document.querySelector('[data-card]')) m.card = performance.now();
   }).observe(document, { childList: true, subtree: true });
 `;
 
@@ -35,10 +35,10 @@ async function visit(page) {
   const start = Date.now();
   while (Date.now() - start < 40000) {
     const marks = await page.evaluate('window.__marks || {}').catch(() => ({}));
-    if (marks.figures && marks.chart) return marks;
+    if (marks.figures && marks.card) return marks;
     await page.sleep(50);
   }
-  throw new Error('Home did not finish loading within 40s');
+  throw new Error('The board did not finish loading within 40s');
 }
 
 try {
@@ -69,6 +69,6 @@ try {
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 for (const kind of ['first', 'repeat']) {
   const figures = Math.round(median(results[kind].map((m) => m.figures)));
-  const chart = Math.round(median(results[kind].map((m) => m.chart)));
-  console.log(`${kind === 'first' ? 'first visit ' : 'repeat visit'} → hero amount ${figures}ms, chart ${chart}ms (median of ${runs})`);
+  const card = Math.round(median(results[kind].map((m) => m.card)));
+  console.log(`${kind === 'first' ? 'first visit ' : 'repeat visit'} → result ${figures}ms, first card ${card}ms (median of ${runs})`);
 }

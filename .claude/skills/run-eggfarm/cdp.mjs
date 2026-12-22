@@ -36,6 +36,9 @@ const KEYS = {
   Tab: { code: 'Tab', keyCode: 9 },
   ArrowLeft: { code: 'ArrowLeft', keyCode: 37 },
   ArrowRight: { code: 'ArrowRight', keyCode: 39 },
+  ArrowUp: { code: 'ArrowUp', keyCode: 38 },
+  ArrowDown: { code: 'ArrowDown', keyCode: 40 },
+  ' ': { code: 'Space', keyCode: 32, text: ' ' },
   Home: { code: 'Home', keyCode: 36 },
   End: { code: 'End', keyCode: 35 },
 };
@@ -274,17 +277,15 @@ export async function launch({ width = 390, height = 844, dpr = 2, mobile = true
     },
     // Moves the mouse onto the element's centre without pressing, the way a
     // desktop mouse rests on something. Hover styles and pointer handlers
-    // fire with pointerType "mouse", as they would for a real mouse (the
-    // chart's popover only opens for one). Waits for the target to settle
+    // fire with pointerType "mouse", as they would for a real mouse. Waits for the target to settle
     // first, like click.
     async hover(what, timeout = 5000) {
       const { x, y } = await settledCentre(what, timeout, 'hover');
       await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
     },
     // Presses the mouse at the element's centre, moves it by (dx, dy) in small
-    // steps and releases, the way a finger drags a sheet's grabber. The steps
-    // matter: motion starts a drag only after a few pixels of travel, and
-    // measures the release speed from the last moves.
+    // steps and releases. The steps matter: a card starts to move only after a
+    // few pixels of travel.
     async drag(what, dx, dy, steps = 10) {
       const { x, y } = await settledCentre(what, 5000, 'drag');
       await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
@@ -294,6 +295,32 @@ export async function launch({ width = 390, height = 844, dpr = 2, mobile = true
         await sleep(16);
       }
       await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x + dx, y: y + dy, button: 'left', buttons: 0, clickCount: 1 });
+    },
+    // Where the middle of something is, once it's still and nothing covers it.
+    centre: (what, timeout = 5000) => settledCentre(what, timeout, 'aim at'),
+    // One raw mouse event, for a drag that has to stop half way and be looked
+    // at: mouse('mousePressed', x, y), mouse('mouseMoved', …), mouse('mouseReleased', …).
+    async mouse(type, x, y) {
+      const down = type !== 'mouseReleased';
+      await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: down ? 1 : 0, clickCount: type === 'mouseMoved' ? 0 : 1 });
+    },
+    // One raw finger event, the same way: 'touchStart', 'touchMove' or
+    // 'touchEnd' (which takes no position). The browser treats these as a real
+    // finger: it scrolls, taps and long-presses by itself.
+    async touch(type, x, y) {
+      await send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    },
+    // A finger that lands on something, waits `hold` ms, moves by (dx, dy) in
+    // small steps and lifts. With no hold it's a swipe.
+    async finger(what, dx, dy, { hold = 0, steps = 12 } = {}) {
+      const { x, y } = await settledCentre(what, 5000, 'touch');
+      await this.touch('touchStart', x, y);
+      if (hold) await sleep(hold);
+      for (let i = 1; i <= steps; i++) {
+        await this.touch('touchMove', x + (dx * i) / steps, y + (dy * i) / steps);
+        await sleep(16);
+      }
+      await this.touch('touchEnd');
     },
     // A real key press, down then up, so the browser's own default actions
     // run: Escape fires an open dialog's cancel event, Tab moves focus.
@@ -317,12 +344,10 @@ export async function launch({ width = 390, height = 844, dpr = 2, mobile = true
       await send('Input.insertText', { text });
     },
     async scrollTo(y) { await evaluate(`window.scrollTo({ top: ${Number(y)}, behavior: 'instant' })`); },
-    // The virtual mouse stays where it last clicked. After signing in, that
-    // spot is over the chart, so screenshots catch an open tooltip unless the
-    // pointer is moved off first.
+    // The virtual mouse stays where it last clicked, so screenshots catch that
+    // control's hover colour unless the pointer is moved off first.
     async mouseAway() { await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 }); },
-    // Viewport only. Full-page capture resizes the page, which restarts the
-    // chart's grow-in animation and leaves the plot empty in the image.
+    // Viewport only, as the owner sees it: the lists scroll by themselves.
     async screenshot(file) {
       const { data } = await send('Page.captureScreenshot', { format: 'png' });
       fs.mkdirSync(path.dirname(file), { recursive: true });
