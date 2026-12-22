@@ -1,4 +1,4 @@
-// The Activity tab's data: one row per ledger entry, the filter chips and
+// The Records tab's data: one row per ledger entry, the filter chips and
 // search, the totals line above a filtered list, and day groups with a net.
 // No UI in here, so it can be tested with plain `node --test`.
 import { expenseTotal, isPaid } from './catalog.js';
@@ -10,14 +10,23 @@ export const FILTERS = ['all', 'sales', 'expenses', 'harvests', 'unpaid'];
 
 const withNote = (text, note) => (note ? `${text} · ${note}` : text);
 
+// What someone would say they bought. The stored names are a form's choices
+// ("Fly Trap", "Others"), and "Bought others" isn't something anyone says.
+const EXPENSE_TITLES = { 'Fly Trap': 'Bought fly traps', Others: 'Other expense' };
+
+// Each entry's title says what happened, so a row reads on its own. The
+// words people already search by don't all survive in it ("Others", "Fly
+// Trap", a size straight before its trays), so `keywords` keeps the line
+// they used to be in, only for the search to look through.
 function saleEntry(sale) {
   const pending = !isPaid(sale);
   const amount = saleTotal(sale);
+  const quantity = formatTrays(sale.quantity);
   return {
     key: `sale:${sale.id}`, kind: 'sale', id: sale.id, date: sale.date, createdAt: sale.createdAt,
-    title: sale.eggSize,
-    subtitle: withNote(formatTrays(sale.quantity), sale.description),
-    note: sale.description ?? null,
+    title: `Sold ${quantity} of ${sale.eggSize}`,
+    subtitle: sale.description || null, // no note, no second line
+    keywords: `${sale.eggSize} ${withNote(quantity, sale.description)}`,
     amount,
     // Utang has no sign: the money has not come in yet.
     amountText: pending ? formatCurrency(amount) : formatSigned(amount),
@@ -29,11 +38,12 @@ function saleEntry(sale) {
 
 function expenseEntry(expense) {
   const amount = expenseTotal(expense);
+  const subtitle = withNote(`${formatCount(expense.quantity)} × ${formatCurrency(expense.price)}`, expense.description);
   return {
     key: `expense:${expense.id}`, kind: 'expense', id: expense.id, date: expense.date, createdAt: expense.createdAt,
-    title: expense.item,
-    subtitle: withNote(`${formatCount(expense.quantity)} × ${formatCurrency(expense.price)}`, expense.description),
-    note: expense.description ?? null,
+    title: EXPENSE_TITLES[expense.item] ?? `Bought ${expense.item.toLowerCase()}`,
+    subtitle,
+    keywords: `${expense.item} ${subtitle}`,
     amount,
     amountText: formatCurrency(-amount),
     tone: 'label',
@@ -45,11 +55,12 @@ function expenseEntry(expense) {
 const goodEggs = (harvest) => harvest.harvested - harvest.rejected;
 
 function harvestEntry(harvest) {
+  const subtitle = `${formatCount(goodEggs(harvest))} good · ${formatCount(harvest.rejected)} rejected`;
   return {
     key: `harvest:${harvest.id}`, kind: 'harvest', id: harvest.id, date: harvest.date, createdAt: harvest.createdAt,
-    title: 'Harvest',
-    subtitle: `${formatCount(goodEggs(harvest))} good · ${formatCount(harvest.rejected)} rejected`,
-    note: null,
+    title: `Harvested ${formatEggs(harvest.harvested)}`,
+    subtitle,
+    keywords: `Harvest ${subtitle}`,
     amount: harvest.harvested,
     amountText: formatEggs(harvest.harvested),
     tone: 'secondary',
@@ -67,14 +78,14 @@ export function activityEntries({ sales, expenses, harvests }) {
   return [...sales.map(saleEntry), ...expenses.map(expenseEntry), ...harvests.map(harvestEntry)].sort(byNewest);
 }
 
-const KIND_OF_FILTER = { sales: 'sale', expenses: 'expense', harvests: 'harvest' };
+export const KIND_OF_FILTER = { sales: 'sale', expenses: 'expense', harvests: 'harvest' };
 
 export function filterActivity(entries, { filter, query }) {
   const needle = query.trim().toLowerCase();
   return entries.filter((entry) => {
     if (filter === 'unpaid' ? !entry.pending : KIND_OF_FILTER[filter] && entry.kind !== KIND_OF_FILTER[filter]) return false;
     if (!needle) return true;
-    return `${entry.title} ${entry.subtitle} ${entry.note ?? ''}`.toLowerCase().includes(needle);
+    return `${entry.title} ${entry.keywords}`.toLowerCase().includes(needle);
   });
 }
 

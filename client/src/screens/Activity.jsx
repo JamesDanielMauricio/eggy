@@ -1,11 +1,12 @@
-import { Search, X } from 'lucide-react';
+import { Plus, Search, X } from 'lucide-react';
 import { useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { ActivityRow } from '../components/ActivityRow';
 import { LargeTitle } from '../components/LargeTitle';
 import { ChoiceLabel } from '../components/Segmented';
 import { InsetList } from '../components/ListGroup';
-import { FILTERS, activityEntries, activityTotals, filterActivity, groupByDay } from '../lib/activity';
+import { RecordButtons } from '../components/RecordButtons';
+import { FILTERS, KIND_OF_FILTER, activityEntries, activityTotals, filterActivity, groupByDay } from '../lib/activity';
 import { formatSigned } from '../lib/format';
 import { unpaidSummary } from '../lib/summary';
 
@@ -13,22 +14,23 @@ const PAGE_SIZE = 30;
 
 const CHIP_LABELS = { all: 'All', sales: 'Sales', expenses: 'Expenses', harvests: 'Harvests', unpaid: 'Unpaid' };
 
-// What an empty list says when it isn't a search: nothing at all yet, or
-// nothing under the chosen filter.
+// What a filter with nothing under it says. All four of the others can only be
+// empty while something else has been recorded; an empty ledger has words of
+// its own (EmptyLedger, below).
 const EMPTY_TEXT = {
-  all: 'No entries yet. Tap + to record a sale.',
-  sales: 'No sales yet.',
-  expenses: 'No expenses yet.',
-  harvests: 'No harvests yet.',
+  sales: 'No sales yet. Record one and it shows up here.',
+  expenses: 'No expenses yet. Record one and it shows up here.',
+  harvests: 'No harvests yet. Record one and it shows up here.',
   unpaid: 'Nothing unpaid. Every sale is settled.',
 };
 
-// Every entry, newest first, in day groups, with a search field and filter
-// chips. The filter, the search text and how many rows are showing live in
-// AppShell (`state`), not here, because this screen is unmounted whenever the
-// owner visits the Overview, and they should find it as they left it.
-// `notice` is the shell's refresh/offline status, shown under the title.
-export function Activity({ ledger, today, state, onStateChange, onOpenEntry, notice }) {
+// The Records tab: every entry, newest first, in day groups, with a search
+// field and filter chips. The filter, the search text and how many rows are
+// showing live in AppShell (`state`), not here, because this screen is
+// unmounted whenever the owner visits Home, and they should find it as they
+// left it. `notice` is the shell's refresh/offline status, shown under the
+// title. `onRecord(kind)` opens the sheet for a new sale, expense or harvest.
+export function Activity({ ledger, today, state, onStateChange, onRecord, onOpenEntry, notice }) {
   const { filter, query, limit } = state;
   const searchRef = useRef(null);
   const hasQuery = query.trim() !== '';
@@ -66,13 +68,28 @@ export function Activity({ ledger, today, state, onStateChange, onOpenEntry, not
 
   return (
     <>
-      <LargeTitle title="Activity" below={notice} />
+      <LargeTitle
+        title="Records"
+        trailing={
+          // Opens on Sale, the thing recorded most; the sheet switches to the
+          // other two. So recording never needs a trip back to Home.
+          <button
+            type="button"
+            onClick={() => onRecord('sale')}
+            className="record-entry flex min-h-11 items-center gap-1.5 rounded-full bg-label pl-3 pr-4 text-[1rem] leading-[1.3125rem] font-black text-on-ink hover:opacity-90 active:opacity-80"
+          >
+            <Plus size={20} strokeWidth={2.5} aria-hidden="true" />
+            Record
+          </button>
+        }
+        below={notice}
+      />
       <div className="relative mt-4">
         <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-label-2" aria-hidden="true" />
         <input
           ref={searchRef}
           type="search"
-          aria-label="Search activity"
+          aria-label="Search records"
           placeholder="Search notes, sizes, items"
           value={query}
           onChange={(event) => changeQuery(event.target.value)}
@@ -134,11 +151,24 @@ export function Activity({ ledger, today, state, onStateChange, onOpenEntry, not
 
       {shown.length === 0 ? (
         <div className="empty-state mt-6 flex flex-col items-center gap-3 px-4 py-10 text-center">
-          <p className="text-body text-label-2">{hasQuery ? `No results for "${query.trim()}"` : EMPTY_TEXT[entries.length === 0 ? 'all' : filter]}</p>
-          {hasQuery && (
-            <button type="button" onClick={clearSearch} className="min-h-11 px-4 text-body text-tint">
-              Clear search
-            </button>
+          {hasQuery ? (
+            <>
+              <p className="text-body text-label-2">{`No results for "${query.trim()}"`}</p>
+              <button type="button" onClick={clearSearch} className="min-h-11 px-4 text-body text-tint">
+                Clear search
+              </button>
+            </>
+          ) : entries.length === 0 ? (
+            <EmptyLedger onRecord={onRecord} />
+          ) : (
+            <>
+              <p className="text-body text-label-2">{EMPTY_TEXT[filter]}</p>
+              {KIND_OF_FILTER[filter] && (
+                <div className="mt-1 w-full max-w-sm">
+                  <RecordButtons kinds={[KIND_OF_FILTER[filter]]} onRecord={onRecord} />
+                </div>
+              )}
+            </>
           )}
         </div>
       ) : (
@@ -147,9 +177,11 @@ export function Activity({ ledger, today, state, onStateChange, onOpenEntry, not
             <section key={group.date} className="day-group mt-6">
               {/* The day's net never splits between its sign and the
                   amount; with large text it wraps under the date instead. */}
-              <h2 className="day-header flex flex-wrap items-baseline justify-between gap-x-3 px-4 pb-1.5 text-footnote uppercase text-label-2">
+              <h2 className="day-header flex flex-wrap items-baseline justify-between gap-x-3 px-1 pb-1.5 text-record font-black">
                 <span>{group.label}</span>
-                {showNets && group.net !== null && <span className="day-net ml-auto whitespace-nowrap tabular-nums normal-case">{formatSigned(group.net)}</span>}
+                {showNets && group.net !== null && (
+                  <span className={`day-net ml-auto whitespace-nowrap text-subhead font-extrabold tabular-nums ${group.net > 0 ? 'text-positive' : ''}`}>{formatSigned(group.net)}</span>
+                )}
               </h2>
               <InsetList>
                 {group.entries.map((entry) => (
@@ -169,6 +201,20 @@ export function Activity({ ledger, today, state, onStateChange, onOpenEntry, not
           )}
         </div>
       )}
+    </>
+  );
+}
+
+// Records before anything has been recorded: what will show up here, and the
+// same three buttons as Home to start with.
+function EmptyLedger({ onRecord }) {
+  return (
+    <>
+      <h2 className="text-title3">No records yet.</h2>
+      <p className="max-w-xs text-body text-pretty text-label-2">Sales, expenses and harvests you record show up here, newest first.</p>
+      <div className="mt-2 w-full max-w-sm">
+        <RecordButtons onRecord={onRecord} />
+      </div>
     </>
   );
 }

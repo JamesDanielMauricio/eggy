@@ -38,7 +38,7 @@ For hot reload instead, see "Iterating with hot reload".
 ## Run (agent path)
 
 **Full regression check** — signs in, then walks the shell, the Overview and
-its chart, adds a sale, an expense and a harvest, uses the Activity feed and
+its chart, adds a sale, an expense and a harvest, uses the Records screen and
 the entry details sheet, and signs out. Exit 0 and "all checks passed" on
 success, with screenshots of each screen:
 
@@ -65,7 +65,7 @@ nav /
 login
 sleep 1200
 screenshot overview
-click text=Activity
+click text=Records
 wait-for .activity-row
 eval document.querySelectorAll('.activity-row').length
 screenshot activity
@@ -83,7 +83,7 @@ them** — a passing run can still render wrong.
 | `login [user pass]` | fill the sign-in form (default `demo demo`), wait for the Overview, move the mouse away |
 | `login-cookie` | set the session cookie instead (then `nav /` lands signed in) |
 | `wait-for <css>` / `wait-for text=<text>` | wait up to 15s; text match is case-insensitive |
-| `click <css>` / `click text=<label>` / `click text^=<prefix>` | click by selector, exact visible text or aria-label (`text=Activity` = tab), or prefix (`text^=Unpaid` for "Unpaid (3)") |
+| `click <css>` / `click text=<label>` / `click text^=<prefix>` | click by selector, exact visible text or aria-label (`text=Records` = tab), or prefix (`text^=Unpaid` for "Unpaid (3)") |
 | `type <css> <text>` / `type-nth <css> <n> <text>` | replace a field's value (React-safe) |
 | `hover <css>` / `hover text=<label>` | rest the mouse on an element without clicking (a desktop hover) |
 | `press <key>` | send a key to the page: `Escape`, `Enter`, `Tab`, `ArrowLeft`, `ArrowRight`, `Home` or `End` |
@@ -193,7 +193,7 @@ npm test --prefix server    # runs tsc first; the DB module is mocked
   over the chart, so screenshots show an open tooltip. `login` moves it away.
 - **Edge lists hidden internal pages (a sync dialog) as `page` targets** — the
   driver opens its own tab rather than taking the first one.
-- **Sample data ends yesterday on purpose**: Activity sorts by entry time
+- **Sample data ends yesterday on purpose**: Records sorts by entry time
   (`createdAt`), so a sample row stamped later than "now" would sit above an
   entry you just added.
 - **Segmented controls (egg size, period, filters) are radios with opacity 0

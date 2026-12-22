@@ -13,9 +13,11 @@ import { DetailsSheet } from '../sheets/DetailsSheet';
 import { Activity } from './Activity';
 import { OVERVIEW_WIDE_WIDTH, Overview } from './Overview';
 
-// The tab lives in the address: #activity is Activity, anything else is
-// the Overview. So a reload stays on the same tab, and the phone's Back
-// button can move between them.
+// The tab lives in the address: #activity is Records, anything else is Home.
+// So a reload stays on the same tab, and the phone's Back button can move
+// between them. The address (and the code) kept the screen's old name when
+// it became Records: Back depends on that address, in history entries phones
+// already hold too, and nobody sees it in the installed app.
 const tabFromHash = () => (window.location.hash === '#activity' ? 'activity' : 'overview');
 
 // The signed-in app: the ledger, the two tabs, the sheets over them, and
@@ -53,7 +55,7 @@ export function AppShell({ username, onLogout, initialLedger }) {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [tab]);
 
-  // Going to Activity adds a history entry, so Back returns to the Overview.
+  // Going to Records adds a history entry, so Back returns to Home.
   // The tab bar calls this with nothing, so the tab shows the filter and search
   // as the owner left them. The shortcuts (Unpaid, See all) pass the filter
   // and search they want, which start a fresh list at its first page.
@@ -66,14 +68,14 @@ export function AppShell({ username, onLogout, initialLedger }) {
     setTab('activity');
   }
 
-  // Coming back to the Overview steps back over that entry instead of adding
-  // a new one. Adding one would leave Overview → Activity → Overview in the
+  // Coming back to Home steps back over that entry instead of adding a new
+  // one. Adding one would leave Home → Records → Home in the
   // history, and Back would then reopen the tab the owner had just left. If
   // the app was opened straight on #activity there's no entry to step back
   // over (Back would leave the app), so the address is rewritten in place.
   //
-  // The step back is appHistory's, so a sheet opened before it lands (+
-  // tapped straight after this tab) waits for it instead of losing its entry
+  // The step back is appHistory's, so a sheet opened before it lands (a
+  // Record button tapped straight after this tab) waits for it instead of losing its entry
   // and taking the step for a Back press. The choice is made when appHistory
   // runs it: while a step is on its way, history.state still describes the
   // entry being left.
@@ -145,8 +147,8 @@ export function AppShell({ username, onLogout, initialLedger }) {
     notice = <UpdatingPill />;
   }
 
-  // A centred 640px column from 768px up. From 1100px the Overview widens to
-  // 1040px for its two columns; Activity stays narrow, because a list reads
+  // A centred 640px column from 768px up. From 1100px Home widens to
+  // 1040px for its two columns; Records stays narrow, because a list reads
   // best that way. The 1100px is written as 68.75rem (the same width at the
   // default text size) because Tailwind can only order breakpoints that use
   // one unit: a px one came out before md's 48rem, and md's cap won. The wide
@@ -176,17 +178,13 @@ export function AppShell({ username, onLogout, initialLedger }) {
             today={today}
             state={activity}
             onStateChange={setActivity}
+            onRecord={(kind) => setSheet({ type: 'add', kind })}
             onOpenEntry={(key) => setSheet({ type: 'details', key })}
             notice={notice}
           />
         )}
       </main>
-      <TabBar
-        tab={tab}
-        onOverview={showOverview}
-        onActivity={() => showActivity()}
-        onAdd={() => setSheet({ type: 'add', kind: 'sale' })}
-      />
+      <TabBar tab={tab} onOverview={showOverview} onActivity={() => showActivity()} />
       <AddSheet
         open={sheet?.type === 'add'}
         initialKind={sheet?.kind}

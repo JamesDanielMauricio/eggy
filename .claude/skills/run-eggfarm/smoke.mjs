@@ -339,28 +339,28 @@ const sections = {
     // styles switch it off on <html>, and every element inherits that; this
     // pins it, as nothing in index.css says so.
     const tapFlash = await page.evaluate(`(() => {
-      const picks = ['button[aria-label="Account"]', 'label:has(input[name="granularity"])', 'button.record-button', ${JSON.stringify(`${TABS} a`)}, 'button[aria-label="Add entry"]'];
+      const picks = ['button[aria-label="Account"]', 'label:has(input[name="granularity"])', 'button.record-button', ${JSON.stringify(`${TABS} a`)}];
       return picks.map((selector) => { const el = document.querySelector(selector); return el ? getComputedStyle(el).webkitTapHighlightColor : 'missing: ' + selector; });
     })()`);
-    check('tapping draws no grey flash: the tap highlight is transparent on buttons, segments, tabs and the +', tapFlash.every((colour) => colour === 'rgba(0, 0, 0, 0)'), [...new Set(tapFlash)].join(' | '));
+    check('tapping draws no grey flash: the tap highlight is transparent on buttons, segments and tabs', tapFlash.every((colour) => colour === 'rgba(0, 0, 0, 0)'), [...new Set(tapFlash)].join(' | '));
     check('the title reads Home', (await text('h1')) === 'Home', await text('h1'));
 
     await page.click(`${TABS} a[href="#activity"]`);
-    await until(heading('Activity'));
-    check('the Activity tab opens #activity', (await page.evaluate('location.hash')) === '#activity');
-    check('the title reads Activity', (await text('h1')) === 'Activity', await text('h1'));
-    check('Activity is the current tab', (await text(current)) === 'Activity', await text(current));
+    await until(heading('Records'));
+    check('the Records tab opens #activity', (await page.evaluate('location.hash')) === '#activity');
+    check('the title reads Records', (await text('h1')) === 'Records', await text('h1'));
+    check('Records is the current tab', (await text(current)) === 'Records', await text(current));
     await shot('03-activity');
 
     await back();
     await until(heading('Home'));
-    check('Back from Activity returns to Home', (await page.evaluate('location.hash')) === '' && (await text('h1')) === 'Home', `hash "${await page.evaluate('location.hash')}", title ${await text('h1')}`);
+    check('Back from Records returns to Home', (await page.evaluate('location.hash')) === '' && (await text('h1')) === 'Home', `hash "${await page.evaluate('location.hash')}", title ${await text('h1')}`);
 
     await page.click(`${TABS} a[href="#activity"]`);
-    await until(heading('Activity'));
+    await until(heading('Records'));
     await page.click(`${TABS} a[href="/"]`);
     await until(heading('Home'));
-    check('Home tab returns from Activity', (await page.evaluate('location.hash')) === '' && (await text('h1')) === 'Home', `hash "${await page.evaluate('location.hash')}", title ${await text('h1')}`);
+    check('Home tab returns from Records', (await page.evaluate('location.hash')) === '' && (await text('h1')) === 'Home', `hash "${await page.evaluate('location.hash')}", title ${await text('h1')}`);
 
     await openAccountSheet();
     check('the Account button opens the account sheet', norm(await page.evaluate(`document.querySelector(${JSON.stringify(SHEET)})?.textContent`)).includes('Signed in as demo'));
@@ -431,7 +431,7 @@ const sections = {
     // - The same sheet opened again the instant it finished closing. The
     //   browser announces a close (the close event) a moment after it, and
     //   the sheet took that late announcement for a close of the new opening.
-    // - + tapped while Home tab's step back off Activity was still on
+    // - Record tapped while Home tab's step back off Records was still on
     //   its way. The new sheet took that step's popstate for the owner's Back.
     // Each time the new sheet must stay open, one Back must close it, and the
     // history behind it must be just as it was: nothing dead or doubled.
@@ -439,20 +439,20 @@ const sections = {
     const where = () => page.evaluate(`JSON.stringify({ hash: location.hash, state: history.state, title: document.querySelector('h1')?.textContent })`);
     await page.send('Emulation.setCPUThrottlingRate', { rate: 6 });
     try {
-      // The same sheet, over Activity: + taps again the moment the dialog
+      // The same sheet, over Records: Record taps again the moment the dialog
       // closes, before the browser has announced that close.
       const overviewIndex = await historyIndex();
       await page.click(`${TABS} a[href="#activity"]`);
-      await until(heading('Activity'), 5000);
-      await page.click('button[aria-label="Add entry"]');
-      await sheetReady('New sale', 'the + button');
+      await until(heading('Records'), 5000);
+      await page.click('button.record-entry');
+      await sheetReady('New sale', 'the Record button');
       await page.evaluate(`(() => {
         window.__reopened = false;
         const dialog = document.querySelector(${JSON.stringify(SHEET)});
         const watch = new MutationObserver(() => {
           if (dialog.open) return;
           watch.disconnect();
-          document.querySelector('button[aria-label="Add entry"]').click();
+          document.querySelector('button.record-entry').click();
           window.__reopened = true;
         });
         watch.observe(dialog, { attributes: true, attributeFilter: ['open'] });
@@ -467,7 +467,7 @@ const sections = {
       if (reopened && (await page.evaluate('history.state?.sheet === true'))) {
         await back();
         const closed = await until(noDialogOpen, 5000);
-        check('one Back closes it, still on Activity', closed && (await page.evaluate('location.hash')) === '#activity' && (await historyIndex()) === overviewIndex + 1, await where());
+        check('one Back closes it, still on Records', closed && (await page.evaluate('location.hash')) === '#activity' && (await historyIndex()) === overviewIndex + 1, await where());
         await back();
         await until(heading('Home'), 5000);
         check('the next Back returns to Home', (await page.evaluate('location.hash')) === '' && (await historyIndex()) === overviewIndex, await where());
@@ -478,24 +478,24 @@ const sections = {
       }
       await until(noDialogOpen, 5000);
 
-      // From Activity, Home tab and + in the same instant, like two
+      // From Records, Home tab and Record in the same instant, like two
       // quick taps landing before the screen has redrawn.
       await page.click(`${TABS} a[href="#activity"]`);
-      await until(heading('Activity'), 5000);
+      await until(heading('Records'), 5000);
       await page.evaluate(`(() => {
         document.querySelector(${JSON.stringify(`${TABS} a[href="/"]`)}).click();
-        document.querySelector('button[aria-label="Add entry"]').click();
+        document.querySelector('button.record-entry').click();
       })()`);
       await page.sleep(1500);
       const opened = await page.evaluate(SHEET_TITLE);
-      check('+ tapped just after Home tab opens New sale, and it stays open', opened === 'New sale', `open sheet: ${JSON.stringify(opened)}, ${await where()}`);
+      check('Record tapped just after Home tab opens New sale, and it stays open', opened === 'New sale', `open sheet: ${JSON.stringify(opened)}, ${await where()}`);
       if (opened && (await page.evaluate('history.state?.sheet === true'))) {
         await back();
         const closed = await until(noDialogOpen, 5000);
         await until(heading('Home'), 5000);
-        // The entry Activity was opened from, so a second Back would leave
-        // the app just as it would have before Activity was opened.
-        check('one Back closes it, on Home, at the entry Activity was opened from', closed && (await page.evaluate('location.hash')) === '' && (await historyIndex()) === overviewIndex, await where());
+        // The entry Records was opened from, so a second Back would leave
+        // the app just as it would have before Records was opened.
+        check('one Back closes it, on Home, at the entry Records was opened from', closed && (await page.evaluate('location.hash')) === '' && (await historyIndex()) === overviewIndex, await where());
       } else if (opened) check('that sheet has its own history entry', false, await where());
       if ((await page.evaluate('location.hash')) === '#activity') {
         await page.click(`${TABS} a[href="/"]`);
@@ -513,33 +513,35 @@ const sections = {
     check('the toast region is ready', await exists('[role="status"]'));
 
     // The bottom bar: flat and full width on the screen's bottom edge, in
-    // the page colour, with the mint + rising above it. A zero-height marker
-    // (.scroll-edge-fade) sits at the top of the +: the line page content
-    // and keyboard focus stop above. It never takes a tap.
+    // the page colour, with two links and nothing else. A zero-height marker
+    // (.scroll-edge-fade) sits on its top edge, where the bar covers the
+    // page. It never takes a tap.
     const barShape = await page.evaluate(`(() => {
       const nav = document.querySelector(${JSON.stringify(TABS)});
-      const plus = document.querySelector('button[aria-label="Add entry"]');
       const marker = document.querySelector('.scroll-edge-fade');
-      if (!nav || !plus || !marker) return null;
+      if (!nav || !marker) return null;
       const n = nav.getBoundingClientRect();
-      const p = plus.getBoundingClientRect();
       const m = marker.getBoundingClientRect();
+      const links = [...nav.querySelectorAll('a')];
       return {
         bottom: Math.round(innerHeight - n.bottom),
         fullWidth: Math.round(n.width) === document.documentElement.clientWidth,
         ground: getComputedStyle(nav).backgroundColor === getComputedStyle(document.body).backgroundColor,
-        plusRises: p.top < n.top - 1,
-        plusFill: getComputedStyle(plus).backgroundColor,
-        markerAtPlus: Math.abs(m.top - p.top) <= 1,
+        links: links.map((link) => link.textContent.trim()).join(' '),
+        small: links.filter((link) => { const box = link.getBoundingClientRect(); return box.width < 44 || box.height < 44 || box.top < n.top; }).length,
+        weights: links.map((link) => getComputedStyle(link.querySelector('span')).fontWeight).join(' '),
+        buttons: nav.querySelectorAll('button').length,
+        markerAtBar: Math.abs(m.top - n.top) <= 1,
         markerTaps: getComputedStyle(marker).pointerEvents,
         markerHeight: m.height,
       };
     })()`);
     check(
-      'a flat full-width bar sits on the bottom edge in the page colour, its + rising above it, with the clearance line at the top of the +',
-      !!barShape && barShape.bottom === 0 && barShape.fullWidth && barShape.ground && barShape.plusRises && barShape.plusFill === 'rgb(25, 25, 25)' && barShape.markerAtPlus && barShape.markerTaps === 'none' && barShape.markerHeight === 0,
+      'a flat full-width bar sits on the bottom edge in the page colour, with just Home and Records in it and the clearance line on its top edge',
+      !!barShape && barShape.bottom === 0 && barShape.fullWidth && barShape.ground && barShape.links === 'Home Records' && barShape.small === 0 && barShape.buttons === 0 && barShape.markerAtBar && barShape.markerTaps === 'none' && barShape.markerHeight === 0,
       JSON.stringify(barShape),
     );
+    check('and the tab you\'re on is in the heavy weight', barShape?.weights === '900 700', barShape?.weights);
 
     // The page's scrollbar is coloured from the palette, so its thumb must
     // stand out 3:1 from the page in both themes. (A sheet's and the chart
@@ -549,10 +551,10 @@ const sections = {
 
     // Keyboard focus never lands under those bars. Tab scrolls each newly
     // focused control into view against the window, and the browser can't
-    // see the fixed bars over the page: near the end of Activity's list the
+    // see the fixed bars over the page: near the end of Records' list the
     // next row stopped in the strip under the fade and the tab bar, its ring
     // hidden, and on the way back up with Shift+Tab rows stopped under the
-    // compact title bar. Walked down and back up Activity (to Show more) and
+    // compact title bar. Walked down and back up Records (to Show more) and
     // Home, in a desktop window and on a phone, and Home
     // again with 200% text, where its left column is taller than the window
     // and held in place: going back up into it, the browser's own scroll
@@ -569,11 +571,11 @@ const sections = {
       const size = `${width}×${height}`;
       await page.setViewport(width, height);
       await page.click(`${TABS} a[href="#activity"]`);
-      await until(`${heading('Activity')} && document.querySelectorAll('.activity-row').length >= 30`);
+      await until(`${heading('Records')} && document.querySelectorAll('.activity-row').length >= 30`);
       await toTop();
       const down = await focusWalk(SEARCH_FIELD);
       check(
-        `at ${size}, Tab down Activity to Show more keeps every focus ring clear of the fade and the tab bar`,
+        `at ${size}, Tab down Records to Show more keeps every focus ring clear of the fade and the tab bar`,
         down.end === 'tab bar' && down.stops.at(-1)?.name === 'Show more' && hiddenStops(down).length === 0,
         walkDetail(down),
       );
@@ -903,17 +905,17 @@ const sections = {
     const ringClear = (result) => ['light', 'dark'].every((theme) => result[theme]?.focusVisible && result[theme].ratio >= 3);
     const periodRing = await chosenChipRing('granularity');
     check('the chosen period shows its keyboard focus ring 3:1 or more against its fill, in light and dark mode', ringClear(periodRing), JSON.stringify(periodRing));
-    // Where the old list icons led: the filters at the top of Activity.
+    // Where the old list icons led: the filters at the top of Records.
     await page.click(`${TABS} a[href="#activity"]`);
-    await until(heading('Activity'));
+    await until(heading('Records'));
     const all = activityEntries(L);
     for (const filter of ['sales', 'expenses', 'harvests', 'all']) {
       await page.click(`label:has(input[name="activity-filter"][value="${filter}"])`);
       const wanted = Math.min(30, filterActivity(all, { filter, query: '' }).length);
-      check(`from Home, Activity's ${filter} filter shows its first page (${wanted} rows)`, wanted > 0 && (await until(`document.querySelectorAll('.activity-row').length === ${wanted}`)), String(await page.evaluate(`document.querySelectorAll('.activity-row').length`)));
+      check(`from Home, Records' ${filter} filter shows its first page (${wanted} rows)`, wanted > 0 && (await until(`document.querySelectorAll('.activity-row').length === ${wanted}`)), String(await page.evaluate(`document.querySelectorAll('.activity-row').length`)));
       if (filter === 'sales') {
         const filterRing = await chosenChipRing('activity-filter');
-        check('the chosen Activity filter chip shows its keyboard focus ring 3:1 or more against its fill, in light and dark mode', ringClear(filterRing), JSON.stringify(filterRing));
+        check('the chosen Records filter chip shows its keyboard focus ring 3:1 or more against its fill, in light and dark mode', ringClear(filterRing), JSON.stringify(filterRing));
       }
     }
     await page.click(`${TABS} a[href="/"]`);
@@ -1421,8 +1423,8 @@ const sections = {
         fadeTop: Math.round(document.querySelector('.scroll-edge-fade').getBoundingClientRect().top),
         barBottom: Math.round(document.querySelector('.compact-bar').getBoundingClientRect().bottom),
         tabsTop: Math.round(document.querySelector(${JSON.stringify(TABS)}).getBoundingClientRect().top),
-        // Where page content stops above the bar and its raised +: the
-        // page's scroll padding, which is the bar's clearance.
+        // Where page content stops above the bar: the page's scroll
+        // padding, which is the bar's clearance.
         clearLine: Math.round(innerHeight - parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom)),
       };
     })()`);
@@ -1545,13 +1547,13 @@ const sections = {
       el.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
     async function openSheet() {
-      await page.click('button[aria-label="Add entry"]');
-      return sheetReady('New sale', 'the + button');
+      await page.click('button.record-button[data-kind="sale"]');
+      return sheetReady('New sale', 'Record a sale');
     }
 
     // Opening: Sale, the last sale's size, an empty price, and focus on the
     // sheet's title, with no ring drawn.
-    check('the + button opens the New sale sheet', await openSheet(), await text(`${SHEET} h2`));
+    check('Record a sale opens the New sale sheet', await openSheet(), await text(`${SHEET} h2`));
     const addFocus = await page.evaluate(FOCUSED);
     check('it opens with focus on its title, New sale, not on Cancel or Save, and no ring is drawn', addFocus.tag === 'H2' && addFocus.text === 'New sale' && addFocus.ring === 'none', JSON.stringify(addFocus));
     check('it starts on Sale', await exists('input[name="entry-type"][value="sale"]:checked'));
@@ -2026,8 +2028,8 @@ const sections = {
     // The three forms keep their input, and the sheet holds still. Heights
     // are read on each type: a form hidden with display:none would give the
     // panel the height of whichever form showed.
-    await page.click('button[aria-label="Add entry"]');
-    await sheetReady('New sale', 'the + button');
+    await page.click('button.record-button[data-kind="sale"]');
+    await sheetReady('New sale', 'Record a sale');
     await page.type(inField('#sale-form', 'Trays'), '4');
     const geometry = () => page.evaluate(`(() => {
       const body = document.querySelector(${JSON.stringify(`${SHEET} .sheet-body`)});
@@ -2125,7 +2127,7 @@ const sections = {
     await page.mouseAway();
   },
 
-  // The Activity tab and Home's Latest section: the first page, Show
+  // The Records tab and Home's Latest section: the first page, Show
   // more, the filters and their totals line, search, the empty states, what
   // the tab remembers, and the unpaid row. Expected values come from
   // the lib functions the client uses, applied to the ledger as it is now
@@ -2133,27 +2135,58 @@ const sections = {
   async activity() {
     const E = activityEntries(await ledger());
     const ROWS = '.activity-row';
-    const SEARCH = 'input[type="search"][aria-label="Search activity"]';
+    const SEARCH = 'input[type="search"][aria-label="Search records"]';
     const chip = (value) => `label:has(input[name="activity-filter"][value="${value}"])`;
     const isChecked = (value) => exists(`input[name="activity-filter"][value="${value}"]:checked`);
     const rowCount = () => page.evaluate(`document.querySelectorAll(${JSON.stringify(ROWS)}).length`);
     const rowsBecome = (n) => until(`document.querySelectorAll(${JSON.stringify(ROWS)}).length === ${n}`);
     const totalsBecome = (line) => until(`document.querySelector('.activity-totals')?.textContent === ${JSON.stringify(line)}`);
     const searchValue = () => page.evaluate(`document.querySelector(${JSON.stringify(SEARCH)})?.value ?? null`);
-    const onActivity = () => until(heading('Activity'));
+    const onActivity = () => until(heading('Records'));
     const toActivity = async () => { await page.click(`${TABS} a[href="#activity"]`); await onActivity(); };
     const toOverview = async () => { await page.click(`${TABS} a[href="/"]`); await until(heading('Home')); };
     const filtered = (filter, query = '') => filterActivity(E, { filter, query });
 
     // The first page: 30 rows, and the first day's header with its net.
     await toActivity();
-    check('Activity has a search field with the right placeholder', (await page.evaluate(`document.querySelector(${JSON.stringify(SEARCH)})?.placeholder`)) === 'Search notes, sizes, items');
+    check('Records says how to add one: a Record button in the title row', await page.evaluate(`(() => { const b = document.querySelector('button.record-entry'); const h = document.querySelector('h1'); if (!b || !h) return false; const r = b.getBoundingClientRect(); const t = h.getBoundingClientRect(); return b.textContent.trim() === 'Record' && r.height >= 44 && r.top < t.bottom && r.bottom > t.top && r.left >= t.right; })()`));
+    check('Records has a search field with the right placeholder', (await page.evaluate(`document.querySelector(${JSON.stringify(SEARCH)})?.placeholder`)) === 'Search notes, sizes, items');
     check('All is the chosen filter on a fresh visit', await isChecked('all'));
     check(`the first page holds ${Math.min(30, E.length)} rows`, (await rowCount()) === Math.min(30, E.length), String(await rowCount()));
     const { groups } = groupByDay(E, { today, limit: 30 });
     const header = await text('.day-header');
     const expectedHeader = groups[0].net === null ? [groups[0].label] : [groups[0].label, formatSigned(groups[0].net)];
     check('the first day header shows its label and net', expectedHeader.every((part) => header.includes(part)), `${header} vs ${expectedHeader.join(' + ')}`);
+    const headerStyle = await page.evaluate(`(() => { const style = getComputedStyle(document.querySelector('.day-header')); return { size: style.fontSize, transform: style.textTransform }; })()`);
+    check('day headers are 16px and in their own case', headerStyle.size === '16px' && headerStyle.transform === 'none', JSON.stringify(headerStyle));
+    // Every row of the first page, against its entry: what it's called, that
+    // the whole title shows, how tall it is, and what its tile looks like.
+    const readRows = () => page.evaluate(`[...document.querySelectorAll(${JSON.stringify(ROWS)})].map((row) => {
+      const title = row.querySelector('.row-title');
+      const svg = row.querySelector('svg');
+      return {
+        title: title.textContent, cut: title.scrollWidth > title.clientWidth || title.scrollHeight > title.clientHeight,
+        height: Math.round(row.getBoundingClientRect().height), tag: row.querySelector('.unpaid-tag')?.textContent ?? null,
+        tile: getComputedStyle(svg.parentElement).backgroundColor, icon: svg.getAttribute('class'),
+      };
+    })`);
+    const TILE = { sale: 'rgb(54, 217, 138)', expense: 'rgb(255, 122, 92)', harvest: 'rgb(255, 201, 61)' };
+    const ICON = { Feeds: 'lucide-wheat', 'Fly Trap': 'lucide-bug', 'Medicines/Vitamins': 'lucide-pill', Others: 'lucide-package' };
+    const KIND_ICONS = { sale: 'lucide-hand-coins', harvest: 'lucide-egg' };
+    const iconOf = (entry) => ICON[entry.record.item] ?? KIND_ICONS[entry.kind];
+    // The rows that don't match their entries, by `test(row, entry)`.
+    const wrongRows = (rows, entries, test) => rows.filter((row, i) => !test(row, entries[i])).map((row) => JSON.stringify(row)).slice(0, 3);
+    const firstRows = await readRows();
+    const firstEntries = E.slice(0, 30);
+    const mistitled = wrongRows(firstRows, firstEntries, (row, entry) => row.title === entry.title);
+    check('every row says what happened, as "Sold 9 trays of Jumbo"', firstRows.length === firstEntries.length && mistitled.length === 0 && firstRows.some((row) => /^Sold .+ of /.test(row.title)), mistitled.join(' ') || firstRows[0]?.title);
+    check('and no title is cut off', firstRows.every((row) => !row.cut), firstRows.filter((row) => row.cut).map((row) => row.title).join(' | '));
+    const heights = firstRows.map((row) => row.height);
+    check('rows are at least 60px and at most 90px tall', Math.min(...heights) >= 60 && Math.max(...heights) <= 90, `${Math.min(...heights)} to ${Math.max(...heights)}px`);
+    const mistiled = wrongRows(firstRows, firstEntries, (row, entry) => row.tile === TILE[entry.kind] && row.icon.split(' ').includes(iconOf(entry)));
+    check('each row\'s tile wears its kind\'s colour, and its item\'s icon', mistiled.length === 0, mistiled.join(' '));
+    const mistagged = wrongRows(firstRows, firstEntries, (row, entry) => row.tag === (entry.pending ? 'Unpaid' : null));
+    check('only unpaid sales carry the Unpaid tag', mistagged.length === 0, mistagged.join(' '));
     check('the All view with no search has no totals line', !(await exists('.activity-totals')));
     await page.mouseAway();
     await shot('18-activity-all');
@@ -2210,12 +2243,20 @@ const sections = {
     const unpaidLine = activityTotals(unpaidRows, 'unpaid', false);
     await totalsBecome(unpaidLine);
     check('Unpaid shows its totals line', (await text('.activity-totals')) === unpaidLine, `${await text('.activity-totals')} vs ${unpaidLine}`);
-    const unpaidAll = await page.evaluate(`[...document.querySelectorAll(${JSON.stringify(ROWS)})].every((row) => row.textContent.includes('Unpaid'))`);
+    const unpaidAll = await page.evaluate(`[...document.querySelectorAll(${JSON.stringify(ROWS)})].every((row) => row.querySelector('.unpaid-tag')?.textContent === 'Unpaid')`);
     check('every Unpaid row says Unpaid', unpaidRows.length > 0 && unpaidAll && (await rowCount()) === Math.min(30, unpaidRows.length), `${await rowCount()} rows`);
     check('the Unpaid chip carries the count', (await text(chip('unpaid'))) === `Unpaid ${unpaidRows.length}`, await text(chip('unpaid')));
     check('filtered lists show no day net', !(await exists('.day-header .day-net')));
     await page.mouseAway();
     await shot('19-activity-unpaid');
+
+    // Every kind of expense keeps its own icon.
+    await page.click(chip('expenses'));
+    const expenseEntries = filtered('expenses').slice(0, 30);
+    await rowsBecome(expenseEntries.length);
+    const expenseRows = await readRows();
+    const wrongIcons = wrongRows(expenseRows, expenseEntries, (row, entry) => row.title === entry.title && row.icon.split(' ').includes(iconOf(entry)));
+    check('every expense shows the icon of what was bought', wrongIcons.length === 0 && new Set(expenseRows.map((row) => row.icon)).size > 1, wrongIcons.join(' '));
 
     // Search.
     await page.click(chip('all'));
@@ -2267,20 +2308,50 @@ const sections = {
     await toOverview();
     await page.click('.unpaid-row');
     await onActivity();
-    check('the unpaid row opens Activity on Unpaid', await isChecked('unpaid'));
+    check('the unpaid row opens Records on Unpaid', await isChecked('unpaid'));
 
     // Latest.
     await toOverview();
     const latest = await page.evaluate(`[...document.querySelectorAll('section.latest .activity-row .row-title')].map((el) => el.textContent.trim())`);
     const expectedLatest = E.slice(0, 3).map((e) => e.title);
-    check('Latest shows the three newest entries', JSON.stringify(latest) === JSON.stringify(expectedLatest), `${latest.join(' | ')} vs ${expectedLatest.join(' | ')}`);
+    check('Latest records shows the three newest entries', JSON.stringify(latest) === JSON.stringify(expectedLatest), `${latest.join(' | ')} vs ${expectedLatest.join(' | ')}`);
     await page.evaluate(`document.querySelector('section.latest')?.scrollIntoView({ block: 'center', behavior: 'instant' })`);
     await page.mouseAway();
     await shot('21-overview-latest');
     await page.click({ text: 'See all' });
     await onActivity();
-    check('See all opens Activity on All with an empty search', (await isChecked('all')) && (await searchValue()) === '', `search "${await searchValue()}"`);
+    check('See all opens Records on All with an empty search', (await isChecked('all')) && (await searchValue()) === '', `search "${await searchValue()}"`);
     await toOverview();
+
+    // Nothing recorded yet: Records says what will show up and offers the
+    // same three buttons as Home.
+    await withMock({ days: 0 }, async () => {
+      check('with nothing recorded, Home\'s list says what it\'s for', (await text('section.latest')) === 'Latest recordsYour newest records show up here.', await text('section.latest'));
+      const kindsOffered = () => page.evaluate(`[...document.querySelectorAll('.empty-state .record-button')].map((el) => el.dataset.kind).join(' ')`);
+      await toActivity();
+      check('and Records reads No records yet., with the three Record buttons', (await text('.empty-state h2')) === 'No records yet.' && (await kindsOffered()) === 'sale expense harvest', `${await text('.empty-state')} · ${await kindsOffered()}`);
+      await page.mouseAway();
+      await shot('21b-records-empty');
+      // With only a sale saved, a kind with nothing in it offers its own button.
+      const saved = await page.evaluate(`fetch(${JSON.stringify(`${mock.url}/api/sales`)}, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eggSize: 'Large', quantity: 30, pricePerEgg: 7, totalPrice: 210, status: 'paid', date: ${JSON.stringify(today)} }) }).then((r) => r.status)`);
+      check('the test sale was saved', saved === 201, String(saved));
+      await page.goto(`${mock.url}/`);
+      await page.waitFor(TABS);
+      await toActivity();
+      await page.click(chip('expenses'));
+      check('Expenses with none says so and offers one button', (await until(`document.querySelector('.empty-state p')?.textContent === 'No expenses yet. Record one and it shows up here.'`)) && (await kindsOffered()) === 'expense', `${await text('.empty-state')} · ${await kindsOffered()}`);
+      await page.evaluate(`document.querySelector('.empty-state .record-button')?.focus()`);
+      await page.press('Enter');
+      check('which opens the sheet on Expense', (await sheetReady('New expense', 'the empty list\'s button')) && (await exists('input[name="entry-type"][value="expense"]:checked')));
+      // Saving it takes the empty screen away, and the button with it. The
+      // keyboard carries on from Record in the title row, not from the page.
+      await page.type('#expense-form input[aria-label="Per item"]', '100');
+      await page.click('button[form="expense-form"]');
+      await until(noDialogOpen);
+      await rowsBecome(1);
+      const carriesOn = await page.evaluate(`document.activeElement === document.body ? 'the page' : document.activeElement?.className`);
+      check('once it\'s saved, the button is gone and focus is on Record', !(await exists('.empty-state')) && /\brecord-entry\b/.test(carriesOn), carriesOn);
+    });
   },
 
   // The entry details sheet: what each kind shows, Mark as paid, Edit, Delete
@@ -2294,7 +2365,7 @@ const sections = {
     const CONFIRM = 'dialog.confirm[open]';
     const chip = (value) => `label:has(input[name="activity-filter"][value="${value}"])`;
     const toActivity = async () => {
-      if ((await text('h1')) !== 'Activity') { await page.click(`${TABS} a[href="#activity"]`); await until(heading('Activity')); }
+      if ((await text('h1')) !== 'Records') { await page.click(`${TABS} a[href="#activity"]`); await until(heading('Records')); }
     };
     // Chooses a filter, waits for the list to be that filter's first page and
     // returns the entries it should hold.
@@ -2338,7 +2409,7 @@ const sections = {
       sheet: [...document.querySelectorAll(${JSON.stringify(`${SHEET} ul`)})].map((ul) => ul.getAttribute('role')),
       page: [...document.querySelectorAll('ul')].filter((ul) => !ul.closest('dialog')).map((ul) => ul.getAttribute('role')),
     })`);
-    check('the details\' lists and Activity\'s days each say role="list"', listRoles.sheet.length >= 2 && listRoles.page.length >= 1 && [...listRoles.sheet, ...listRoles.page].every((role) => role === 'list'), JSON.stringify(listRoles));
+    check('the details\' lists and Records\' days each say role="list"', listRoles.sheet.length >= 2 && listRoles.page.length >= 1 && [...listRoles.sheet, ...listRoles.page].every((role) => role === 'list'), JSON.stringify(listRoles));
     await shot('22-details-paid');
     check('Done closes it', await closeDetails());
 
@@ -2478,9 +2549,9 @@ const sections = {
     let nextBackCloses = false;
     if (backFromDelete.sheet === 'Expense') {
       await back();
-      nextBackCloses = (await until(noDialogOpen)) && (await text('h1')) === 'Activity';
+      nextBackCloses = (await until(noDialogOpen)) && (await text('h1')) === 'Records';
     }
-    check('and the next Back closes the sheet, with Activity still behind it', nextBackCloses, `${await page.evaluate(SHEET_TITLE)} over ${await text('h1')}`);
+    check('and the next Back closes the sheet, with Records still behind it', nextBackCloses, `${await page.evaluate(SHEET_TITLE)} over ${await text('h1')}`);
     await showFilter('expenses');
     await openRow(0);
     await pressButton('Delete');
@@ -2526,7 +2597,7 @@ const sections = {
       const root = document.documentElement;
       return { white: style.whiteSpace, overflow: style.textOverflow, height: Math.round(row.getBoundingClientRect().height), fits: root.scrollWidth <= root.clientWidth, note: row.textContent.includes('NNNN') };
     })()`);
-    check('in Activity the long note is one ellipsised line', longRow.note && longRow.white === 'nowrap' && longRow.overflow === 'ellipsis', JSON.stringify(longRow));
+    check('in Records the long note is one ellipsised line', longRow.note && longRow.white === 'nowrap' && longRow.overflow === 'ellipsis', JSON.stringify(longRow));
     check('its row is at most 80px tall, and the page is no wider than the screen', longRow.height <= 80 && longRow.fits, JSON.stringify(longRow));
     await openRow(0);
     const longNote = await page.evaluate(`(() => {

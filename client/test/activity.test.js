@@ -13,11 +13,20 @@ const row = ({ key, kind, title, subtitle, amount, amountText, tone, pending }) 
 
 test('each kind of entry becomes one row', () => {
   const [s, e, h, u] = activityEntries(day);
-  assert.deepEqual(row(s), { key: 'sale:s1', kind: 'sale', title: 'Large', subtitle: '10 trays + 5 pcs · Aling Nena', amount: 2135, amountText: '+₱2,135.00', tone: 'positive', pending: false });
-  assert.deepEqual(row(e), { key: 'expense:e1', kind: 'expense', title: 'Medicines/Vitamins', subtitle: '1 × ₱895.00', amount: 895, amountText: '−₱895.00', tone: 'label', pending: false });
-  assert.deepEqual(row(h), { key: 'harvest:h1', kind: 'harvest', title: 'Harvest', subtitle: '1,020 good · 30 rejected', amount: 1050, amountText: '1,050 eggs', tone: 'secondary', pending: false });
-  assert.deepEqual(row(u), { key: 'sale:s2', kind: 'sale', title: 'Large', subtitle: '10 trays + 5 pcs · Sari-sari store', amount: 2135, amountText: '₱2,135.00', tone: 'pending', pending: true });
+  assert.deepEqual(row(s), { key: 'sale:s1', kind: 'sale', title: 'Sold 10 trays + 5 pcs of Large', subtitle: 'Aling Nena', amount: 2135, amountText: '+₱2,135.00', tone: 'positive', pending: false });
+  assert.deepEqual(row(e), { key: 'expense:e1', kind: 'expense', title: 'Bought medicines/vitamins', subtitle: '1 × ₱895.00', amount: 895, amountText: '−₱895.00', tone: 'label', pending: false });
+  assert.deepEqual(row(h), { key: 'harvest:h1', kind: 'harvest', title: 'Harvested 1,050 eggs', subtitle: '1,020 good · 30 rejected', amount: 1050, amountText: '1,050 eggs', tone: 'secondary', pending: false });
+  assert.deepEqual(row(u), { key: 'sale:s2', kind: 'sale', title: 'Sold 10 trays + 5 pcs of Large', subtitle: 'Sari-sari store', amount: 2135, amountText: '₱2,135.00', tone: 'pending', pending: true });
   assert.equal(s.record, sale);
+});
+
+test('titles say what happened, and a sale with no note has no second line', () => {
+  const titleOf = (over) => activityEntries({ sales: [], expenses: [{ ...expense, ...over }], harvests: [] })[0].title;
+  assert.equal(titleOf({ item: 'Feeds' }), 'Bought feeds');
+  assert.equal(titleOf({ item: 'Fly Trap' }), 'Bought fly traps');
+  assert.equal(titleOf({ item: 'Others' }), 'Other expense');
+  const plain = activityEntries({ sales: [{ ...sale, quantity: 30, description: null }], expenses: [], harvests: [] })[0];
+  assert.deepEqual([plain.title, plain.subtitle], ['Sold 1 tray of Large', null]);
 });
 
 test('an expense note is appended to its subtitle', () => {
@@ -41,6 +50,19 @@ test('filters pick one kind, Sales includes unpaid sales, and search ignores cas
   assert.deepEqual(keys('all', '  nena '), ['sale:s1']);
   assert.deepEqual(keys('all', 'MEDICINES'), ['expense:e1']);
   assert.deepEqual(keys('unpaid', 'nena'), []);
+});
+
+test('search still finds everything it found before the titles changed', () => {
+  const others = { ...expense, id: 'e2', item: 'Others' };
+  const trap = { ...expense, id: 'e3', item: 'Fly Trap' };
+  const all = activityEntries({ sales: [sale], expenses: [expense, others, trap], harvests: [harvest] });
+  const found = (query) => filterActivity(all, { filter: 'all', query }).map((r) => r.key);
+  assert.deepEqual(found('large 10 trays'), ['sale:s1']); // across the old title and subtitle
+  assert.deepEqual(found('5 pcs · aling'), ['sale:s1']);
+  assert.deepEqual(found('Others'), ['expense:e2']);
+  assert.deepEqual(found('Fly Trap'), ['expense:e3']);
+  assert.deepEqual(found('harvest'), ['harvest:h1']);
+  assert.deepEqual(found('sold'), ['sale:s1']); // and the new words work too
 });
 
 test('the totals line sums exactly the rows shown', () => {

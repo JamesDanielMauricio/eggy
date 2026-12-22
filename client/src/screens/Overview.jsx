@@ -239,7 +239,7 @@ export function Overview({ ledger, today, state, onStateChange, onAdd, onOpenEnt
               way back to what was just recorded. With none, one line. */}
           <section className="latest">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="text-title3">Latest</h2>
+              <h2 className="text-title3">Latest records</h2>
               {latest.length > 0 && (
                 <button type="button" onClick={() => onShowActivity?.({ filter: 'all', query: '' })} className="-mr-2 min-h-11 px-2 text-body text-tint">
                   See all
@@ -249,7 +249,7 @@ export function Overview({ ledger, today, state, onStateChange, onAdd, onOpenEnt
             <div className="mt-2">
               <InsetList>
                 {latest.length === 0 ? (
-                  <li className="flex min-h-11 items-center px-4 py-2.5 text-body text-label-2">No entries yet. Tap + to record a sale.</li>
+                  <li className="flex min-h-11 items-center px-4 py-2.5 text-body text-label-2">Your newest records show up here.</li>
                 ) : (
                   latest.map((entry) => <ActivityRow key={entry.key} entry={entry} onOpen={onOpenEntry} />)
                 )}

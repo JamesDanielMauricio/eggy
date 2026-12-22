@@ -32,7 +32,7 @@ function Host({ onReady }) {
   return (
     <div
       className="pointer-events-none fixed inset-x-4 z-40 grid"
-      // Just above the raised +, 0.75rem clear of it.
+      // Just above the tab bar, 0.75rem clear of it.
       style={{ bottom: `calc(${TAB_BAR_CLEARANCE} - 0.25rem)` }}
     >
       <div ref={live} role="status" aria-live="polite" aria-atomic="true" className="col-start-1 row-start-1 flex justify-center" />

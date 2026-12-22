@@ -250,10 +250,13 @@ export function Sheet({ open, onClose, title, leading, trailing, dirty = false, 
     dialogRef.current?.close();
     setShown(false);
     document.documentElement.classList.remove('sheet-open');
-    const target = opener.current;
-    opener.current = null;
     // Keyboard and screen reader users carry on from the button they used.
-    if (target?.isConnected) target.focus({ preventScroll: true });
+    // On Records that can have gone meanwhile (an empty list's Record button
+    // once there's something in the list, the row of a deleted entry), and
+    // then from the Record button in the title row, which is always there.
+    const target = opener.current?.isConnected ? opener.current : document.querySelector('.record-entry');
+    opener.current = null;
+    target?.focus({ preventScroll: true });
   }
 
   return (

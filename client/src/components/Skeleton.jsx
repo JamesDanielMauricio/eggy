@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { OVERVIEW_COLUMN, OVERVIEW_GRID, OVERVIEW_RESULT, OVERVIEW_TITLE_PERIOD, OVERVIEW_WIDE_QUERY, OVERVIEW_WIDE_WIDTH } from '../screens/Overview';
 import { KINDS } from './kinds';
-import { ScrollEdgeFade, TAB_BAR_BOTTOM, TAB_BAR_CLEARANCE, TAB_BAR_HEIGHT, TAB_BAR_OVERHANG } from './TabBar';
+import { ScrollEdgeFade, TAB_BAR_BOTTOM, TAB_BAR_CLEARANCE, TAB_BAR_HEIGHT } from './TabBar';
 
 const BLOCK = 'bg-fill motion-safe:animate-pulse';
 
@@ -86,9 +86,9 @@ export function OverviewSkeleton() {
           It's drawn into <body> like the real bar (see TabBar), so the two
           sit in exactly the same place and the swap can't be seen. Outside
           the busy region now, so it's hidden from screen readers itself. The
-          smoke test finds it by its class. The fade under it is the real
-          bar's too, so nothing changes at the bottom of the screen when the
-          Overview arrives. */}
+          smoke test finds it by its class. The line above it is the real
+          bar's too, so nothing changes at the bottom of the screen when
+          Home arrives. */}
       {createPortal(
         <>
           <ScrollEdgeFade />
@@ -97,9 +97,8 @@ export function OverviewSkeleton() {
             className="tab-bar-outline fixed inset-x-0 z-30 border-t-[0.5px] border-separator bg-bg"
             style={{ bottom: TAB_BAR_BOTTOM, paddingBottom: 'env(safe-area-inset-bottom)' }}
           >
-            <div className="mx-auto grid max-w-[400px] grid-cols-3 items-center justify-items-center px-2" style={{ minHeight: TAB_BAR_HEIGHT }}>
+            <div className="mx-auto grid max-w-[20rem] grid-cols-2 items-center justify-items-center px-2" style={{ minHeight: TAB_BAR_HEIGHT }}>
               <div className={`${BLOCK} size-6 rounded-md`} />
-              <div className={`${BLOCK} size-14 self-start rounded-full`} style={{ marginTop: `calc(-1 * ${TAB_BAR_OVERHANG})` }} />
               <div className={`${BLOCK} size-6 rounded-md`} />
             </div>
           </div>
