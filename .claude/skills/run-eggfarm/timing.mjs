@@ -22,7 +22,7 @@ const OBSERVER = `
   window.__marks = {};
   new MutationObserver(() => {
     const m = window.__marks;
-    if (!m.figures && document.querySelector('.result-amount')) m.figures = performance.now();
+    if (!m.figures && document.querySelector('[data-board] .result-amount')) m.figures = performance.now();
     if (!m.card && document.querySelector('[data-card]')) m.card = performance.now();
   }).observe(document, { childList: true, subtree: true });
 `;

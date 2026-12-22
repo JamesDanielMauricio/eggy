@@ -17,7 +17,8 @@ one ledger: there are no roles and no per-user records.
 
 A private ledger for one egg farm in the Philippines. It records egg sales,
 farm expenses and daily harvests, tracks sales that are still unpaid (utang),
-and shows profit and how it is trending.
+and shows profit and how it is trending. Each month is a board, and every record
+is a card in one of its lists.
 
 Success means the owner can tell at a glance whether the farm is making money
 and which way it is heading, and can record a typical entry quickly, without
@@ -61,28 +62,33 @@ It counts the way this farm sells:
 - **Record actions:**
   - Sales and expenses can be edited; harvests can't.
   - Any record can be deleted.
-  - An unpaid sale can be marked paid.
+  - An unpaid sale can be marked paid with a tap, or by dragging its card, and
+    back again.
 - **Reporting:**
   - Profit, which leaves unpaid sales out, compared with the period before.
-  - Paid sales and expenses by day, week, month or year.
-  - Totals for any chosen period.
-  - Sales by egg size and expenses by type.
-  - Eggs harvested, eggs sold, average harvest and average price per egg.
-- **Stack:** React 19, Vite, Tailwind CSS 4 and motion on the
-  client; Express, Drizzle and Postgres on Vercel for the API. The data model
-  and API stay as they are for UI work.
+  - Today's result, always in view.
+  - A board for any day, week, month or year, any two dates, or all time.
+  - What each list on it adds up to: paid sales by egg size, expenses by type,
+    eggs harvested and rejected, the average harvest and price per egg.
+  - Every unpaid sale, whatever its date, until it's paid.
+  - Search across all dates.
+- **Stack:** React 19, Vite and Tailwind CSS 4 on the client; Express, Drizzle
+  and Postgres on Vercel for the API. The data model and API stay as they are for
+  UI work.
 - **Sign-in:** a sign-in lasts about 400 days.
 
 ## Brand Commitments
 
 - **Name:** "Egg Farm Ledger".
-- **Visual direction:** Market colours. A white page and one bright colour for
-  each kind of record: green for sales, coral for expenses, yellow for
-  harvests, pink for utang. Heavy, round lettering (Nunito) and plain
-  sentences. The owner chose it over two other looks (Dec 2026), replacing the
-  standard money-app look chosen earlier that month. `DESIGN.md` describes it.
-- **Quality bar:** it should sit comfortably next to the money apps the owner
-  uses every day. Their polish is the bar; their look is not the template.
+- **Visual direction:** a board. The owner named Trello as an app they enjoy and
+  chose its way of working (Dec 2026): lists, cards, and dragging a sale to
+  Paid. The look is the farm's own: eggs drawn to scale, a strong colour for each
+  month, Archivo lettering. Some things are boxes and some are rounded, by one
+  rule, which the owner asked for after finding one look too round and the next
+  too boxy. It replaces Market colours. `DESIGN.md` describes it.
+- **Not Trello:** its name, logo and artwork are never used.
+- **Quality bar:** it should sit comfortably next to the apps the owner uses every
+  day. Their polish is the bar.
 - **Themes:** light and dark, following the phone's setting.
 - **Old identity:** the earlier cream, barnwood and yolk look is retired and
   is not a commitment.
@@ -98,14 +104,15 @@ must never be quoted as the farm's own.
 
 1. **Profit and its direction lead.** The first screen answers "are we making
    money, and is it getting better?"
-2. **Someone new can use it without help.** They can read Home and record a
+2. **Someone new can use it without help.** They can read the board and record a
    sale without being shown how: sentences before symbols, buttons that say
    what they do, and errors that say how to fix them.
 3. **Recording is fast.** It takes few taps and carries sensible defaults
    forward, and a typical sale needs no scrolling.
 4. **Speak the farm's units.** Use trays and loose eggs, sizes, ₱ and utang. Never make
    the owner do the math.
-5. **Owed money is visible but never counted as profit.**
+5. **Owed money is visible but never counted as profit.** The list a sale is in
+   says whether it has been paid.
 6. **It looks like this farm's own tool, not a template.**
 
 ## Accessibility & Inclusion

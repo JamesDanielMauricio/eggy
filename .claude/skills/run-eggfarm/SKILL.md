@@ -1,6 +1,6 @@
 ---
 name: run-eggfarm
-description: Run, build, screenshot, smoke-test and time the Egg Farm Ledger (eggfarm) PWA in a headless browser against a mock API. Use when asked to start or launch the app, take screenshots of its UI, check a UI change in a real browser, run the end-to-end smoke test, or measure how fast Home loads. Never start the real server for this — server/.env points at the production database.
+description: Run, build, screenshot, smoke-test and time the Egg Farm Ledger (eggfarm) PWA in a headless browser against a mock API. Use when asked to start or launch the app, take screenshots of its UI, check a UI change in a real browser, run the end-to-end smoke test, or measure how fast the board loads. Never start the real server for this — server/.env points at the production database.
 ---
 
 The Egg Farm Ledger is a React + Vite PWA (`client/`) backed by an Express API
@@ -37,29 +37,32 @@ For hot reload instead, see "Iterating with hot reload".
 
 ## Run (agent path)
 
-**Full regression check** — signs in, then walks the shell, Home and its
-chart, adds a sale, an expense and a harvest, uses the Records screen and the
-entry details sheet, checks that everything fits small screens and large text,
-and signs out. Exit 0 and "all checks passed" on
+**Full regression check** — signs in, then walks the board, the list of periods
+and the search, adds a sale, an expense and a harvest, opens, changes and
+deletes cards, moves sales between Paid and Not paid by button, mouse and
+finger, breaks the network, presses Back, checks that everything fits small
+screens and large text, and signs out. Exit 0 and "all checks passed" on
 success, with screenshots of each screen:
 
 ```bash
 node .claude/skills/run-eggfarm/smoke.mjs
-node .claude/skills/run-eggfarm/smoke.mjs --only chart,details   # just those sections
+node .claude/skills/run-eggfarm/smoke.mjs --only sale,moves   # just those sections
 ```
 
-The checks run in sections, in this order: `signIn`, `shell`, `overview`,
-`chart`, `addSale`, `addOther`, `activity`, `details`, `fits`, `signOut`. (In the
-code Home is `Overview` and Records is `Activity`, their old names.) Each starts
-where the previous one left the app, so `--only a,b` runs `signIn` first
-(every other section needs a signed-in app) and then the named sections, in
-the order above. `signOut` ends with the no-console-errors check. Other
-options: `--out DIR`, `--dist DIR` and `--port N`. Later sections read entries that
-earlier ones saved to the mock, so a section run alone sees a fresher ledger.
+The checks run in sections, in this order: `signIn`, `board`, `periods`,
+`search`, `sale`, `expense`, `harvest`, `cards`, `moves`, `network`, `back`,
+`fits`, `signOut`. Each starts from this month's board, so `--only a,b` runs
+`signIn` first (every other section needs a signed-in app) and then the named
+sections, in the order above. `signOut` ends with the no-console-errors check.
+Other options: `--out DIR`, `--dist DIR` and `--port N`. Later sections read
+records that earlier ones saved to the mock, so a section run alone sees a
+fresher ledger. If a section stops, `stopped-<section>.png` shows what it saw.
 
 `--port` lets several runs go side by side, each with its own sections (a run
 uses that port and the next one). Build the client with `VITE_API_URL=` (empty)
-first, so it calls whichever port served it; see Gotchas.
+first, so it calls whichever port served it; see Gotchas. About four runs at
+once is fine; with more, the timed checks (holding a card, gliding lists) can
+miss their moment.
 
 **Ad-hoc driving** — pipe commands; the driver starts the mock API on port
 3000, runs them in a 390×844 phone viewport, then shuts everything down. It
@@ -70,11 +73,12 @@ node .claude/skills/run-eggfarm/driver.mjs <<'EOF'
 nav /
 login
 sleep 1200
-screenshot home
-click text=Records
-wait-for .activity-row
-eval document.querySelectorAll('.activity-row').length
-screenshot records
+screenshot board
+click text=Add a sale
+wait-for [data-editor]
+screenshot sale
+press Escape
+eval document.querySelectorAll('[data-list="paid"] [data-card]').length
 errors
 EOF
 ```
@@ -86,13 +90,13 @@ them** — a passing run can still render wrong.
 | command | does |
 |---|---|
 | `nav [/path]` | load the app (default `/`) |
-| `login [user pass]` | fill the sign-in form (default `demo demo`), wait for Home, move the mouse away |
+| `login [user pass]` | fill the sign-in form (default `demo demo`), wait for the board, move the mouse away |
 | `login-cookie` | set the session cookie instead (then `nav /` lands signed in) |
 | `wait-for <css>` / `wait-for text=<text>` | wait up to 15s; text match is case-insensitive |
-| `click <css>` / `click text=<label>` / `click text^=<prefix>` | click by selector, exact visible text or aria-label (`text=Records` = tab), or prefix (`text^=Unpaid` for "Unpaid 3") |
+| `click <css>` / `click text=<label>` / `click text^=<prefix>` | click by selector, exact visible text or aria-label (`text=Expenses` = tab), or prefix (`text^=Not paid` for "Not paid 3") |
 | `type <css> <text>` / `type-nth <css> <n> <text>` | replace a field's value (React-safe) |
 | `hover <css>` / `hover text=<label>` | rest the mouse on an element without clicking (a desktop hover) |
-| `press <key>` | send a key to the page: `Escape`, `Enter`, `Tab`, `ArrowLeft`, `ArrowRight`, `Home` or `End` |
+| `press <key>` | send a key to the page: `Escape`, `Enter`, `Tab`, `Home`, `End` or an arrow (`ArrowDown`) |
 | `back` | the phone's Back button (`history.back()`), then a short wait |
 | `scroll <y>` / `scroll-to <css>` · `sleep <ms>` · `viewport <w> <h>` · `mouse-away` | as named |
 | `media light|dark` / `motion reduce|no-preference` | emulate the colour scheme / the reduced-motion setting |
@@ -111,8 +115,8 @@ safe**: it currently crashes on navigation (a known issue). To slow the API
 down, use the browser instead: `page.setNetwork({ latency })` in `cdp.mjs`.
 
 **Load-time measurement** — throttled phone profile (4× CPU, slow 4G, 250 ms
-per API call); prints medians for when the hero amount (`.hero-amount`) and the profit chart
-(`svg.profit-chart`) appear, on a first and a repeat visit (~2 min):
+per API call); prints medians for when the result (`[data-board] .result-amount`) and the
+first card (`[data-card]`) appear, on a first and a repeat visit (~1 min):
 
 ```bash
 node .claude/skills/run-eggfarm/timing.mjs --runs 3
@@ -131,8 +135,8 @@ the driver it needs Edge/Chrome (the PNGs are screenshots of the SVG):
 node .claude/skills/run-eggfarm/render-icons.mjs
 ```
 
-**Pure logic, no browser** — `client/src/lib/{format,periods,rows,salePricing}.js`
-import cleanly in Node:
+**Pure logic, no browser** — most of `client/src/lib` (`board`, `drafts`,
+`format`, `periods`, `salePricing`, ...) imports cleanly in Node:
 
 ```bash
 node -e "import('./client/src/lib/format.js').then((m) => console.log(m.formatTrays(331)))"
@@ -148,7 +152,7 @@ npm run dev --prefix client        # background; ready when :5173 answers
 node .claude/skills/run-eggfarm/driver.mjs --app http://localhost:5173 <<'EOF'
 nav /
 login
-screenshot dev-home
+screenshot dev-board
 EOF
 ```
 
@@ -191,19 +195,21 @@ npm test --prefix server    # runs tsc first; the DB module is mocked
 - **`innerText` applies CSS `text-transform`**: text styled uppercase reads as
   capitals, hence case-insensitive text waits.
 - **React inputs ignore `el.value = …`** — use `type` (CDP `Input.insertText`).
-- **Never full-page screenshot**: `captureBeyondViewport` restarts the chart's
-  grow-in animation (the plot comes out empty) and paints the fixed tab bar
-  mid-page. Scroll, then take viewport shots. (Real window resizes don't
-  restart the animation — verified.)
-- **The virtual mouse stays where it last clicked**; after signing in that is
-  over the chart, so screenshots show an open tooltip. `login` moves it away.
+- **Never full-page screenshot**: the board is as tall as the screen and its
+  lists scroll inside it, so there is no longer page to photograph. Scroll the
+  list, then take a viewport shot.
+- **The virtual mouse stays where it last clicked**, so screenshots can show a
+  hover. `login` moves it away; `mouse-away` does it any time.
+- **`page.click` presses with a mouse, `page.finger` touches** (`cdp.mjs`). They
+  move cards differently: a mouse drags at once, a finger must hold for 0.35s
+  (`{ hold: 450 }`), or the list scrolls.
 - **Edge lists hidden internal pages (a sync dialog) as `page` targets** — the
   driver opens its own tab rather than taking the first one.
-- **Sample data ends yesterday on purpose**: Records sorts by entry time
-  (`createdAt`), so a sample row stamped later than "now" would sit above an
-  entry you just added.
-- **Segmented controls (egg size, period, filters) are radios with opacity 0
-  stretched over each segment** — click the segment by its label or aria-label
+- **Sample data ends yesterday on purpose**: a day's cards are in the order
+  they were saved (`createdAt`), so a sample card stamped later than "now" would
+  sit above one you just added.
+- **Choices (egg size, price, paid, kinds of period) are radios with opacity 0
+  stretched over each label** — click by the label
   (`click text=Large`) rather than hunting for an `input`.
 - **The service worker caches only what it fetched while active**, so the true
   "repeat visit" in `timing.mjs` is the third load.

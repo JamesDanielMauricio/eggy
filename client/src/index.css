@@ -56,7 +56,7 @@
   --money-out: #A3301C;
   --out-ground: #FBE9E5;
 
-  /* The buttons that add or save. */
+  /* A screen's one main button: adding, saving, signing in. */
   --action: #1B7A4A;
   --action-hover: #14663F;
   --action-press: #0F5132;
@@ -313,7 +313,7 @@ strong {
     background: rgb(255 255 255 / 0.16);
   }
 
-  /* The green ones: they add a card, or save it. Busy, they keep their colour
+  /* The green ones: a screen's one main button. Busy, they keep their colour
      and say so in words. */
   .go {
     background: var(--action);
