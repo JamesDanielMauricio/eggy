@@ -4,7 +4,7 @@ import { Banner } from '../components/Banner';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { KindTile } from '../components/KindTile';
 import { InsetList, ListRow } from '../components/ListGroup';
-import { BarButton, DoneButton, Sheet } from '../components/Sheet';
+import { BarButton, DoneButton, SaveButton, Sheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
 import { errorMessage } from '../lib/api';
 import { activityEntries } from '../lib/activity';
@@ -257,9 +257,8 @@ export function DetailsSheet({ entryKey, ledger, actions, today, onClose }) {
         onClose={onClose}
         title={title}
         leading={editing ? <BarButton onClick={cancelEdit}>Cancel</BarButton> : null}
-        trailing={editing
-          ? <BarButton type="submit" form="edit-form" emphasis busy={saving}>Save</BarButton>
-          : <DoneButton />}
+        trailing={editing ? null : <DoneButton />}
+        footer={editing ? <SaveButton form="edit-form" kind={current.kind} busy={saving}>Save changes</SaveButton> : null}
         dirty={editing && dirty}
         discardTitle="Discard your changes?"
         // While anything waits on the server the sheet can't be dismissed, so

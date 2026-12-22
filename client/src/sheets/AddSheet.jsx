@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { BarButton, Sheet, useSheet } from '../components/Sheet';
+import { BarButton, SaveButton, Sheet, useSheet } from '../components/Sheet';
 import { Segmented } from '../components/Segmented';
+import { KINDS, KIND_LABEL, RECORD_LABEL } from '../components/kinds';
 import { useToast } from '../components/Toast';
 import { expenseTotal } from '../lib/catalog';
 import { formatCount, formatCurrency, formatShortDate } from '../lib/format';
@@ -9,12 +10,7 @@ import { ExpenseForm } from './ExpenseForm';
 import { HarvestForm } from './HarvestForm';
 import { SaleForm } from './SaleForm';
 
-const KINDS = [
-  { value: 'sale', label: 'Sale' },
-  { value: 'expense', label: 'Expense' },
-  { value: 'harvest', label: 'Harvest' },
-];
-const TITLES = { sale: 'New sale', expense: 'New expense', harvest: 'New harvest' };
+const KIND_OPTIONS = KINDS.map((kind) => ({ value: kind, label: KIND_LABEL[kind], kind }));
 const NOTHING_DIRTY = { sale: false, expense: false, harvest: false };
 
 // Every form sits in the same grid cell; the one not showing is invisible.
@@ -29,9 +25,10 @@ function CancelButton() {
   return <BarButton onClick={requestClose}>Cancel</BarButton>;
 }
 
-// Recording a new entry: the + button opens it on Sale, and the Overview's
-// Record buttons on whichever kind they name. The type control switches
-// between the three forms; Save in the top bar submits the one showing.
+// Recording a new entry: the Record buttons open it on whichever kind they
+// name, and Record on the Records screen on Sale. The type control switches
+// between the three forms; the Save button at the bottom submits the one
+// showing.
 // After a save the sheet closes and a toast confirms it. Mount it once and
 // toggle `open`, like any Sheet. `actions` holds addSale, addExpense and
 // addHarvest, which resolve with the saved entry.
@@ -64,7 +61,7 @@ export function AddSheet({ open, initialKind, ledger, actions, today, onClose })
   // Each form reports when it gains or loses unsaved input. Keeping the same
   // object when nothing changed saves a needless re-render.
   const markDirty = (form) => (isDirty) => setDirty((all) => (all[form] === isDirty ? all : { ...all, [form]: isDirty }));
-  const dirtyForms = KINDS.map((option) => option.value).filter((form) => dirty[form]);
+  const dirtyForms = KINDS.filter((form) => dirty[form]);
   const discardTitle = dirtyForms.length > 1 ? 'Discard these entries?' : `Discard this ${dirtyForms[0] ?? kind}?`;
 
   // A back-dated entry's toast says which day it went to, so it doesn't seem
@@ -95,9 +92,9 @@ export function AddSheet({ open, initialKind, ledger, actions, today, onClose })
     <Sheet
       open={open}
       onClose={onClose}
-      title={TITLES[kind]}
+      title={RECORD_LABEL[kind]}
       leading={<CancelButton />}
-      trailing={<BarButton type="submit" form={`${kind}-form`} emphasis busy={saving}>Save</BarButton>}
+      footer={<SaveButton form={`${kind}-form`} kind={kind} busy={saving}>{`Save ${kind}`}</SaveButton>}
       dirty={dirtyForms.length > 0}
       discardTitle={discardTitle}
       busy={saving}
@@ -109,7 +106,7 @@ export function AddSheet({ open, initialKind, ledger, actions, today, onClose })
         {/* Locked while a save runs, like the form itself, so the form
             being saved can't be swapped out of sight. */}
         <fieldset disabled={saving} className="min-w-0">
-          <Segmented raised name="entry-type" label="Entry type" options={KINDS} value={kind} onChange={setKind} />
+          <Segmented raised name="entry-type" label="Entry type" options={KIND_OPTIONS} value={kind} onChange={setKind} />
         </fieldset>
         {/* All three forms stay mounted while the sheet is open, so switching
             type and back loses nothing. They share one grid cell, so the

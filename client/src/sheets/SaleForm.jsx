@@ -20,7 +20,7 @@ const UTANG_NOTE = 'Saved as utang. It counts as revenue once you mark it paid.'
 // A new sale starts on the last sale's size, with the price fields empty:
 // each sale's price is typed.
 //
-// Its Save button lives in the sheet's top bar, outside this <form>, and
+// Its Save button lives in the sheet's footer, outside this <form>, and
 // reaches it through the form's `id`. `onSubmit(payload)` returns a
 // promise; if it rejects, an error banner shows and every value stays.
 export function SaleForm({ id, sale, sales, today, onSubmit, onDirtyChange, onSavingChange }) {

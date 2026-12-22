@@ -8,7 +8,7 @@ import { useEntryForm } from './useEntryForm';
 // A harvest: the eggs collected and the eggs rejected, each as trays and
 // loose pcs, and the date. There's no note, and no edit: the API can't
 // change a harvest. The footer shows the good eggs as the numbers are typed.
-// Save lives in the sheet's top bar and reaches this form through its `id`,
+// Save lives in the sheet's footer and reaches this form through its `id`,
 // as in SaleForm; `onSubmit(payload)` returns a promise, and a rejection
 // shows a banner with every value kept.
 export function HarvestForm({ id, today, onSubmit, onDirtyChange, onSavingChange }) {

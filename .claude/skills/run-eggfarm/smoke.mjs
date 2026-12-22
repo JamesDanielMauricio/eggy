@@ -164,6 +164,27 @@ async function sheetReady(title, what, settle = 400) {
   const shown = await page.evaluate(SHEET_TITLE);
   throw new Error(`${what} should open ${title ?? 'a sheet'} and leave it open, but ${opened ? 'it closed again by itself' : `it never opened (open sheet: ${JSON.stringify(shown)})`}`);
 }
+// The open sheet's Save button: its words and colours, and where it sits.
+// `within` is whether the whole button shows inside the window.
+const KIND_COLOURS = { sale: 'rgb(54, 217, 138)', expense: 'rgb(255, 122, 92)', harvest: 'rgb(255, 201, 61)' };
+const readSave = () => page.evaluate(`(() => {
+  const panel = document.querySelector('${SHEET} .sheet-body').parentElement;
+  const all = panel.querySelectorAll('button[type="submit"]');
+  const button = all[0];
+  if (!button) return null;
+  const style = getComputedStyle(button);
+  const box = button.getBoundingClientRect();
+  return {
+    count: all.length, text: button.textContent.trim(), fill: style.backgroundColor, ink: style.color,
+    top: Math.round(box.top), height: Math.round(box.height), wide: Math.round(panel.getBoundingClientRect().width - box.width),
+    within: box.top >= 0 && box.bottom <= innerHeight, pinned: !!button.closest('.sheet-footer'), inBody: !!button.closest('.sheet-body'),
+    barButtons: [...panel.querySelector('h2').parentElement.querySelectorAll('button')].map((b) => b.textContent.trim()).join(' '),
+  };
+})()`);
+// One full-width Save under the form, in the kind's colour with dark words,
+// and nothing but Cancel left in the top bar.
+const saveIs = (save, words, kind) => save?.count === 1 && save.text === words && save.fill === KIND_COLOURS[kind] && save.ink === 'rgb(25, 25, 25)'
+  && save.pinned && !save.inBody && save.within && save.height >= 52 && save.wide === 32 && save.barButtons === 'Cancel';
 async function openAccountSheet() {
   await page.click('button[aria-label="Account"]');
   await sheetReady('Account', 'the Account button');
@@ -445,7 +466,7 @@ const sections = {
       await page.click(`${TABS} a[href="#activity"]`);
       await until(heading('Records'), 5000);
       await page.click('button.record-entry');
-      await sheetReady('New sale', 'the Record button');
+      await sheetReady('Record a sale', 'the Record button');
       await page.evaluate(`(() => {
         window.__reopened = false;
         const dialog = document.querySelector(${JSON.stringify(SHEET)});
@@ -461,7 +482,7 @@ const sections = {
       await until('window.__reopened', 5000);
       await page.sleep(1200);
       const reopened = await page.evaluate(SHEET_TITLE);
-      check('a sheet opened again the instant it closed stays open', reopened === 'New sale', `open sheet: ${JSON.stringify(reopened)}, ${await where()}`);
+      check('a sheet opened again the instant it closed stays open', reopened === 'Record a sale', `open sheet: ${JSON.stringify(reopened)}, ${await where()}`);
       // Back only from the sheet's own entry: from anywhere else it could
       // leave the app and end the run.
       if (reopened && (await page.evaluate('history.state?.sheet === true'))) {
@@ -488,7 +509,7 @@ const sections = {
       })()`);
       await page.sleep(1500);
       const opened = await page.evaluate(SHEET_TITLE);
-      check('Record tapped just after Home tab opens New sale, and it stays open', opened === 'New sale', `open sheet: ${JSON.stringify(opened)}, ${await where()}`);
+      check('Record tapped just after Home tab opens the sheet, and it stays open', opened === 'Record a sale', `open sheet: ${JSON.stringify(opened)}, ${await where()}`);
       if (opened && (await page.evaluate('history.state?.sheet === true'))) {
         await back();
         const closed = await until(noDialogOpen, 5000);
@@ -1548,14 +1569,14 @@ const sections = {
     })()`);
     async function openSheet() {
       await page.click('button.record-button[data-kind="sale"]');
-      return sheetReady('New sale', 'Record a sale');
+      return sheetReady('Record a sale', 'Record a sale');
     }
 
     // Opening: Sale, the last sale's size, an empty price, and focus on the
     // sheet's title, with no ring drawn.
-    check('Record a sale opens the New sale sheet', await openSheet(), await text(`${SHEET} h2`));
+    check('Record a sale on Home opens the sheet', await openSheet(), await text(`${SHEET} h2`));
     const addFocus = await page.evaluate(FOCUSED);
-    check('it opens with focus on its title, New sale, not on Cancel or Save, and no ring is drawn', addFocus.tag === 'H2' && addFocus.text === 'New sale' && addFocus.ring === 'none', JSON.stringify(addFocus));
+    check('it opens with focus on its title, Record a sale, not on Cancel or Save, and no ring is drawn', addFocus.tag === 'H2' && addFocus.text === 'Record a sale' && addFocus.ring === 'none', JSON.stringify(addFocus));
     check('it starts on Sale', await exists('input[name="entry-type"][value="sale"]:checked'));
     // A sheet scrolls on its own when its form is taller than the window,
     // with the scrollbar drawn on the sheet.
@@ -1571,11 +1592,49 @@ const sections = {
     check('Per tray, Per egg and Total all start empty', Object.values(startPrices).every((v) => v === ''), JSON.stringify(startPrices));
     const saleHint = await page.evaluate(`document.querySelector(${JSON.stringify(field('Note'))})?.placeholder`);
     check('the sale\'s note hints at the customer', saleHint === 'Customer or note', saleHint);
+    // A typical sale needs no scrolling: everything down to Paid shows above
+    // Save, which shows too. Date (today) and Note (optional) come after.
     const fit = await page.evaluate(`(() => {
       const body = document.querySelector(${JSON.stringify(`${SHEET} .sheet-body`)});
-      return { scroll: body.scrollHeight, client: body.clientHeight };
+      const paid = document.querySelector('#sale-form input[role="switch"]').closest('label').getBoundingClientRect();
+      const footer = document.querySelector(${JSON.stringify(`${SHEET} .sheet-footer`)})?.getBoundingClientRect();
+      return { scrolled: body.scrollTop, paid: Math.round(paid.bottom), footer: footer ? Math.round(footer.top) : null };
     })()`);
-    check('the whole sale form fits at 390×844 without scrolling', fit.scroll <= fit.client + 1, `${fit.scroll}px of content in ${fit.client}px`);
+    check('at 390×844 everything down to Paid shows above Save, without scrolling', fit.scrolled === 0 && fit.footer !== null && fit.paid <= fit.footer, JSON.stringify(fit));
+    const save = await readSave();
+    check('Save sale is one big green button under the form, and only Cancel is in the top bar', saveIs(save, 'Save sale', 'sale'), JSON.stringify(save));
+    await page.evaluate(`(() => { const body = document.querySelector(${JSON.stringify(`${SHEET} .sheet-body`)}); body.scrollTop = body.scrollHeight; })()`);
+    await page.sleep(100);
+    const saveAtEnd = await readSave();
+    check('and it stays put when the form is scrolled to its end', saveAtEnd?.within && saveAtEnd.top === save?.top, JSON.stringify(saveAtEnd));
+    await page.evaluate(`document.querySelector(${JSON.stringify(`${SHEET} .sheet-body`)}).scrollTop = 0`);
+    // The chosen kind wears its colour in the switch above too.
+    const typeThumb = () => page.evaluate(`(() => {
+      const label = document.querySelector('input[name="entry-type"]:checked').closest('label');
+      return { fill: getComputedStyle(label.querySelector('[data-thumb]')).backgroundColor, ink: getComputedStyle(label).color, ring: (() => { const input = label.querySelector('input'); input.focus(); return getComputedStyle(label).outlineColor; })() };
+    })()`);
+    await page.press('Tab');
+    const thumb = await typeThumb();
+    check('Sale is chosen in green, with its words and focus ring dark', thumb.fill === KIND_COLOURS.sale && thumb.ink === 'rgb(25, 25, 25)' && thumb.ring === 'rgb(25, 25, 25)', JSON.stringify(thumb));
+
+    // Review Focus 2: the keyboard comes up while someone is typing. On a
+    // short screen (a phone on its side) a pinned Save would leave no room
+    // for the fields, so it moves to the end of the form; the field being
+    // typed in keeps its focus and its words, both ways.
+    await page.type(field('Note'), 'Aling Nena');
+    const typing = () => page.evaluate(`({ focus: document.activeElement?.getAttribute('aria-label'), note: document.querySelector(${JSON.stringify(field('Note'))}).value })`);
+    const stillTyping = (now) => now.focus === 'Note' && now.note === 'Aling Nena';
+    await page.setViewport(390, 340);
+    await page.sleep(300);
+    const shortSave = await readSave();
+    const shortTyping = await typing();
+    check('with 340px of height, Save moves into the form, and the note being typed keeps its focus and words', shortSave?.count === 1 && shortSave.inBody && !shortSave.pinned && stillTyping(shortTyping), `${JSON.stringify(shortSave)} ${JSON.stringify(shortTyping)}`);
+    await page.setViewport(390, 844);
+    await page.sleep(300);
+    const tallSave = await readSave();
+    const tallTyping = await typing();
+    check('and with the height back, Save is pinned again, still with the note', !!tallSave?.pinned && !tallSave.inBody && stillTyping(tallTyping), `${JSON.stringify(tallSave)} ${JSON.stringify(tallTyping)}`);
+    await page.type(field('Note'), '');
     const targets = await page.evaluate(`(() => {
       const form = document.querySelector(${JSON.stringify(FORM)});
       const small = [...form.querySelectorAll('button')].filter((el) => { const r = el.getBoundingClientRect(); return r.width < 44 || r.height < 44; });
@@ -1598,25 +1657,25 @@ const sections = {
     check('at 360px all seven sizes read in full, and nothing is wider than the sheet', narrow.segments === 7 && narrow.clipped.length === 0 && narrow.sheetFits, JSON.stringify(narrow));
 
     // On a tall phone the panel is as tall as the form, not a fixed 92% of
-    // the screen with an empty band under the last row (spec §7.2: "as tall
-    // as its content, up to 92% of the screen"). Under the Note row there
-    // should be only the body's own bottom padding.
-    await page.setViewport(430, 932);
+    // the screen with an empty band under the last row. Between the Note row
+    // and Save there should be only the body's own bottom padding.
+    await page.setViewport(430, 1040);
     await page.sleep(300);
     const tall = await page.evaluate(`(() => {
       const body = document.querySelector(${JSON.stringify(`${SHEET} .sheet-body`)});
       const panel = body.parentElement.getBoundingClientRect();
+      const footer = document.querySelector(${JSON.stringify(`${SHEET} .sheet-footer`)}).getBoundingClientRect();
       const note = document.querySelector(${JSON.stringify(field('Note'))}).closest('label').getBoundingClientRect();
       return {
         panel: Math.round(panel.height),
         cap: Math.round(innerHeight * 0.92),
-        band: Math.round(panel.bottom - note.bottom),
+        band: Math.round(footer.top - note.bottom),
         padding: parseFloat(getComputedStyle(body).paddingBottom),
         scrolls: body.scrollHeight > body.clientHeight + 1,
       };
     })()`);
     check(
-      'at 430×932 the sheet is as tall as the form, with no empty band under Note',
+      'at 430×1040 the sheet is as tall as the form, with no empty band under Note',
       tall.panel < tall.cap && tall.band <= tall.padding + 1 && !tall.scrolls,
       JSON.stringify(tall),
     );
@@ -1631,8 +1690,17 @@ const sections = {
     // A size that has sold before, so choosing it could have filled in its
     // last price.
     const other = EGG_SIZES.find((s) => s !== size && L0.sales.some((sale) => sale.eggSize === s)) ?? EGG_SIZES.find((s) => s !== size);
+    // page.click scrolls what it presses to the middle of the form first. That
+    // scroll is undone here, so anything a size is then seen to have moved by
+    // is the choice's own doing.
+    const chooseSize = async (name) => {
+      const BODY = `document.querySelector(${JSON.stringify(`${SHEET} .sheet-body`)})`;
+      const before = await page.evaluate(`${BODY}.scrollTop`);
+      await page.click(sizeSegment(name));
+      await page.evaluate(`${BODY}.scrollTop = ${before}`);
+    };
     const sizesBefore = await segmentsOf('egg-size', FORM);
-    await page.click(sizeSegment(other));
+    await chooseSize(other);
     const sizesAfter = await segmentsOf('egg-size', FORM);
     check(
       `choosing ${other} moves the heavy weight to it, and none of the seven size segments moves or changes size`,
@@ -1649,13 +1717,8 @@ const sections = {
     // still moves none of them.
     await page.evaluate(`document.documentElement.style.fontSize = '200%'`);
     await page.sleep(300);
-    // A click scrolls what it presses to the middle first. Done here ahead
-    // of measuring, so the only thing left that could move a segment is the
-    // choice itself.
-    await page.evaluate(`document.querySelector(${JSON.stringify(sizeSegment(third))}).scrollIntoView({ block: 'center', behavior: 'instant' })`);
-    await page.sleep(100);
     const largeSizes = await segmentsOf('egg-size', FORM);
-    await page.click(sizeSegment(third));
+    await chooseSize(third);
     const largeSizesAfter = await segmentsOf('egg-size', FORM);
     check(
       `with 200% text, where the sizes wrap, choosing ${third} moves nothing either`,
@@ -1674,9 +1737,9 @@ const sections = {
     await page.sleep(300);
     const wider = ['Jumbo', 'Reject'].find((s) => s !== third);
     const arialSizes = await segmentsOf('egg-size', FORM);
-    await page.click(sizeSegment(wider));
+    await chooseSize(wider);
     const arialSizesWider = await segmentsOf('egg-size', FORM);
-    await page.click(sizeSegment(third));
+    await chooseSize(third);
     const arialSizesBack = await segmentsOf('egg-size', FORM);
     await page.evaluate(`document.getElementById('smoke-arial')?.remove()`);
     await page.sleep(300);
@@ -1958,13 +2021,13 @@ const sections = {
     const setType = (value) => page.click(`label:has(input[name="entry-type"][value="${value}"])`);
 
     // Sale: only that the button opens its own kind; addSale records one.
-    check('Record a sale opens New sale', await recordButton('sale', 'New sale'), await text(`${SHEET} h2`));
+    check('Record a sale opens the sheet under that name', await recordButton('sale', 'Record a sale'), await text(`${SHEET} h2`));
     check('the Sale type is selected', await exists('input[name="entry-type"][value="sale"]:checked'));
     await page.press('Escape');
     await until(noDialogOpen);
 
     // Expense.
-    check('Record an expense opens New expense', await recordButton('expense', 'New expense'), await text(`${SHEET} h2`));
+    check('Record an expense opens the sheet under that name', await recordButton('expense', 'Record an expense'), await text(`${SHEET} h2`));
     check('the Expense type is selected', await exists('input[name="entry-type"][value="expense"]:checked'));
     check(`the item is the last expense's (${item})`, await exists(`${EXP} input[name="expense-item"][value="${item}"]:checked`));
     check('the quantity starts at 1', (await valueIn(EXP, 'Quantity')) === '1', await valueIn(EXP, 'Quantity'));
@@ -1974,6 +2037,8 @@ const sections = {
     check('Per item and Total start empty', expensePrices.perItem === '' && expensePrices.total === '', JSON.stringify(expensePrices));
     const expenseHint = await page.evaluate(`document.querySelector(${JSON.stringify(inField(EXP, 'Note'))})?.placeholder`);
     check('the expense\'s note hints at the supplier, not a customer', expenseHint === 'Supplier or note', expenseHint);
+    const expenseSave = await readSave();
+    check('its button reads Save expense, in coral', saveIs(expenseSave, 'Save expense', 'expense'), JSON.stringify(expenseSave));
     await shot('16-add-expense');
 
     const itemsBefore = await segmentsOf('expense-item', EXP);
@@ -2029,7 +2094,7 @@ const sections = {
     // are read on each type: a form hidden with display:none would give the
     // panel the height of whichever form showed.
     await page.click('button.record-button[data-kind="sale"]');
-    await sheetReady('New sale', 'Record a sale');
+    await sheetReady('Record a sale', 'Record a sale');
     await page.type(inField('#sale-form', 'Trays'), '4');
     const geometry = () => page.evaluate(`(() => {
       const body = document.querySelector(${JSON.stringify(`${SHEET} .sheet-body`)});
@@ -2039,7 +2104,7 @@ const sections = {
     })()`);
     const onSale = await geometry();
     await setType('expense');
-    check('switching to Expense changes the title', await until(`document.querySelector(${JSON.stringify(`${SHEET} h2`)})?.textContent === 'New expense'`), await text(`${SHEET} h2`));
+    check('switching to Expense changes the title', await until(`document.querySelector(${JSON.stringify(`${SHEET} h2`)})?.textContent === 'Record an expense'`), await text(`${SHEET} h2`));
     await page.sleep(300);
     const onExpense = await geometry();
     await setType('harvest');
@@ -2069,12 +2134,14 @@ const sections = {
     check('Discard closes it', await until(noDialogOpen));
 
     // Harvest.
-    check('Record a harvest opens New harvest', await recordButton('harvest', 'New harvest'), await text(`${SHEET} h2`));
+    check('Record a harvest opens the sheet under that name', await recordButton('harvest', 'Record a harvest'), await text(`${SHEET} h2`));
     await page.type(inField(HAR, 'Harvested trays'), '34');
     await page.type(inField(HAR, 'Harvested pcs'), '12');
     await page.type(inField(HAR, 'Rejected pcs'), '24');
     const good = await text(`${HAR} .good-eggs`);
     check('34 trays + 12 pcs less 24 rejected reads the good eggs', good === 'Good eggs: 1,008 (33 trays + 18 pcs)', good);
+    const harvestSave = await readSave();
+    check('its button reads Save harvest, in yellow', saveIs(harvestSave, 'Save harvest', 'harvest'), JSON.stringify(harvestSave));
     await shot('17-add-harvest');
     await page.click('button[form="harvest-form"]');
     check('Save confirms "Harvest saved · 1,008 good eggs"', await until(`(${TOAST}) === 'Harvest saved · 1,008 good eggs'`, 5000), await page.evaluate(TOAST));
@@ -2084,7 +2151,7 @@ const sections = {
     check('exactly one harvest was saved, with the right values', L2.harvests.length === L1.harvests.length + 1 && savedHarvest?.harvested === 1032 && savedHarvest.rejected === 24, JSON.stringify(savedHarvest));
 
     // Harvest validation.
-    await recordButton('harvest', 'New harvest');
+    await recordButton('harvest', 'Record a harvest');
     await page.type(inField(HAR, 'Harvested pcs'), '5');
     await page.type(inField(HAR, 'Rejected pcs'), '6');
     await page.click('button[form="harvest-form"]');
@@ -2112,13 +2179,13 @@ const sections = {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(value)});
       el.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
-    await recordButton('expense', 'New expense');
+    await recordButton('expense', 'Record an expense');
     await page.type(inField(EXP, 'Per item'), '150');
     await setDate(EXP, yesterday);
     await page.click('button[form="expense-form"]');
     check(`a back-dated expense's toast ends ${suffix}`, await until(`(${TOAST}).startsWith('Expense saved') && (${TOAST}).endsWith(${JSON.stringify(suffix)})`, 5000), await page.evaluate(TOAST));
     await until(noDialogOpen);
-    await recordButton('harvest', 'New harvest');
+    await recordButton('harvest', 'Record a harvest');
     await page.type(inField(HAR, 'Harvested pcs'), '9');
     await setDate(HAR, yesterday);
     await page.click('button[form="harvest-form"]');
@@ -2342,7 +2409,7 @@ const sections = {
       check('Expenses with none says so and offers one button', (await until(`document.querySelector('.empty-state p')?.textContent === 'No expenses yet. Record one and it shows up here.'`)) && (await kindsOffered()) === 'expense', `${await text('.empty-state')} · ${await kindsOffered()}`);
       await page.evaluate(`document.querySelector('.empty-state .record-button')?.focus()`);
       await page.press('Enter');
-      check('which opens the sheet on Expense', (await sheetReady('New expense', 'the empty list\'s button')) && (await exists('input[name="entry-type"][value="expense"]:checked')));
+      check('which opens the sheet on Expense', (await sheetReady('Record an expense', 'the empty list\'s button')) && (await exists('input[name="entry-type"][value="expense"]:checked')));
       // Saving it takes the empty screen away, and the button with it. The
       // keyboard carries on from Record in the title row, not from the page.
       await page.type('#expense-form input[aria-label="Per item"]', '100');
@@ -2479,6 +2546,8 @@ const sections = {
     const amountShown = await text('.details-amount');
     await pressButton('Edit');
     check('Edit opens the Edit sale form', await sheetTitleIs('Edit sale'), await title());
+    const editSave = await readSave();
+    check('its button reads Save changes, in the sale\'s green', saveIs(editSave, 'Save changes', 'sale'), JSON.stringify(editSave));
     check('with no entry-type segments', !(await exists('input[name="entry-type"]')));
     // Its prices read the way money reads everywhere: the total as the
     // details showed it, grouped in thousands.

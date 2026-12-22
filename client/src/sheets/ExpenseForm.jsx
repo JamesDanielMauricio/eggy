@@ -20,7 +20,7 @@ const amount = (text) => {
 // `expense`) an edit of that expense. A new expense starts on the last
 // expense's item, with the price fields empty. `onSubmit(payload)` returns a
 // promise; if it rejects, a banner shows and every value stays. Save lives in
-// the sheet's top bar and reaches this form through its `id`, as in SaleForm.
+// the sheet's footer and reaches this form through its `id`, as in SaleForm.
 export function ExpenseForm({ id, expense, expenses, today, onSubmit, onDirtyChange, onSavingChange }) {
   // The values the form opened with, worked out once: they fill the fields,
   // and "dirty" (is there input to lose?) compares against them.

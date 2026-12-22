@@ -5,6 +5,7 @@ import { appHistory } from '../lib/appHistory';
 import { SPRING } from '../lib/motion';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { ConfirmDialog } from './ConfirmDialog';
+import { KIND_FILL } from './kinds';
 import { DialogToastHost } from './Toast';
 
 // Letting go of a dragged sheet closes it when it has travelled more than
@@ -14,6 +15,10 @@ import { DialogToastHost } from './Toast';
 // throws away the sheet.
 const CLOSE_DISTANCE = 120;
 const CLOSE_VELOCITY = 500;
+
+// With less visible height than this in px (a phone on its side with the
+// keyboard up), a pinned footer would take most of the room the fields need.
+const MIN_PINNED_HEIGHT = 360;
 
 const INSTANT = { duration: 0 };
 
@@ -43,11 +48,16 @@ export function useSheet() {
 // sheets are. Without it the panel is always that tall, which keeps the top
 // bar in one place while what's below it changes.
 //
+// `footer` is the sheet's main button (see SaveButton). It sits under the
+// scrolling part, not over it, so it's always in view and can never cover the
+// field that has focus. When there's too little height for that, it goes at
+// the end of the scrolling part instead.
+//
 // `onBack` hears the owner's Back press first, for a question the content
 // keeps open over the sheet in a dialog of its own (the details sheet's
 // "Delete this sale?"). It answers that question and returns true, and the
 // sheet stays open; false lets the sheet handle the press as usual.
-export function Sheet({ open, onClose, title, leading, trailing, dirty = false, discardTitle, busy = false, fitContent = false, onBack, children }) {
+export function Sheet({ open, onClose, title, leading, trailing, footer, dirty = false, discardTitle, busy = false, fitContent = false, onBack, children }) {
   const dialogRef = useRef(null);
   const titleRef = useRef(null);
   const titleId = useId();
@@ -282,6 +292,7 @@ export function Sheet({ open, onClose, title, leading, trailing, dirty = false, 
               title={title}
               leading={leading}
               trailing={trailing}
+              footer={footer}
               onPanelPointerDown={handlePanelPointerDown}
               onDragEnd={handleDragEnd}
             >
@@ -309,7 +320,7 @@ export function Sheet({ open, onClose, title, leading, trailing, dirty = false, 
 // The dimmed backdrop and the panel. A component of its own so it can ask
 // whether it's on its way out (useIsPresent): a leaving panel is made inert,
 // so a second tap during its exit can't press anything in it.
-function SheetLayer({ wide, fitContent, visibleHeight, titleId, titleRef, title, leading, trailing, onPanelPointerDown, onDragEnd, children }) {
+function SheetLayer({ wide, fitContent, visibleHeight, titleId, titleRef, title, leading, trailing, footer, onPanelPointerDown, onDragEnd, children }) {
   const present = useIsPresent();
   const reduce = useReducedMotion();
   const dragControls = useDragControls();
@@ -319,6 +330,7 @@ function SheetLayer({ wide, fitContent, visibleHeight, titleId, titleRef, title,
   // (8px short of it). With an iPhone keyboard up that part shrinks, and the
   // sheet shrinks with it, so its top bar stays on screen above the keyboard.
   const height = visibleHeight ? `min(92dvh, ${visibleHeight - 8}px)` : '92dvh';
+  const pinned = !!footer && (visibleHeight === null || visibleHeight >= MIN_PINNED_HEIGHT);
 
   const panel = wide
     ? {
@@ -382,36 +394,51 @@ function SheetLayer({ wide, fitContent, visibleHeight, titleId, titleRef, title,
             <div className="justify-self-end @max-[18rem]:col-start-2 @max-[18rem]:row-start-1">{trailing}</div>
           </div>
         </div>
-        <div className="sheet-body min-h-0 flex-auto overflow-y-auto overscroll-contain px-4 pb-[max(env(safe-area-inset-bottom),1rem)]">
+        {/* Whichever part is lowest pads for the iPhone's home indicator. */}
+        <div className={`sheet-body min-h-0 flex-auto overflow-y-auto overscroll-contain px-4 ${pinned ? 'pb-4' : 'pb-[max(env(safe-area-inset-bottom),1rem)]'}`}>
           {children}
+          {footer && !pinned && <div className="mt-6">{footer}</div>}
         </div>
+        {pinned && (
+          <div className="sheet-footer shrink-0 border-t-[0.5px] border-separator px-4 pt-2.5 pb-[max(env(safe-area-inset-bottom),1rem)]">
+            {footer}
+          </div>
+        )}
       </motion.div>
     </>
   );
 }
 
-// A text button for the sheet's top bar, like Cancel or Save. `busy` shows a
-// save in progress: a spinner and "Saving…". It's aria-disabled rather than
-// disabled, because a disabled button drops keyboard focus (it lands on the
-// page body) and screen readers stop announcing it; the click is ignored here
-// instead, including a submit button's form submission.
-export function BarButton({ children, onClick, type = 'button', form, emphasis = false, busy = false }) {
-  function handleClick(event) {
-    if (busy) {
-      event.preventDefault();
-      return;
-    }
-    onClick?.(event);
-  }
+// A text button for the sheet's top bar, like Cancel or Done.
+export function BarButton({ children, onClick, emphasis = false }) {
   return (
     <button
-      type={type}
+      type="button"
+      onClick={onClick}
+      className={`inline-flex min-h-11 min-w-11 items-center justify-center text-body text-tint hover:opacity-70 active:opacity-50 ${emphasis ? 'font-black' : 'font-extrabold'}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+// The one big button at the end of a form, in the colour of the kind of record
+// it saves. It sits in the sheet's footer, outside the <form>, and submits it
+// through the form's id. `busy` shows a save in progress: a spinner and
+// "Saving…". It's aria-disabled rather than disabled, because a disabled
+// button drops keyboard focus (it lands on the page body) and screen readers
+// stop announcing it; the press is ignored here instead, and with it the
+// form submission it would have made.
+export function SaveButton({ form, kind, busy = false, children }) {
+  return (
+    <button
+      type="submit"
       form={form}
       aria-disabled={busy || undefined}
-      onClick={handleClick}
-      className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 text-body ${emphasis ? 'font-black' : 'font-extrabold'} ${busy ? 'text-label-2' : 'text-tint hover:opacity-70 active:opacity-50'}`}
+      onClick={(event) => { if (busy) event.preventDefault(); }}
+      className={`flex min-h-[3.375rem] w-full items-center justify-center gap-2 rounded-button px-4 text-headline text-on-kind ${KIND_FILL[kind]} ${busy ? '' : 'hover:brightness-95 active:brightness-90'}`}
     >
-      {busy && <LoaderCircle size={17} className="motion-safe:animate-spin" aria-hidden="true" />}
+      {busy && <LoaderCircle size={20} className="motion-safe:animate-spin" aria-hidden="true" />}
       {busy ? 'Saving…' : children}
     </button>
   );

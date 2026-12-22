@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
+import { KIND_FILL } from './kinds';
 
 // A label that turns heavy when it's chosen, so the choice shows in the
 // words as well as in the fill behind them: colour never works alone. Every
@@ -24,7 +25,8 @@ export function ChoiceLabel({ text, selected, className = '' }) {
 // Each option's label is the segment, and an ink thumb glides to the chosen
 // one, whose label turns heavy and takes the colour that reads on ink.
 // `ariaLabel` is for an option whose visible text alone wouldn't make sense
-// read out. `raised` is for a control inside a sheet, where the track takes
+// read out. An option with a `kind` (sale, expense, harvest) wears that kind's
+// colour when chosen instead of ink, with its words and focus ring dark. `raised` is for a control inside a sheet, where the track takes
 // the raised colour, as the sheet's other groups do (see Banner).
 //
 // Segments are all the same width, unless `proportional`: then each is as
@@ -53,14 +55,15 @@ export function Segmented({ name, label, options, value, onChange, proportional 
       <div role="radiogroup" aria-label={label} className={`flex w-full flex-wrap rounded-[1.375rem] ${raised ? 'bg-surface-raised' : 'bg-surface'}`}>
         {options.map((option) => {
           const selected = option.value === value;
+          const chosen = option.kind ? 'text-on-kind has-focus-visible:outline-on-kind' : 'text-on-ink has-focus-visible:outline-on-ink';
           return (
             <label
               key={option.value}
               // The radio itself is invisible, so the ring is drawn on the
               // segment when the radio inside has keyboard focus. Tab lands
-              // on the chosen one, which is filled with ink, so there the
+              // on the chosen one, which is filled, so there the
               // ring is drawn inside the fill in the colour of its text.
-              className={`relative flex min-h-11 min-w-max ${proportional ? 'flex-auto' : 'flex-1'} cursor-pointer items-center justify-center rounded-full text-subhead has-focus-visible:outline-2 has-focus-visible:-outline-offset-7 ${selected ? 'text-on-ink has-focus-visible:outline-on-ink' : 'has-focus-visible:outline-tint'}`}
+              className={`relative flex min-h-11 min-w-max ${proportional ? 'flex-auto' : 'flex-1'} cursor-pointer items-center justify-center rounded-full text-subhead has-focus-visible:outline-2 has-focus-visible:-outline-offset-7 ${selected ? chosen : 'has-focus-visible:outline-tint'}`}
             >
               <input
                 type="radio"
@@ -79,7 +82,7 @@ export function Segmented({ name, label, options, value, onChange, proportional 
                   layoutId="segmented-thumb"
                   aria-hidden="true"
                   data-thumb=""
-                  className="absolute inset-1 rounded-full bg-label"
+                  className={`absolute inset-1 rounded-full ${KIND_FILL[option.kind] ?? 'bg-label'}`}
                   transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: 'easeOut' }}
                 />
               )}
