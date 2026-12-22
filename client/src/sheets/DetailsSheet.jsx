@@ -111,6 +111,15 @@ function DetailRows({ kind, record }) {
   );
 }
 
+// This sheet shows either the details or the edit form, one taking the
+// other's place in the same scrolling panel, and the panel would keep its
+// position. Edit is at the end of the details, so on a small phone the form
+// would open partway down, its first field out of sight. As a `ref`, this is
+// called when each one appears, and starts it at its top.
+function startAtTop(element) {
+  if (element) element.closest('.sheet-body').scrollTop = 0;
+}
+
 // One entry in full: its figures, and what can be done with it (mark a sale
 // paid, edit a sale or expense, delete any entry). It is open while
 // `entryKey` ("sale:<id>" and so on, from the Activity rows) is set. The
@@ -268,7 +277,7 @@ export function DetailsSheet({ entryKey, ledger, actions, today, onClose }) {
         fitContent
       >
         {current && editing && (
-          <div>
+          <div ref={startAtTop}>
             {current.kind === 'sale' ? (
               <SaleForm
                 key={`edit-${editCount}`}
@@ -295,7 +304,7 @@ export function DetailsSheet({ entryKey, ledger, actions, today, onClose }) {
           </div>
         )}
         {current && !editing && (
-          <div className="pt-2">
+          <div ref={startAtTop} className="pt-2">
             {error && (
               <div ref={bannerRef} className="mb-4">
                 <Banner raised>{error}</Banner>

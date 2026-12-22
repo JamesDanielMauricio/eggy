@@ -1,4 +1,4 @@
-// Display formatting shared by the Overview, the Activity list and the chart.
+// Display formatting shared by Home, the Records list, the forms and the chart.
 //
 // Every formatter is built once and reused. `n.toLocaleString('en-US', opts)`
 // quietly constructs a brand-new Intl.NumberFormat on every call — measured

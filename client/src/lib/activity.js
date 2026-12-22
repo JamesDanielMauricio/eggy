@@ -115,7 +115,7 @@ export function activityTotals(entries, filter, hasQuery) {
 }
 
 // Money in minus money out for one date. Utang is left out: it is not revenue
-// until it is paid, so counting it would disagree with the Overview's net.
+// until it is paid, so counting it would disagree with Home's profit.
 // A day with neither a paid sale nor an expense has no net (null, not 0).
 function dayNets(entries) {
   const nets = new Map();

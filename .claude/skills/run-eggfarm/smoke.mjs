@@ -1434,7 +1434,7 @@ const sections = {
       const main = document.querySelector('main')?.getBoundingClientRect();
       return details && card && main ? { detailsLeft: Math.round(details.left), cardRight: Math.round(card.right), mainWidth: Math.round(main.width) } : null;
     })()`);
-    check('at 1280px the details sit beside the balance card', !!wide && wide.detailsLeft >= wide.cardRight, JSON.stringify(wide));
+    check('at 1280px the details sit beside the result', !!wide && wide.detailsLeft >= wide.cardRight, JSON.stringify(wide));
     // The columns split even inside the phone-width column, so the width
     // is checked too: a breakpoint-order slip once kept it at 640px.
     check('and Home widens to 1040px for them', wide?.mainWidth === 1040, JSON.stringify(wide));
@@ -2110,6 +2110,62 @@ const sections = {
     await page.press('Escape');
     await until(noDialogOpen);
 
+    // A short screen (a small phone with its keyboard up), where Save moves to
+    // the end of the form: it comes right after the form showing, whichever
+    // kind that is. The other two are hidden in the same place and can be
+    // much taller; they once left Save 355px down, under a blank area.
+    const chooseKind = async (value) => { await page.evaluate(`document.querySelector('input[name="entry-type"][value="${value}"]').click()`); await page.sleep(150); };
+    await page.setViewport(390, 340);
+    await recordButton('sale', 'Record a sale');
+    await page.type(inField('#sale-form', 'Note'), 'Kept while away');
+    const afterForm = {};
+    for (const kind of ['sale', 'expense', 'harvest']) {
+      await chooseKind(kind);
+      afterForm[kind] = await page.evaluate(`(() => {
+        const save = document.querySelector(${JSON.stringify(`${SHEET} .sheet-body button[type="submit"]`)});
+        const form = document.querySelector('#${kind}-form');
+        return save && form ? Math.round(save.getBoundingClientRect().top - form.getBoundingClientRect().bottom) : null;
+      })()`);
+    }
+    check('with 340px of height, Save comes right after the form showing, for all three kinds', Object.values(afterForm).every((gap) => gap !== null && gap >= 0 && gap <= 32), JSON.stringify(afterForm));
+    await chooseKind('sale');
+    check('and a form that was out of sight still holds what was typed', (await valueIn('#sale-form', 'Note')) === 'Kept while away', String(await valueIn('#sale-form', 'Note')));
+    await page.type(inField('#sale-form', 'Note'), '');
+    // The limit itself, at the usual text size: 360px of height.
+    const saveAt = async (width, height) => { await page.setViewport(width, height); await page.sleep(200); const save = await readSave(); return save?.pinned ? 'pinned' : save?.inBody ? 'in the form' : 'missing'; };
+    const limit = [await saveAt(390, 360), await saveAt(390, 350)];
+    check('Save is pinned with 360px of height, and goes into the form with less', limit.join(' | ') === 'pinned | in the form', limit.join(' | '));
+    await page.setViewport(390, 844);
+    await page.press('Escape');
+    await until(noDialogOpen);
+
+    // Large text with the keyboard up: the top bar and Save are twice as tall,
+    // so a pinned Save leaves no room to see the field being typed in.
+    await page.evaluate(`document.documentElement.style.fontSize = '200%'`);
+    await recordButton('sale', 'Record a sale');
+    await page.evaluate(`document.querySelector(${JSON.stringify(inField('#sale-form', 'Per tray'))}).focus()`);
+    const seen = {};
+    for (const [width, height] of [[360, 380], [320, 365], [360, 440], [390, 508]]) {
+      await page.setViewport(width, height);
+      await page.sleep(250);
+      seen[`${width}×${height}`] = await page.evaluate(`(() => {
+        const field = document.activeElement;
+        const body = field.closest('.sheet-body');
+        if (!body || field.getAttribute('aria-label') !== 'Per tray') return { lostFocus: true };
+        field.scrollIntoView({ block: 'nearest' });
+        const f = field.getBoundingClientRect(); const b = body.getBoundingClientRect();
+        return { room: body.clientHeight, whole: f.top >= b.top - 1 && f.bottom <= b.bottom + 1 };
+      })()`);
+    }
+    check('with 200% text and little height, the form keeps room and the field being typed in shows whole', Object.values(seen).every((s) => s.whole && s.room >= 170), JSON.stringify(seen));
+    const bigText = await saveAt(360, 640);
+    check('and on a 360×640 phone with no keyboard up, Save is pinned at 200% text too', bigText === 'pinned', bigText);
+    await page.setViewport(390, 844);
+    await page.press('Escape');
+    await until(noDialogOpen);
+    await page.evaluate(`document.documentElement.style.fontSize = ''`);
+    await page.sleep(200);
+
     // Expense.
     check('Record an expense opens the sheet under that name', await recordButton('expense', 'Record an expense'), await text(`${SHEET} h2`));
     check('the Expense type is selected', await exists('input[name="entry-type"][value="expense"]:checked'));
@@ -2706,6 +2762,28 @@ const sections = {
     check('its amount is the eggs harvested', (await text('.details-amount')) === rows[0].amountText, await text('.details-amount'));
     await shot('24-details-harvest');
     await closeDetails();
+
+    // On a small phone Edit is reached by scrolling down, and the form that
+    // takes the details' place has to start at its own top. The same going back.
+    rows = await showFilter('all');
+    await page.setViewport(360, 740);
+    await openRow(rows.slice(0, 30).findIndex((e) => e.kind === 'sale'));
+    const BODY = `document.querySelector(${JSON.stringify(`${SHEET} .sheet-body`)})`;
+    const toEnd = () => page.evaluate(`(() => { const body = ${BODY}; body.scrollTop = body.scrollHeight; return Math.round(body.scrollTop); })()`);
+    const starts = { detailsScrolled: await toEnd() };
+    await pressButton('Edit');
+    await sheetTitleIs('Edit sale');
+    await page.sleep(200);
+    starts.form = await page.evaluate(`Math.round(${BODY}.scrollTop)`);
+    starts.formScrolled = await toEnd();
+    await pressButton('Cancel');
+    await sheetTitleIs('Sale');
+    await page.sleep(200);
+    starts.details = await page.evaluate(`Math.round(${BODY}.scrollTop)`);
+    check('Edit on a small phone opens the form at its top, and Cancel the details at theirs', starts.detailsScrolled > 0 && starts.form === 0 && starts.formScrolled > 0 && starts.details === 0, JSON.stringify(starts));
+    await closeDetails();
+    await page.setViewport(390, 844);
+    await page.sleep(200);
 
     // Edit. The list has changed since the first look (a sale was marked paid
     // and another saved), so the row is found again.

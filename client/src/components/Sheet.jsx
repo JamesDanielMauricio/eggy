@@ -16,9 +16,13 @@ import { DialogToastHost } from './Toast';
 const CLOSE_DISTANCE = 120;
 const CLOSE_VELOCITY = 500;
 
-// With less visible height than this in px (a phone on its side with the
-// keyboard up), a pinned footer would take most of the room the fields need.
-const MIN_PINNED_HEIGHT = 360;
+// The least height, in px, a form needs between the top bar and a footer
+// pinned under it. With less (a phone on its side with the keyboard up) the
+// field being typed in could be out of sight, so the footer goes to the end of
+// the form instead. 197 is what a 360px-high window leaves at the usual text
+// size. The room is measured, rather than the window compared with 360,
+// because large text makes the top bar and the footer taller too.
+const MIN_FORM_ROOM = 197;
 
 const INSTANT = { duration: 0 };
 
@@ -50,8 +54,9 @@ export function useSheet() {
 //
 // `footer` is the sheet's main button (see SaveButton). It sits under the
 // scrolling part, not over it, so it's always in view and can never cover the
-// field that has focus. When there's too little height for that, it goes at
-// the end of the scrolling part instead.
+// field that has focus. When that leaves the form too little room
+// (MIN_FORM_ROOM), it goes at the end of the scrolling part instead, and
+// .sheet-body is marked data-footer-inside for content that has to know.
 //
 // `onBack` hears the owner's Back press first, for a question the content
 // keeps open over the sheet in a dialog of its own (the details sheet's
@@ -120,7 +125,7 @@ export function Sheet({ open, onClose, title, leading, trailing, footer, dirty =
       // The sheet gets a history entry of its own, so the phone's Back button
       // closes the sheet instead of leaving the screen behind it. Pushed
       // through appHistory, which holds it back while a step back (another
-      // sheet's, or the Overview tab's) is still on its way: pushed in that
+      // sheet's, or the Home tab's) is still on its way: pushed in that
       // moment, the entry would be skipped and lost.
       appHistory.run(() => {
         history.pushState({ sheet: true }, '');
@@ -144,8 +149,8 @@ export function Sheet({ open, onClose, title, leading, trailing, footer, dirty =
   }, [open]);
 
   // The owner's Back. appHistory passes on only the owner's own steps, never
-  // the app's (a sheet stepping off its entry, the Overview tab leaving
-  // Activity), so each one that reaches here is a real Back press.
+  // the app's (a sheet stepping off its entry, the Home tab leaving
+  // Records), so each one that reaches here is a real Back press.
   useEffect(() => appHistory.onOwnerNavigation(() => {
     if (!entryOnTop.current) return; // not about this sheet (it isn't open)
     // The owner pressed Back: the browser has already left the sheet's entry.
@@ -198,8 +203,8 @@ export function Sheet({ open, onClose, title, leading, trailing, footer, dirty =
     if (event.target !== dialogRef.current) return;
     // The browser announces a close (this event) a moment after it happens,
     // not at once: on a slow phone, as much as half a second later. If the
-    // sheet has opened again in between, as when + is tapped the instant a
-    // sheet finishes leaving, the announcement is about the close before
+    // sheet has opened again in between, as when Record is tapped the instant
+    // a sheet finishes leaving, the announcement is about the close before
     // (handleExitComplete's), and the dialog is open again now. Treating it
     // as news would close the sheet the owner has just opened.
     if (dialogRef.current.open) return;
@@ -330,7 +335,25 @@ function SheetLayer({ wide, fitContent, visibleHeight, titleId, titleRef, title,
   // (8px short of it). With an iPhone keyboard up that part shrinks, and the
   // sheet shrinks with it, so its top bar stays on screen above the keyboard.
   const height = visibleHeight ? `min(92dvh, ${visibleHeight - 8}px)` : '92dvh';
-  const pinned = !!footer && (visibleHeight === null || visibleHeight >= MIN_PINNED_HEIGHT);
+
+  // Whether the footer can stay under the form, worked out again whenever the
+  // visible height changes. A layout effect, so it's settled before the frame
+  // is painted and the button is never seen moving.
+  const topBarRef = useRef(null);
+  const footerRef = useRef(null);
+  const [roomForFooter, setRoomForFooter] = useState(true);
+  const hasFooter = !!footer;
+  useLayoutEffect(() => {
+    if (!hasFooter || visibleHeight === null) return;
+    // The same height as the CSS above.
+    const panelHeight = Math.min(0.92 * window.innerHeight, visibleHeight - 8);
+    // The button, which is measured wherever it is now, and the padding it
+    // has when pinned: 0.625rem above and 1rem below.
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const footerHeight = footerRef.current.offsetHeight + 1.625 * rem;
+    setRoomForFooter(panelHeight - topBarRef.current.offsetHeight - footerHeight >= MIN_FORM_ROOM);
+  }, [hasFooter, visibleHeight, wide]);
+  const pinned = hasFooter && roomForFooter;
 
   const panel = wide
     ? {
@@ -386,7 +409,7 @@ function SheetLayer({ wide, fitContent, visibleHeight, titleId, titleRef, title,
             it's 576px), the buttons and the title can't share one line, so
             the buttons take the first line and the title gets the second to
             itself, instead of being cut down to "New…". */}
-        <div className="@container touch-none" onPointerDown={(event) => dragControls.start(event)}>
+        <div ref={topBarRef} className="@container touch-none" onPointerDown={(event) => dragControls.start(event)}>
           <div className="sheet-grabber mx-auto mt-[5px] h-[5px] w-9 rounded-full bg-label-2" aria-hidden="true" />
           <div className="grid min-h-11 grid-cols-[minmax(max-content,1fr)_minmax(0,max-content)_minmax(max-content,1fr)] items-center gap-2 px-4 @max-[18rem]:grid-cols-2">
             <div className="justify-self-start">{leading}</div>
@@ -395,13 +418,16 @@ function SheetLayer({ wide, fitContent, visibleHeight, titleId, titleRef, title,
           </div>
         </div>
         {/* Whichever part is lowest pads for the iPhone's home indicator. */}
-        <div className={`sheet-body min-h-0 flex-auto overflow-y-auto overscroll-contain px-4 ${pinned ? 'pb-4' : 'pb-[max(env(safe-area-inset-bottom),1rem)]'}`}>
+        <div
+          data-footer-inside={hasFooter && !pinned ? '' : undefined}
+          className={`sheet-body group/sheet min-h-0 flex-auto overflow-y-auto overscroll-contain px-4 ${pinned ? 'pb-4' : 'pb-[max(env(safe-area-inset-bottom),1rem)]'}`}
+        >
           {children}
-          {footer && !pinned && <div className="mt-6">{footer}</div>}
+          {hasFooter && !pinned && <div ref={footerRef} className="mt-6">{footer}</div>}
         </div>
         {pinned && (
           <div className="sheet-footer shrink-0 border-t-[0.5px] border-separator px-4 pt-2.5 pb-[max(env(safe-area-inset-bottom),1rem)]">
-            {footer}
+            <div ref={footerRef}>{footer}</div>
           </div>
         )}
       </motion.div>

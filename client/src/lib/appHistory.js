@@ -1,14 +1,14 @@
 // The app's own changes to the browser history (a sheet's entry, the
-// Activity tab's), made one at a time.
+// Records tab's), made one at a time.
 //
 // history.back() doesn't happen when it's called: the browser goes back a
 // moment later, then fires popstate. Anything the app pushes in that moment
 // goes astray. Chromium still goes back from the entry that was current when
 // back() was called, so it skips over the new entry and leaves it ahead of
 // the page, where Back can't reach it; and the late popstate looks like the
-// owner pressing Back. A sheet opened in that moment (+ tapped just after the
-// Overview tab, or just after another sheet closed) took it for one and
-// closed again at once.
+// owner pressing Back. A sheet opened in that moment (a Record button tapped
+// just after the Home tab, or just after another sheet closed) took it for one
+// and closed again at once.
 //
 // So every change goes through run(): it happens straight away, unless a
 // step back of the app's own is still on its way, in which case it waits

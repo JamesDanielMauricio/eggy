@@ -44,9 +44,8 @@ export const OVERVIEW_RESULT = 'flex flex-col gap-3';
 // From the same 1100px the period control moves up into the title row,
 // between the title and the account button; on phones and in the 640px
 // column it stays under the title, full width. Up there it no longer takes
-// a line of its own, so the columns start higher: on a laptop's 800px-tall
-// window the whole chart then ends above the fade over the tab bar. CSS
-// could only draw the control up there while it stayed in its old place in
+// a line of its own, so the columns start higher and more of the chart shows
+// above the tab bar. CSS could only draw the control up there while it stayed in its old place in
 // the page, where the Tab key and a screen reader would still meet it after
 // the account button. So JavaScript renders it in the row instead
 // (useMediaQuery), and this query must say the same as the breakpoint above.

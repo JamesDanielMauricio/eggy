@@ -315,7 +315,7 @@ One column on a phone, widening in two steps.
 - **Home on a wide screen** (1100px and up):
   - The left column (everything down to the chart) is sticky beside the longer right column (the lists). A column that fits the window holds 1rem under the compact bar; a taller one scrolls until its end shows above the bottom bar, then holds. When keyboard focus moves back up into a held column, it finishes the browser's scroll itself.
   - The period switch moves up into the title row, at most 24rem wide and centred. A media-query hook renders it there, so the Tab key and screen readers meet title, switch and button in the order seen.
-- **Sheets.** On phones a panel from the bottom edge, up to the smaller of 92dvh and the visible height minus 8px, so an iPhone keyboard shrinks it and its top bar stays in view. The record sheet always takes that full height; details and the account are as tall as their content. From 768px a centred modal 480px wide (at most the window minus 32px).
+- **Sheets.** On phones a panel from the bottom edge, up to the smaller of 92dvh and the visible height minus 8px, so an iPhone keyboard shrinks it and its top bar stays in view. Each is as tall as its content, up to that height; the record sheet goes by its tallest form. From 768px a centred modal 480px wide (at most the window minus 32px).
 - **At 200% text, and at 320px wide,** nothing drawn is wider than the screen (the smoke test's `fits` section measures it):
   - Nothing that holds text has a fixed height; rows use minimum heights.
   - The Record buttons share a row while it's at least 17.5rem wide; otherwise they stack as full-width rows, icon beside words.
@@ -438,8 +438,8 @@ Grouped rows on the sheet, like a phone's settings.
 ### Sheets
 - **Motion:** the panel rises on a spring (stiffness 250, damping 26, mass 0.8) and leaves in 200ms. On a wide screen it fades and scales from 96%. Instant under reduced motion.
 - **Top bar:** a 36×5px grabber, then Cancel at the left and the title centred, or Done at the right. Only this part drags; past 120px, or faster than 500px a second, the sheet closes.
-- **Footer:** the Save button is pinned under the scrolling part, so it's always in view and can't cover a field. With under 360px of visible height (a phone on its side, keyboard up) it moves to the end of the form.
-- **One height for all three forms:** they stay mounted in one grid cell, with the hidden ones inert, so the sheet never jumps when the kind changes and nothing typed is lost.
+- **Footer:** the Save button is pinned under the scrolling part, so it's always in view and can't cover a field. When that would leave the form under 197px of room (a window under 360px high at the usual text size, taller with large text) it moves to the end of the form.
+- **One height for all three forms:** they stay mounted in one grid cell, with the hidden ones inert, so the sheet never jumps when the kind changes and nothing typed is lost. While Save is at the end of the form, the hidden ones take no height, so it comes right after the one showing.
 - **Closing:** Cancel, Escape, Back, a tap beside the panel and a swipe all take the same path: never mid-save, and with a question first when something was typed.
 - **Focus:** a sheet opens with focus on its title, and hands it back to what opened it, or to Records' Record button if that's gone.
 - **Details:** the 56px tile, the record's title, the amount, then "Paid" with a tick or the pink "Unpaid · utang". An unpaid sale has Mark as paid as a big green button next; Edit and Delete are rows at the end.

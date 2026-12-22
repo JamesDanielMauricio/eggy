@@ -4,7 +4,7 @@ import { dayLabel, emptyChartText, entryDate, formatDateTime, periodLongName, pe
 
 const TODAY = '2026-12-04'; // a Friday
 
-test('periodName names the balance card period', () => {
+test('periodName names the period between ‹ and ›', () => {
   assert.equal(periodName('daily', '2026-12-04', TODAY), 'Today');
   assert.equal(periodName('daily', '2026-12-03', TODAY), 'Yesterday');
   assert.equal(periodName('daily', '2026-12-02', TODAY), 'Wed, Dec 2');

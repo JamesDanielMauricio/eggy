@@ -13,8 +13,10 @@ import { SaleForm } from './SaleForm';
 const KIND_OPTIONS = KINDS.map((kind) => ({ value: kind, label: KIND_LABEL[kind], kind }));
 const NOTHING_DIRTY = { sale: false, expense: false, harvest: false };
 
-// Every form sits in the same grid cell; the one not showing is invisible.
-const stackedClass = (hidden) => `[grid-area:1/1] ${hidden ? 'invisible' : ''}`;
+// Every form sits in the same grid cell; the ones not showing are invisible.
+// They take no height while Save is at the end of the form (see Sheet's
+// `footer`), or it would come after the tallest form, not the one showing.
+const stackedClass = (hidden) => `[grid-area:1/1] ${hidden ? 'invisible group-data-footer-inside/sheet:h-0 group-data-footer-inside/sheet:overflow-hidden' : ''}`;
 
 // Cancel, in the sheet's top bar. It's a component of its own because
 // useSheet() only reaches the sheet from inside it: called in AddSheet's
@@ -112,7 +114,8 @@ export function AddSheet({ open, initialKind, ledger, actions, today, onClose })
             type and back loses nothing. They share one grid cell, so the
             sheet is as tall as the tallest form and doesn't jump (taking
             the type control with it) when the type changes. A form not
-            showing is invisible but still takes its space; `inert` keeps
+            showing is invisible but still takes its space (except on a
+            short screen, see stackedClass); `inert` keeps
             it out of the tab order and away from screen readers, which
             `hidden` would have done by removing its space too.
             The column is minmax(0, 1fr), not the default auto: an auto
