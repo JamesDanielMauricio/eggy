@@ -57,6 +57,9 @@ const shot = (name) => page.screenshot(path.join(outDir, `${name}.png`));
 const norm = (s) => (s ?? '').replace(/’/g, "'").trim();
 const text = async (selector) => norm(await page.evaluate(`document.querySelector(${JSON.stringify(selector)})?.textContent`));
 const exists = (selector) => page.evaluate(`!!document.querySelector(${JSON.stringify(selector)})`);
+// How heavy a button's words are drawn. Text to tap is the same ink as text to
+// read, so its weight is part of what tells the two apart.
+const weightOf = (label) => page.evaluate(`(() => { const b = [...document.querySelectorAll('button')].find((el) => el.textContent.trim() === ${JSON.stringify(label)} && el.getClientRects().length); return b ? Number(getComputedStyle(b).fontWeight) : 0; })()`);
 // The phone's Back button. Wherever a later task's checks say `back`, they mean this helper.
 const back = async () => { await page.evaluate('history.back()'); await page.sleep(300); };
 // Waits for a page expression to turn true, for UI that settles on its own
@@ -444,6 +447,11 @@ const sections = {
       `${fit.height}px of a ${fit.viewport}px screen, ${fit.inView} of 3 items in view${fit.scrolls ? ', content scrolls' : ''}`,
     );
     await shot('04-account-sheet');
+    // Green means a sale, so selecting text doesn't use it.
+    const selection = await page.evaluate(`getComputedStyle(document.body, '::selection').backgroundColor`);
+    const [selR, selG, selB] = selection.match(/[0-9.]+/g).map(Number);
+    check('selected text is marked in ink, not in the green of a sale', Math.max(selR, selG, selB) - Math.min(selR, selG, selB) < 0.05, selection);
+    check('Log out is drawn as something to tap: weight 800', (await weightOf('Log out')) >= 800, String(await weightOf('Log out')));
     // From the title, the first Tab reaches Done, never Log out.
     await page.press('Tab');
     const firstTab = await page.evaluate(FOCUSED);
@@ -1152,6 +1160,9 @@ const sections = {
     const hero = '.hero-amount';
 
     check('the profit chart is drawn', await exists('svg.profit-chart'));
+    // Three months of sample data leave each column wide enough for both.
+    const band = await page.evaluate(`(() => { const svg = document.querySelector('svg.profit-chart'); const paths = svg.querySelectorAll('path'); return { band: Math.round(svg.querySelector('rect').getBBox().width), bar: Math.round(paths[paths.length - 1].getBBox().width) }; })()`);
+    check("the chosen month's band shows 12px either side of its bar", band.band - band.bar >= 24, JSON.stringify(band));
     const shown = await bars();
     check(`the chart has one bar per month in its window (${count})`, shown.length === count, `${shown.length} bars: ${shown.join(' ')}`);
     const series = periodSeries(L.sales, L.expenses, 'monthly', month, count);
@@ -1634,9 +1645,11 @@ const sections = {
       const body = document.querySelector(${JSON.stringify(`${SHEET} .sheet-body`)});
       const paid = document.querySelector('#sale-form input[role="switch"]').closest('label').getBoundingClientRect();
       const footer = document.querySelector(${JSON.stringify(`${SHEET} .sheet-footer`)})?.getBoundingClientRect();
-      return { scrolled: body.scrollTop, paid: Math.round(paid.bottom), footer: footer ? Math.round(footer.top) : null };
+      const note = document.querySelector('#sale-form input[role="switch"]').closest('label').parentElement.parentElement.querySelector('p').getBoundingClientRect();
+      return { scrolled: body.scrollTop, paid: Math.round(paid.bottom), note: Math.round(note.bottom), footer: footer ? Math.round(footer.top) : null };
     })()`);
     check('at 390×844 everything down to Paid shows above Save, without scrolling', fit.scrolled === 0 && fit.footer !== null && fit.paid <= fit.footer, JSON.stringify(fit));
+    check("and the line under Paid isn't up against Save's edge", fit.footer - fit.note >= 12, JSON.stringify(fit));
     const save = await readSave();
     check('Save sale is one big green button under the form, and only Cancel is in the top bar', saveIs(save, 'Save sale', 'sale'), JSON.stringify(save));
     await page.evaluate(`(() => { const body = document.querySelector(${JSON.stringify(`${SHEET} .sheet-body`)}); body.scrollTop = body.scrollHeight; })()`);
@@ -1791,8 +1804,28 @@ const sections = {
     const UTANG = "Saved as utang. It's added to your profit once you mark it paid.";
     const switchNote = async () => norm(await page.evaluate(`document.querySelector(${JSON.stringify(SWITCH)}).closest('label').parentElement.parentElement.querySelector('p')?.textContent`));
     check('Paid starts on, and says when to turn it off', (await page.evaluate(`document.querySelector(${JSON.stringify(SWITCH)})?.checked`)) === true && (await switchNote()) === PAID_NOTE, await switchNote());
+    // Which side the knob is on is what says on or off, so it has to stand
+    // out from the track 3:1 or more (WCAG 1.4.11), both ways, in both themes.
+    const knobRatios = async () => {
+      const ratios = {};
+      for (const colorScheme of ['light', 'dark']) {
+        await page.setMedia({ colorScheme });
+        await page.sleep(300);
+        ratios[colorScheme] = await page.evaluate(`(() => {
+          const track = document.querySelector(${JSON.stringify(SWITCH)}).nextElementSibling;
+          const lum = (el) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; const [r, g, b] = getComputedStyle(el).backgroundColor.match(/[0-9.]+/g).map(Number); return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+          const [hi, lo] = [lum(track), lum(track.nextElementSibling)].sort((x, y) => y - x);
+          return Math.round(((hi + 0.05) / (lo + 0.05)) * 10) / 10;
+        })()`);
+      }
+      await page.setMedia({ colorScheme: 'light' });
+      return ratios;
+    };
+    const knobOn = await knobRatios();
     await page.click(SWITCH);
     check('turning Paid off says it will be saved as utang', (await switchNote()) === UTANG, await switchNote());
+    const knobOff = await knobRatios();
+    check("the switch's knob stands out 3:1 or more from its track, on and off, in light and dark mode", [knobOn, knobOff].every((r) => r.light >= 3 && r.dark >= 3), JSON.stringify({ knobOn, knobOff }));
     // Final review: off, the track is all that outlines the switch (the
     // white knob barely shows on the row), so it must stand out from the
     // row 3:1 or more (WCAG 1.4.11), in light and dark mode.
@@ -2291,6 +2324,10 @@ const sections = {
     check('Records says how to add one: a Record button in the title row', await page.evaluate(`(() => { const b = document.querySelector('button.record-entry'); const h = document.querySelector('h1'); if (!b || !h) return false; const r = b.getBoundingClientRect(); const t = h.getBoundingClientRect(); return b.textContent.trim() === 'Record' && r.height >= 44 && r.top < t.bottom && r.bottom > t.top && r.left >= t.right; })()`));
     check('Records has a search field with the right placeholder', (await page.evaluate(`document.querySelector(${JSON.stringify(SEARCH)})?.placeholder`)) === 'Search notes, sizes, items');
     check('All is the chosen filter on a fresh visit', await isChecked('all'));
+    // On a phone the fifth filter runs off the edge. The start of its word has
+    // to show, or it's a blank grey stub that nobody would swipe to.
+    const wordInView = await page.evaluate(`(() => { const text = document.querySelector('input[name="activity-filter"][value="unpaid"]').parentElement.querySelector('[data-label]').firstChild; const range = document.createRange(); range.setStart(text, 0); range.setEnd(text, 1); return Math.round(innerWidth - range.getBoundingClientRect().right); })()`);
+    check('the start of the fifth filter, Unpaid, shows at the edge of a 390px screen', wordInView >= 0, `its U ends ${wordInView}px inside the screen`);
     check(`the first page holds ${Math.min(30, E.length)} rows`, (await rowCount()) === Math.min(30, E.length), String(await rowCount()));
     const { groups } = groupByDay(E, { today, limit: 30 });
     const header = await text('.day-header');
@@ -2458,6 +2495,9 @@ const sections = {
     await toOverview();
     const latest = await page.evaluate(`[...document.querySelectorAll('section.latest .activity-row .row-title')].map((el) => el.textContent.trim())`);
     const expectedLatest = E.slice(0, 3).map((e) => e.title);
+    check('See all is drawn as something to tap: weight 800', (await weightOf('See all')) >= 800, String(await weightOf('See all')));
+    const gapUnder = (section) => page.evaluate(`(() => { const s = document.querySelector(${JSON.stringify(section)}); return Math.round(s.querySelector('ul').getBoundingClientRect().top - s.querySelector('h2').getBoundingClientRect().bottom); })()`);
+    check('Latest records sits as close to its list as Details does, See all or not', (await gapUnder('section.latest')) === (await gapUnder('section.details')), `${await gapUnder('section.latest')}px vs ${await gapUnder('section.details')}px`);
     check('Latest records shows the three newest entries', JSON.stringify(latest) === JSON.stringify(expectedLatest), `${latest.join(' | ')} vs ${expectedLatest.join(' | ')}`);
     await page.evaluate(`document.querySelector('section.latest')?.scrollIntoView({ block: 'center', behavior: 'instant' })`);
     await page.mouseAway();
@@ -2571,6 +2611,7 @@ const sections = {
     const body = await sheetText();
     check('the details say Paid', body.includes('Paid') && !body.includes('Unpaid'), body.slice(0, 80));
     check('Edit and Delete show, and Mark as paid does not', (await hasButton('Edit')) && (await hasButton('Delete')) && !(await hasButton('Mark as paid')));
+    check('they are drawn as something to tap: weight 800', (await weightOf('Edit')) >= 800 && (await weightOf('Delete')) >= 800, `${await weightOf('Edit')} ${await weightOf('Delete')}`);
     check('Edit and Delete each have an icon, hidden from screen readers', (await hasIcon('Edit')) && (await hasIcon('Delete')));
     const labels = await page.evaluate(`[...document.querySelectorAll(${JSON.stringify(`${SHEET} .list-row-label`)})].map((el) => el.textContent.trim())`);
     const wanted = ['Date', 'Size', 'Quantity', 'Per tray', 'Per egg', 'Total', 'Note', 'Added'];

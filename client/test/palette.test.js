@@ -12,6 +12,7 @@ const GROUNDS = ['bg', 'surface', 'surface-raised', 'sheet', 'fill'];
 const PAIRS = [
   ...['label', 'label-2', 'positive', 'destructive'].flatMap((text) => GROUNDS.map((ground) => [text, ground, 4.5])),
   ...['sale', 'expense', 'harvest', 'utang'].map((fill) => ['on-kind', fill, 4.5]),
+  ['on-ink', 'positive', 3], ['on-ink', 'label-2', 3], // the switch's knob on its track, on and off
   ['on-ink', 'label', 4.5], ['label', 'utang-row', 4.5], ['label-2', 'utang-row', 4.5], ['up-text', 'up-bg', 4.5], ['pending', 'utang-row', 3],
   ...['chart-profit', 'chart-loss', 'chart-costs', 'chart-zero'].flatMap((bar) => ['surface', 'fill'].map((ground) => [bar, ground, 3])),
 ];

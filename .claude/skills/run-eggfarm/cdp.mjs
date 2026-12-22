@@ -250,8 +250,8 @@ export async function launch({ width = 390, height = 844, dpr = 2, mobile = true
       await send('Network.setCookie', { name: 'token', value: 'demo', domain: 'localhost', path: '/' });
     },
     // A selector, or { text } matched case-insensitively against the page's
-    // visible text — innerText applies CSS text-transform, so "Net profit"
-    // styled uppercase reads as "NET PROFIT".
+    // visible text — innerText applies CSS text-transform, so text
+    // styled uppercase reads as capitals.
     async waitFor(what, timeout = 15000) {
       const check = typeof what === 'string'
         ? `!!document.querySelector(${JSON.stringify(what)})`

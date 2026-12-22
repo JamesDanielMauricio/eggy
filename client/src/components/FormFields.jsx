@@ -36,7 +36,7 @@ export function FormSection({ title, hint, footer, error, errorId, bare = false,
   // fields announces "How many, group" first, and its hint with it.
   const grouped = Boolean(title) && !bare;
   return (
-    <div className="mt-5" role={grouped ? 'group' : undefined} aria-labelledby={grouped ? titleId : undefined} aria-describedby={grouped && hint ? hintId : undefined}>
+    <div className="mt-4" role={grouped ? 'group' : undefined} aria-labelledby={grouped ? titleId : undefined} aria-describedby={grouped && hint ? hintId : undefined}>
       {title && <h3 id={titleId} className={`${hint ? '' : 'mb-1.5'} px-1 text-record font-black`}>{title}</h3>}
       {hint && <p id={hintId} className="mb-1.5 px-1 text-footnote text-pretty text-label-2">{hint}</p>}
       {bare ? children : <div className="rounded-card bg-surface-raised">{children}</div>}
@@ -246,9 +246,11 @@ function FitInput({ inputRef, label, inputMode, prefix = '', placeholder, value,
 // role="switch", so it's read out as "on" or "off". The checkbox is
 // invisible but covers the switch, and the row is its label, so a tap
 // anywhere on the row flips it. The track stands out from the row at 3:1
-// or more either way (WCAG 1.4.11; off, the white knob barely shows, so the
-// track is the switch's only outline): the money-in green when on, and
-// label-2 grey when off, both 5.5:1 or more on the row in either theme.
+// or more either way (WCAG 1.4.11; off, the knob barely shows on the row, so
+// the track is the switch's only outline): the money-in green when on, and
+// label-2 grey when off, both 5.5:1 or more on the row in either theme. The
+// knob is white, and dark in dark mode, where both tracks are light: its side
+// says on or off, so it needs the same 3:1 from the track.
 export function SwitchRow({ label, checked, onChange }) {
   return (
     <Row>
@@ -268,7 +270,7 @@ export function SwitchRow({ label, checked, onChange }) {
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-0.5 left-0.5 size-[27px] rounded-full bg-white shadow-[0_3px_8px_rgba(0,0,0,0.15),0_1px_1px_rgba(0,0,0,0.16)] peer-checked:translate-x-5 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out"
+          className="pointer-events-none absolute top-0.5 left-0.5 size-[27px] rounded-full bg-on-ink shadow-[0_3px_8px_rgba(0,0,0,0.15),0_1px_1px_rgba(0,0,0,0.16)] peer-checked:translate-x-5 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out"
         />
       </span>
     </Row>

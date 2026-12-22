@@ -1,6 +1,6 @@
 ---
 name: run-eggfarm
-description: Run, build, screenshot, smoke-test and time the Egg Farm Ledger (eggfarm) PWA in a headless browser against a mock API. Use when asked to start or launch the app, take screenshots of its UI, check a UI change in a real browser, run the end-to-end smoke test, or measure how fast the Overview loads. Never start the real server for this — server/.env points at the production database.
+description: Run, build, screenshot, smoke-test and time the Egg Farm Ledger (eggfarm) PWA in a headless browser against a mock API. Use when asked to start or launch the app, take screenshots of its UI, check a UI change in a real browser, run the end-to-end smoke test, or measure how fast Home loads. Never start the real server for this — server/.env points at the production database.
 ---
 
 The Egg Farm Ledger is a React + Vite PWA (`client/`) backed by an Express API
@@ -37,9 +37,10 @@ For hot reload instead, see "Iterating with hot reload".
 
 ## Run (agent path)
 
-**Full regression check** — signs in, then walks the shell, the Overview and
-its chart, adds a sale, an expense and a harvest, uses the Records screen and
-the entry details sheet, and signs out. Exit 0 and "all checks passed" on
+**Full regression check** — signs in, then walks the shell, Home and its
+chart, adds a sale, an expense and a harvest, uses the Records screen and the
+entry details sheet, checks that everything fits small screens and large text,
+and signs out. Exit 0 and "all checks passed" on
 success, with screenshots of each screen:
 
 ```bash
@@ -48,12 +49,17 @@ node .claude/skills/run-eggfarm/smoke.mjs --only chart,details   # just those se
 ```
 
 The checks run in sections, in this order: `signIn`, `shell`, `overview`,
-`chart`, `addSale`, `addOther`, `activity`, `details`, `signOut`. Each starts
+`chart`, `addSale`, `addOther`, `activity`, `details`, `fits`, `signOut`. (In the
+code Home is `Overview` and Records is `Activity`, their old names.) Each starts
 where the previous one left the app, so `--only a,b` runs `signIn` first
 (every other section needs a signed-in app) and then the named sections, in
 the order above. `signOut` ends with the no-console-errors check. Other
-options: `--out DIR` and `--dist DIR`. Later sections read entries that earlier
-ones saved to the mock, so a section run alone sees a fresher ledger.
+options: `--out DIR`, `--dist DIR` and `--port N`. Later sections read entries that
+earlier ones saved to the mock, so a section run alone sees a fresher ledger.
+
+`--port` lets several runs go side by side, each with its own sections (a run
+uses that port and the next one). Build the client with `VITE_API_URL=` (empty)
+first, so it calls whichever port served it; see Gotchas.
 
 **Ad-hoc driving** — pipe commands; the driver starts the mock API on port
 3000, runs them in a 390×844 phone viewport, then shuts everything down. It
@@ -64,11 +70,11 @@ node .claude/skills/run-eggfarm/driver.mjs <<'EOF'
 nav /
 login
 sleep 1200
-screenshot overview
+screenshot home
 click text=Records
 wait-for .activity-row
 eval document.querySelectorAll('.activity-row').length
-screenshot activity
+screenshot records
 errors
 EOF
 ```
@@ -80,10 +86,10 @@ them** — a passing run can still render wrong.
 | command | does |
 |---|---|
 | `nav [/path]` | load the app (default `/`) |
-| `login [user pass]` | fill the sign-in form (default `demo demo`), wait for the Overview, move the mouse away |
+| `login [user pass]` | fill the sign-in form (default `demo demo`), wait for Home, move the mouse away |
 | `login-cookie` | set the session cookie instead (then `nav /` lands signed in) |
 | `wait-for <css>` / `wait-for text=<text>` | wait up to 15s; text match is case-insensitive |
-| `click <css>` / `click text=<label>` / `click text^=<prefix>` | click by selector, exact visible text or aria-label (`text=Records` = tab), or prefix (`text^=Unpaid` for "Unpaid (3)") |
+| `click <css>` / `click text=<label>` / `click text^=<prefix>` | click by selector, exact visible text or aria-label (`text=Records` = tab), or prefix (`text^=Unpaid` for "Unpaid 3") |
 | `type <css> <text>` / `type-nth <css> <n> <text>` | replace a field's value (React-safe) |
 | `hover <css>` / `hover text=<label>` | rest the mouse on an element without clicking (a desktop hover) |
 | `press <key>` | send a key to the page: `Escape`, `Enter`, `Tab`, `ArrowLeft`, `ArrowRight`, `Home` or `End` |
@@ -142,7 +148,7 @@ npm run dev --prefix client        # background; ready when :5173 answers
 node .claude/skills/run-eggfarm/driver.mjs --app http://localhost:5173 <<'EOF'
 nav /
 login
-screenshot dev-overview
+screenshot dev-home
 EOF
 ```
 
@@ -182,8 +188,8 @@ npm test --prefix server    # runs tsc first; the DB module is mocked
   overflow compare `scrollWidth` with `clientWidth`: `innerWidth` grows along
   with the page, so `scrollWidth > innerWidth` never fires. Moving elements
   can still cover targets — replicate the wait if you write your own clicks.
-- **`innerText` applies CSS `text-transform`**: "Net profit" reads
-  "NET PROFIT", hence case-insensitive text waits.
+- **`innerText` applies CSS `text-transform`**: text styled uppercase reads as
+  capitals, hence case-insensitive text waits.
 - **React inputs ignore `el.value = …`** — use `type` (CDP `Input.insertText`).
 - **Never full-page screenshot**: `captureBeyondViewport` restarts the chart's
   grow-in animation (the plot comes out empty) and paints the fixed tab bar

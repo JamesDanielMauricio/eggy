@@ -1,4 +1,4 @@
-// How long a signed-in user waits for the Overview, on a throttled
+// How long a signed-in user waits for Home, on a throttled
 // phone-like profile: 4x CPU slowdown, "slow 4G" network, and extra latency
 // on every API call (default 250ms ≈ the Philippines → US server hop).
 // Reports the median of several runs, for a first visit (nothing cached) and
@@ -38,7 +38,7 @@ async function visit(page) {
     if (marks.figures && marks.chart) return marks;
     await page.sleep(50);
   }
-  throw new Error('Overview did not finish loading within 40s');
+  throw new Error('Home did not finish loading within 40s');
 }
 
 try {

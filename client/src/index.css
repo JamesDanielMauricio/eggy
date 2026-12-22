@@ -279,10 +279,10 @@ body {
   font-weight: 600;
 }
 
-/* Selected text gets a see-through green instead of the browser's default
+/* Selected text gets a see-through ink instead of the browser's default
    highlight, so the text stays readable in both themes. */
 ::selection {
-  background: color-mix(in srgb, var(--sale) 35%, transparent);
+  background: color-mix(in srgb, var(--label) 15%, transparent);
 }
 
 /* The default underline sits tight against the letters; a little gap keeps

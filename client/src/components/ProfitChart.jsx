@@ -1,6 +1,6 @@
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { ChartColumn, Table2 } from 'lucide-react';
+import { ChartColumn, Table } from 'lucide-react';
 import { formatCurrency, formatTick } from '../lib/format';
 import { PERIOD_UNITS, emptyChartText, periodLongName, periodShortName, tickLabel } from '../lib/labels';
 import { chartScale } from '../lib/series';
@@ -15,7 +15,7 @@ const CORNER = 8;
 const ZERO_LINE = 2;
 // The narrowest column with room for a three-letter day or month.
 const ROOMY = 28;
-const MAX_BAND = 48;
+const MAX_BAND = 64;
 const POPOVER_GAP = 8;
 // Quick to start and gentle to land, the same curve as the screen slide.
 const EASE_OUT = [0.22, 1, 0.36, 1];
@@ -106,7 +106,7 @@ function FullChart({
       <div className="flex flex-wrap items-center">
         <h2 className="min-w-0 flex-auto text-title3">{title}</h2>
         <button type="button" onClick={onToggleView} className="-my-2.5 -mr-2 ml-auto flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-full px-2 text-subhead font-extrabold text-tint hover:opacity-70 active:opacity-50">
-          {asTable ? <ChartColumn size={17} aria-hidden="true" /> : <Table2 size={17} aria-hidden="true" />}
+          {asTable ? <ChartColumn size={17} aria-hidden="true" /> : <Table size={17} aria-hidden="true" />}
           {asTable ? 'Chart' : 'Table'}
         </button>
       </div>

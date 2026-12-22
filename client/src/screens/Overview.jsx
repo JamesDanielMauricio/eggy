@@ -241,7 +241,7 @@ export function Overview({ ledger, today, state, onStateChange, onAdd, onOpenEnt
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-title3">Latest records</h2>
               {latest.length > 0 && (
-                <button type="button" onClick={() => onShowActivity?.({ filter: 'all', query: '' })} className="-mr-2 min-h-11 px-2 text-body text-tint">
+                <button type="button" onClick={() => onShowActivity?.({ filter: 'all', query: '' })} className="-my-2.5 -mr-2 min-h-11 px-2 text-body font-extrabold text-tint">
                   See all
                 </button>
               )}

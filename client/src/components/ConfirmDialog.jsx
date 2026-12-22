@@ -72,7 +72,7 @@ export function ConfirmDialog({ open, title, message, confirmLabel, cancelLabel 
         <button
           type="button"
           onClick={onConfirm}
-          className={`min-h-11 rounded-br-card border-l-[0.5px] border-separator px-2 text-body font-bold hover:bg-fill active:bg-fill ${destructive ? 'text-destructive' : 'text-tint'}`}
+          className={`min-h-11 rounded-br-card border-l-[0.5px] border-separator px-2 text-body font-extrabold hover:bg-fill active:bg-fill ${destructive ? 'text-destructive' : 'text-tint'}`}
         >
           {confirmLabel}
         </button>
