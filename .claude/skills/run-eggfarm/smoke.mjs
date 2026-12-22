@@ -20,7 +20,7 @@ import { addDays, getPeriodDefaultValue, getTodayLocal, stepPeriod } from '../..
 import { formatAmountInput, formatCount, formatCurrency, formatEggs, formatShortDate, formatSigned, formatTrays } from '../../../client/src/lib/format.js';
 import { lastExpenseDefaults, lastSaleDefaults } from '../../../client/src/lib/carryOver.js';
 import { salePrices } from '../../../client/src/lib/salePricing.js';
-import { periodLongName, periodName, periodPhrase, periodShortName } from '../../../client/src/lib/labels.js';
+import { emptyChartText, periodLongName, periodName, periodPhrase, periodShortName } from '../../../client/src/lib/labels.js';
 import { allTimeProfit, changeFor, changeText, periodEntries, periodSummary, resultSentence, unpaidSummary } from '../../../client/src/lib/summary.js';
 import { firstPeriodValue, periodSeries, windowCount } from '../../../client/src/lib/series.js';
 import { EGG_SIZES, expenseTotal, isPaid } from '../../../client/src/lib/catalog.js';
@@ -1179,6 +1179,8 @@ const sections = {
     check('Table shows a row per bar, newest first', JSON.stringify(periods) === JSON.stringify(expectedRows), `${periods.join(' | ')} vs ${expectedRows.join(' | ')}`);
     const marked = rows.filter((row) => row.endsWith('(selected)'));
     check('the selected row says so', marked.length === 1 && marked[0].startsWith(periodShortName('daily', selectedDay)), marked.join(' | '));
+    const headings = await page.evaluate(`[...document.querySelectorAll('table.profit-table thead th')].map((th) => th.textContent).join(' | ')`);
+    check('its columns are Paid sales, Expenses and Profit', headings === 'Period | Paid sales | Expenses | Profit', headings);
     check('the chart is gone while the table shows', !(await exists('svg.profit-chart')));
     // Huge amounts would scroll the table sideways inside its card, with
     // the scrollbar drawn on the card.
@@ -1194,6 +1196,8 @@ const sections = {
     await page.hover(bar(hovered));
     check('hovering a bar with the mouse opens its popover', await until(`!!document.querySelector('.chart-popover')`, 2000));
     check('the popover names the period', (await text('.chart-popover')).includes(periodShortName('daily', hovered)), `${await text('.chart-popover')} vs ${periodShortName('daily', hovered)}`);
+    const popoverNames = await page.evaluate(`[...document.querySelectorAll('.chart-popover .text-label-2')].map((el) => el.textContent).join(' | ')`);
+    check('and calls its figures Profit, Paid sales and Expenses', popoverNames === 'Profit | Paid sales | Expenses', popoverNames);
     // A moment to paint: captured straight after the check, the image can
     // still show the frame from before the popover opened.
     await page.sleep(200);
@@ -1264,20 +1268,53 @@ const sections = {
     await page.sleep(300);
     await shot('12-details-breakdowns');
 
-    // An empty ledger: zero, "No entries yet" on the card and the chart, one bar.
+    // An empty ledger: zero, where to start, and a chart card that says what
+    // it will show instead of drawing a blank plot.
     await withMock({ days: 0 }, async () => {
       const zero = await page.evaluate(`(() => { const el = document.querySelector('.result-sentence').cloneNode(true); el.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove()); return el.textContent.replace(/\\s+/g, ' ').trim(); })()`);
       check('an empty ledger reads You made ₱0.00 profit this month.', zero === 'You made ₱0.00 profit this month.', zero);
       check('and says where to start', (await text('.change-pill')) === 'Nothing recorded yet. Start with a button below.', await text('.balance-card'));
       const card = await text('.balance-card');
       check('nothing on the empty card reads NaN or undefined', !/NaN|undefined/.test(card), card);
-      check('the chart reads No entries yet', (await text('article.profit-card')).includes('No entries yet'), await text('article.profit-card'));
-      const emptyBars = await bars();
-      check('the empty chart has one bar, the current month', emptyBars.length === 1 && emptyBars[0] === month, emptyBars.join(' '));
+      const chartCard = await text('article.profit-card');
+      check('the chart says what will show up in it', chartCard === `Profit by month${emptyChartText('monthly')}`, chartCard);
+      check('with no bars, no blank plot and no Table button', (await bars()).length === 0 && !(await exists('article.profit-card svg')) && !(await exists('article.profit-card button')));
       const kinds = await page.evaluate(`[...document.querySelectorAll('.record-button')].map((el) => el.dataset.kind).join(' ')`);
       check('the three Record buttons are there, and no unpaid row', kinds === 'sale expense harvest' && !(await exists('.unpaid-row')), kinds);
       await page.mouseAway();
       await shot('13-overview-empty');
+    });
+
+    // More than a year of entries fills all twelve months, the most columns a
+    // phone ever draws: one letter each there, three on Day's seven. The
+    // words must never run into each other, or into the bars beside them.
+    await page.setViewport(390, 844);
+    await withMock({ days: 400 }, async () => {
+      const axis = () => page.evaluate(`(() => {
+        const all = [...document.querySelectorAll('svg.profit-chart text')].map((el) => ({ text: el.textContent, end: el.getAttribute('text-anchor') === 'end', size: getComputedStyle(el).fontSize, box: el.getBoundingClientRect() }));
+        const meet = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        const overlaps = all.flatMap((a, i) => all.slice(i + 1).filter((b) => meet(a.box, b.box)).map((b) => a.text + ' × ' + b.text));
+        const columns = [...document.querySelectorAll('button[data-period]')].map((el) => el.getBoundingClientRect());
+        const amounts = all.filter((label) => label.end);
+        return {
+          periods: all.filter((label) => !label.end).map((label) => label.text),
+          overlaps,
+          sizes: [...new Set(all.map((label) => label.size))].join(' '),
+          clear: Math.round((Math.min(...amounts.map((label) => label.box.left)) - Math.max(...columns.map((box) => box.right))) * 10) / 10,
+        };
+      })()`);
+      const months = await axis();
+      check('twelve months on a phone take one letter each', months.periods.length === 12 && months.periods.every((label) => label.length === 1), months.periods.join(' '));
+      const seen = { Month: months };
+      for (const unit of ['Day', 'Week', 'Year']) {
+        await page.click({ text: unit });
+        await page.sleep(400);
+        seen[unit] = await axis();
+      }
+      check('seven days have room for three', seen.Day.periods.length === 7 && seen.Day.periods.every((label) => /^[A-Z][a-z]{2}$/.test(label)), seen.Day.periods.join(' '));
+      for (const [unit, labels] of Object.entries(seen)) {
+        check(`on ${unit}, the chart's words are 13px and none touch each other or the bars`, labels.sizes === '13px' && labels.overlaps.length === 0 && labels.clear >= 0, JSON.stringify(labels));
+      }
     });
 
     // Where the period control sits. Under 1100px it spans the column under

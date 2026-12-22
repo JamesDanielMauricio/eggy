@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dayLabel, entryDate, formatDateTime, periodLongName, periodName, periodPhrase, periodShortName, tickLabel } from '../src/lib/labels.js';
+import { dayLabel, emptyChartText, entryDate, formatDateTime, periodLongName, periodName, periodPhrase, periodShortName, tickLabel } from '../src/lib/labels.js';
 
 const TODAY = '2026-12-04'; // a Friday
 
@@ -48,6 +48,19 @@ test('chart axis labels', () => {
   assert.equal(tickLabel('weekly', '2026-W49'), 'Nov 30');
   assert.equal(tickLabel('monthly', '2026-12'), 'D');
   assert.equal(tickLabel('yearly', '2026'), '2026');
+});
+
+test('chart labels take three letters when there is room', () => {
+  assert.equal(tickLabel('daily', '2026-12-04', true), 'Fri');
+  assert.equal(tickLabel('monthly', '2026-12', true), 'Dec');
+  assert.equal(tickLabel('monthly', '2026-12'), 'D');
+  assert.equal(tickLabel('weekly', '2026-W49', true), 'Nov 30');
+  assert.equal(tickLabel('yearly', '2026', true), '2026');
+});
+
+test('the empty chart says what will show up', () => {
+  assert.equal(emptyChartText('monthly'), 'Your profit shows up here as bars, one for each month, after your first sale or expense.');
+  assert.match(emptyChartText('daily'), /one for each day,/);
 });
 
 test('day headers, entry dates and saved times', () => {

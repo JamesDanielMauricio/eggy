@@ -16,7 +16,9 @@ const monthLongDay = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'num
 const monthLongYear = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' });
 const monthDayYear = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 const weekdayNarrow = new Intl.DateTimeFormat('en-US', { weekday: 'narrow' });
+const weekdayShort = new Intl.DateTimeFormat('en-US', { weekday: 'short' });
 const monthNarrow = new Intl.DateTimeFormat('en-US', { month: 'narrow' });
+const monthShort = new Intl.DateTimeFormat('en-US', { month: 'short' });
 const dateTime = new Intl.DateTimeFormat('en-US', {
   month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit',
 });
@@ -128,15 +130,22 @@ export function periodPhrase(g, value, today) {
   }
 }
 
-// Chart x-axis labels: short, because a bar is narrow.
-export function tickLabel(g, value) {
+// What the chart's card says before there is anything to draw.
+export function emptyChartText(g) {
+  return `Your profit shows up here as bars, one for each ${PERIOD_UNITS[g]}, after your first sale or expense.`;
+}
+
+// Chart x-axis labels: short, because a bar is narrow. When the chart says
+// its columns are `roomy`, days and months take three letters ("Fri", "Dec")
+// instead of one: "T" could be Tuesday or Thursday, and "J" three months.
+export function tickLabel(g, value, roomy = false) {
   switch (g) {
     case 'daily':
-      return weekdayNarrow.format(parseDateLocal(value));
+      return (roomy ? weekdayShort : weekdayNarrow).format(parseDateLocal(value));
     case 'weekly':
       return formatMonthDay(parseDateLocal(isoWeekValueToMonday(value)));
     case 'monthly':
-      return monthNarrow.format(parseDateLocal(`${value}-01`));
+      return (roomy ? monthShort : monthNarrow).format(parseDateLocal(`${value}-01`));
     default:
       return value;
   }

@@ -2,7 +2,7 @@ import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { ChartColumn, Table2 } from 'lucide-react';
 import { formatCurrency, formatTick } from '../lib/format';
-import { PERIOD_UNITS, periodLongName, periodShortName, tickLabel } from '../lib/labels';
+import { PERIOD_UNITS, emptyChartText, periodLongName, periodShortName, tickLabel } from '../lib/labels';
 import { chartScale } from '../lib/series';
 
 // Sizes in px. The bars get a 180px plot, with 24px of period labels under it.
@@ -10,8 +10,11 @@ const PLOT = 180;
 const LABELS = 24;
 const HEIGHT = PLOT + LABELS;
 const HEADROOM = 16; // above the top gridline, where its tick label sits
-const MAX_BAR = 24;
-const CORNER = 4;
+const MAX_BAR = 40;
+const CORNER = 8;
+const ZERO_LINE = 2;
+// The narrowest column with room for a three-letter day or month.
+const ROOMY = 28;
 const MAX_BAND = 48;
 const POPOVER_GAP = 8;
 // Quick to start and gentle to land, the same curve as the screen slide.
@@ -66,15 +69,29 @@ function useWidth(ref) {
   return width;
 }
 
-// The profit card: one bar per period, tap one to select it. The header
-// has the Table/Chart switch. `canPrev`, `canNext`, `onPrev` and `onNext` are
-// for the arrow keys on the bars; the buttons that do the same are in
-// PeriodStepper. `series` is the window of periods (oldest first) and `empty`
-// means the ledger holds nothing at all.
-export function ProfitChart({
-  granularity, series, selected, onSelect, canPrev, canNext, onPrev, onNext, onFirst, onLast, view, onToggleView, empty,
+// The profit card. `empty` means the ledger holds nothing at all: the card
+// then says what will show up in it, rather than drawing a blank plot that a
+// newcomer could take for a broken one.
+export function ProfitChart({ empty, ...chart }) {
+  const title = `Profit by ${PERIOD_UNITS[chart.granularity]}`;
+  if (!empty) return <FullChart title={title} {...chart} />;
+  return (
+    <article className="profit-card rounded-card bg-surface p-4">
+      <h2 className="text-title3">{title}</h2>
+      <p className="mt-1 text-subhead text-label-2">{emptyChartText(chart.granularity)}</p>
+    </article>
+  );
+}
+
+// One bar per period, tap one to select it. The header has the Table/Chart
+// switch. `canPrev`, `canNext`, `onPrev` and `onNext` are for the arrow keys
+// on the bars; the buttons that do the same are in PeriodStepper. `series` is
+// the window of periods, oldest first. It's a component of its own so that it
+// only exists while there is something to draw: it measures its width as it
+// appears, which it couldn't do from behind the empty card.
+function FullChart({
+  title, granularity, series, selected, onSelect, canPrev, canNext, onPrev, onNext, onFirst, onLast, view, onToggleView,
 }) {
-  const title = `Profit by ${PERIOD_UNITS[granularity]}`;
   const bodyRef = useRef(null);
   const width = useWidth(bodyRef);
   const asTable = view === 'table';
@@ -105,7 +122,6 @@ export function ProfitChart({
             granularity={granularity}
             series={series}
             selected={selected}
-            empty={empty}
             onSelect={onSelect}
             keys={{ ArrowLeft: canPrev ? onPrev : null, ArrowRight: canNext ? onNext : null, Home: onFirst, End: onLast }}
           />
@@ -118,7 +134,7 @@ export function ProfitChart({
 // The bars themselves. The drawing is one SVG hidden from screen readers;
 // over it lies a row of invisible full-height buttons, one per period,
 // which are what fingers, the mouse, the keyboard and screen readers use.
-function Plot({ title, width, granularity, series, selected, empty, onSelect, keys }) {
+function Plot({ title, width, granularity, series, selected, onSelect, keys }) {
   const reduceMotion = useReducedMotion();
   const [hovered, setHovered] = useState(null);
   const groupRef = useRef(null);
@@ -128,13 +144,14 @@ function Plot({ title, width, granularity, series, selected, empty, onSelect, ke
   const { ticks, min, max } = chartScale(series.map((p) => p.net));
   const yOf = (value) => HEADROOM + ((max - value) / (max - min)) * (PLOT - HEADROOM);
   const zero = Math.round(yOf(0));
-  const tickLabels = empty ? [] : ticks.map((tick) => ({ tick, text: formatTick(tick), y: Math.round(yOf(tick)) }));
+  const tickLabels = ticks.map((tick) => ({ tick, text: formatTick(tick), y: Math.round(yOf(tick)) }));
   // The tick labels sit at the right end of their lines, inside the plot, so
   // the bars stop short of them: a gutter as wide as the longest label
-  // (about 7px a character at 11px), plus a little air.
-  const gutter = tickLabels.length ? Math.max(...tickLabels.map((label) => label.text.length)) * 7 + 6 : 0;
+  // (about 8px a character at 13px), plus a little air.
+  const gutter = Math.max(...tickLabels.map((label) => label.text.length)) * 8 + 6;
   const plotWidth = Math.max(0, width - gutter);
   const column = plotWidth / series.length;
+  const roomy = column >= ROOMY;
   const barWidth = Math.max(1, Math.round(Math.min(MAX_BAR, 0.55 * column)));
   const bandWidth = Math.min(column, MAX_BAND);
   const centreOf = (i) => (i + 0.5) * column;
@@ -144,8 +161,8 @@ function Plot({ title, width, granularity, series, selected, empty, onSelect, ke
   // a date ("Nov 23") is wider than one bar.
   const labelled = (i) => granularity !== 'weekly' || (series.length - 1 - i) % 3 === 0;
   // Rising bars stand on the zero line; falling ones hang just under it, so
-  // neither is hidden by the 1px line itself.
-  const baseOf = (net) => (isLoss(net) ? zero + 1 : zero);
+  // neither is hidden by the line itself.
+  const baseOf = (net) => (isLoss(net) ? zero + ZERO_LINE : zero);
   const transition = reduceMotion ? { duration: 0 } : { duration: 0.2, ease: EASE_OUT };
   // Roving tabindex: the chart is a single stop for the Tab key, landing on
   // the selected bar; the arrow keys then move between bars.
@@ -186,16 +203,16 @@ function Plot({ title, width, granularity, series, selected, empty, onSelect, ke
       {/* overflow-visible: a week label under the first bar may reach a few
           px past the plot's left edge, into the card's padding. */}
       <svg className="profit-chart block overflow-visible" width={width} height={HEIGHT} aria-hidden="true">
-        {!empty && selectedIndex >= 0 && (
+        {selectedIndex >= 0 && (
           <rect x={px(centreOf(selectedIndex) - bandWidth / 2)} y={0} width={px(bandWidth)} height={HEIGHT} rx={8} style={{ fill: 'var(--fill)' }} />
         )}
-        {!empty && hoveredIndex >= 0 && hoveredIndex !== selectedIndex && (
+        {hoveredIndex >= 0 && hoveredIndex !== selectedIndex && (
           <rect x={px(centreOf(hoveredIndex) - bandWidth / 2)} y={0} width={px(bandWidth)} height={HEIGHT} rx={8} style={{ fill: 'var(--fill)', opacity: 0.5 }} />
         )}
         {tickLabels.filter(({ tick }) => tick !== 0).map(({ tick, y }) => (
           <line key={tick} x1={0} x2={width} y1={y + 0.5} y2={y + 0.5} strokeWidth={1} style={{ stroke: 'var(--chart-grid)' }} />
         ))}
-        {!empty && width > 0 && series.map((p, i) => {
+        {width > 0 && series.map((p, i) => {
           const x = Math.round(centreOf(i) - barWidth / 2);
           const base = baseOf(p.net);
           return (
@@ -213,23 +230,23 @@ function Plot({ title, width, granularity, series, selected, empty, onSelect, ke
             />
           );
         })}
-        <line x1={0} x2={width} y1={zero + 0.5} y2={zero + 0.5} strokeWidth={1} style={{ stroke: 'var(--chart-zero)' }} />
+        <line x1={0} x2={width} y1={zero + ZERO_LINE / 2} y2={zero + ZERO_LINE / 2} strokeWidth={ZERO_LINE} style={{ stroke: 'var(--chart-zero)' }} />
         {tickLabels.map(({ tick, text, y }) => (
-          <text key={tick} x={width} y={y - 4} textAnchor="end" fontSize={11} className="tabular-nums" style={{ fill: 'var(--label-2)' }}>
+          <text key={tick} x={width} y={y - 4} textAnchor="end" fontSize={13} fontWeight={700} className="tabular-nums" style={{ fill: 'var(--label-2)' }}>
             {text}
           </text>
         ))}
-        {!empty && series.map((p, i) => labelled(i) && (
+        {series.map((p, i) => labelled(i) && (
           <text
             key={p.value}
             x={px(centreOf(i))}
             y={PLOT + 16}
             textAnchor="middle"
-            fontSize={11}
-            fontWeight={p.value === selected ? 900 : 600}
+            fontSize={13}
+            fontWeight={p.value === selected ? 900 : 700}
             style={{ fill: p.value === selected ? 'var(--label)' : 'var(--label-2)' }}
           >
-            {tickLabel(granularity, p.value)}
+            {tickLabel(granularity, p.value, roomy)}
           </text>
         ))}
       </svg>
@@ -252,12 +269,6 @@ function Plot({ title, width, granularity, series, selected, empty, onSelect, ke
           />
         ))}
       </div>
-
-      {empty && (
-        <p className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-center text-subhead text-label-2" style={{ height: PLOT }}>
-          No entries yet
-        </p>
-      )}
 
       {hoveredIndex >= 0 && (
         <Popover
@@ -290,7 +301,7 @@ function Popover({ granularity, point, columnLeft, columnRight, width }) {
     el.style.left = `${left}px`;
   }, [columnLeft, columnRight, width, point]);
 
-  const rows = [['Profit', point.net], ['Revenue', point.revenue], ['Costs', point.costs]];
+  const rows = [['Profit', point.net], ['Paid sales', point.revenue], ['Expenses', point.costs]];
   return (
     <div
       ref={ref}
@@ -326,9 +337,9 @@ function ProfitTable({ granularity, series, selected, title }) {
         <thead className="text-label-2">
           <tr>
             <th scope="col" className={`${cell} text-left font-semibold`}>Period</th>
-            <th scope="col" className={`${cell} text-right font-semibold`}>Revenue</th>
-            <th scope="col" className={`${cell} text-right font-semibold`}>Costs</th>
-            <th scope="col" className={`${cell} text-right font-semibold`}>Net</th>
+            <th scope="col" className={`${cell} text-right font-semibold`}>Paid sales</th>
+            <th scope="col" className={`${cell} text-right font-semibold`}>Expenses</th>
+            <th scope="col" className={`${cell} text-right font-semibold`}>Profit</th>
           </tr>
         </thead>
         <tbody>
