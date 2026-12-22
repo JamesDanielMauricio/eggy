@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  formatAmountInput, formatCount, formatCurrency, formatEggs, formatShare, formatShortDate, formatSigned, formatTick,
-  formatTrays, splitCurrency,
+  formatAmountInput, formatCount, formatCurrency, formatEggs, formatShare, formatSigned, formatTrays,
 } from '../src/lib/format.js';
 
 test('currency has the peso sign, thousands separators and two decimals', () => {
@@ -20,7 +19,7 @@ test('missing amounts render as zero', () => {
 });
 
 test('amounts that round to zero never show a minus sign', () => {
-  // An animated counter passes through values like -0.004 on its way up.
+  // Adding and taking away pesos and centavos can land on -0.004.
   assert.equal(formatCurrency(-0.004), '₱0.00');
 });
 
@@ -36,21 +35,10 @@ test('egg counts read as trays plus loose pieces', () => {
   assert.equal(formatTrays(12), '12 pcs');
 });
 
-test('short dates drop the year only within the current year', () => {
-  assert.equal(formatShortDate('2026-11-19', 2026), 'Nov 19');
-  assert.equal(formatShortDate('2025-12-31', 2026), 'Dec 31, 2025');
-});
-
 test('shares are whole percentages, and a real but tiny share is never shown as 0%', () => {
   assert.equal(formatShare(0.257), '26%');
   assert.equal(formatShare(0.003), '<1%');
   assert.equal(formatShare(0), '0%');
-});
-
-test('splitCurrency separates sign, pesos and cents for the hero figure', () => {
-  assert.deepEqual(splitCurrency(48230.5), { sign: '', pesos: '₱48,230', cents: '.50' });
-  assert.deepEqual(splitCurrency(-1230.5), { sign: '−', pesos: '₱1,230', cents: '.50' });
-  assert.deepEqual(splitCurrency(-0.004), { sign: '', pesos: '₱0', cents: '.00' });
 });
 
 test('formatSigned marks income with + and costs with −', () => {
@@ -63,15 +51,6 @@ test('formatEggs counts eggs', () => {
   assert.equal(formatEggs(1230), '1,230 eggs');
   assert.equal(formatEggs(1), '1 egg');
   assert.equal(formatEggs(0), '0 eggs');
-});
-
-test('chart ticks are short pesos', () => {
-  assert.equal(formatTick(20000), '₱20k');
-  assert.equal(formatTick(-5000), '−₱5k');
-  assert.equal(formatTick(2500), '₱2.5k');
-  assert.equal(formatTick(500), '₱500');
-  assert.equal(formatTick(0), '₱0');
-  assert.equal(formatTick(1500000), '₱1.5M');
 });
 
 test('a money field at rest reads like formatCurrency, without the peso sign', () => {

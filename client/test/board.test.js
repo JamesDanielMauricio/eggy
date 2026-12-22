@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { activityEntries } from '../src/lib/activity.js';
 import {
   LISTS, allDates, boardFor, boardHasToday, boardLists, boardName, boardResult, boardSpan, boardTone, dayGroups, dueLabel,
-  listLine, listOf, listTotals, periodRows, rangeProblem, sameBoard, startDate, todayResult,
+  listLine, listOf, listTotals, periodRows, rangeProblem, startDate, todayResult,
 } from '../src/lib/board.js';
 import { periodSummary } from '../src/lib/summary.js';
 import { TODAY, ledger } from './fixtures.js';
@@ -67,8 +67,18 @@ test('boards are named and know their days', () => {
   assert.deepEqual(boardSpan(range('2026-11-20', '2026-12-02')), { from: '2026-11-20', to: '2026-12-02' });
   assert.equal(boardHasToday(month('2026-12'), TODAY), true);
   assert.equal(boardHasToday(month('2026-11'), TODAY), false);
-  assert.ok(sameBoard(month('2026-12'), boardFor(TODAY, 'monthly')));
-  assert.ok(!sameBoard(range('2026-12-01', '2026-12-02'), range('2026-12-01', '2026-12-03')));
+});
+
+test('a search still finds what it found when records had other titles', () => {
+  const expense = (id, item) => ({ id, item, quantity: 1, date: '2026-12-01', price: 150, description: null, createdAt: '2026-12-01T01:00:00.000Z' });
+  const one = { id: 's9', eggSize: 'Large', quantity: 305, date: '2026-12-01', pricePerEgg: 7, totalPrice: 2135, status: 'paid', description: 'Aling Rosa', createdAt: '2026-12-01T01:00:00.000Z' };
+  const over = { sales: [one], expenses: [expense('e8', 'Others'), expense('e9', 'Fly Trap')] };
+  const found = (query) => Object.values(lists(over, month('2026-09'), query)).flat();
+  assert.deepEqual(found('Others'), ['expense:e8']); // its card says "Other expense"
+  assert.deepEqual(found('Fly Trap'), ['expense:e9']); // "Bought fly traps"
+  assert.deepEqual(found('large 10 trays'), ['sale:s9']);
+  assert.deepEqual(found('5 pcs · aling'), ['sale:s9']);
+  assert.deepEqual(found('harvest'), ['harvest:h2', 'harvest:h1']);
 });
 
 test('a board takes its colour from its month; December, years and ranges are blue', () => {

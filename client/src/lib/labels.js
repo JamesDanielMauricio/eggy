@@ -1,24 +1,18 @@
-// Display strings for periods and dates: Home, the chart, Records' day
-// headers and the details sheet all read their wording from here, so a
-// period is named the same way everywhere.
+// Display strings for periods and dates: boards, cards, forms and messages all
+// read their wording from here, so a period is named the same way everywhere.
 //
 // Formatters are built once at module level (see format.js for why).
-import { formatMonthDay, formatMonthYear, parseDateLocal } from './format.js';
+import { formatMonthDay, parseDateLocal } from './format.js';
 import { addDays, isoWeekValueToMonday, periodRange, periodValueOf } from './periods.js';
 
 const EN_DASH = '–';
 
 const weekdayShortMonthDay = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 const weekdayShortFull = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
-const weekdayLongMonthDay = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 const weekdayLongFull = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 const monthLongDay = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 const monthLongYear = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' });
 const monthDayYear = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-const weekdayNarrow = new Intl.DateTimeFormat('en-US', { weekday: 'narrow' });
-const weekdayShort = new Intl.DateTimeFormat('en-US', { weekday: 'short' });
-const monthNarrow = new Intl.DateTimeFormat('en-US', { month: 'narrow' });
-const monthShort = new Intl.DateTimeFormat('en-US', { month: 'short' });
 const dateTime = new Intl.DateTimeFormat('en-US', {
   month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit',
 });
@@ -28,9 +22,6 @@ const monthLong = new Intl.DateTimeFormat('en-US', { month: 'long' });
 // What the comparison wording in summary.js needs ("October", "December
 // 2025"). Shared from here so that file builds no Intl objects.
 export const dateFormats = { monthLong, monthLongYear };
-
-// What one period is called: "Previous month", "Profit by month".
-export const PERIOD_UNITS = { daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year' };
 
 const yearOf = (dateStr) => Number(dateStr.slice(0, 4));
 const isSameYearAs = (dateStr, today) => yearOf(dateStr) === yearOf(today);
@@ -61,7 +52,7 @@ function shortDay(dateStr, today) {
   return fmt.format(parseDateLocal(dateStr));
 }
 
-// The period as the stepper names it: "Today", "This week", "Nov 23–29", "December 2026".
+// The period as its board is named: "Today", "This week", "Nov 23–29", "December 2026".
 export function periodName(g, value, today) {
   switch (g) {
     case 'daily':
@@ -72,21 +63,6 @@ export function periodName(g, value, today) {
       return value === periodValueOf(today, 'weekly') ? 'This week' : weekRange(value, today);
     case 'monthly':
       return monthLongYear.format(parseDateLocal(`${value}-01`));
-    default:
-      return value;
-  }
-}
-
-// Compact name for table rows and the chart popover. It takes no `today`, so
-// it never adds a year to days or weeks; a week over New Year reads "Dec 29–Jan 4".
-export function periodShortName(g, value) {
-  switch (g) {
-    case 'daily':
-      return weekdayShortMonthDay.format(parseDateLocal(value));
-    case 'weekly':
-      return weekRange(value);
-    case 'monthly':
-      return formatMonthYear(parseDateLocal(`${value}-01`));
     default:
       return value;
   }
@@ -130,41 +106,12 @@ export function periodPhrase(g, value, today) {
   }
 }
 
-// What the chart's card says before there is anything to draw.
-export function emptyChartText(g) {
-  return `Your profit shows up here as bars, one for each ${PERIOD_UNITS[g]}, after your first sale or expense.`;
-}
-
-// Chart x-axis labels: short, because a bar is narrow. When the chart says
-// its columns are `roomy`, days and months take three letters ("Fri", "Dec")
-// instead of one: "T" could be Tuesday or Thursday, and "J" three months.
-export function tickLabel(g, value, roomy = false) {
-  switch (g) {
-    case 'daily':
-      return (roomy ? weekdayShort : weekdayNarrow).format(parseDateLocal(value));
-    case 'weekly':
-      return formatMonthDay(parseDateLocal(isoWeekValueToMonday(value)));
-    case 'monthly':
-      return (roomy ? monthShort : monthNarrow).format(parseDateLocal(`${value}-01`));
-    default:
-      return value;
-  }
-}
-
-// Records' day headers: "Today", "Yesterday", "Wednesday, December 2".
-export function dayLabel(dateStr, today) {
-  if (dateStr === today) return 'Today';
-  if (dateStr === addDays(today, -1)) return 'Yesterday';
-  const fmt = isSameYearAs(dateStr, today) ? weekdayLongMonthDay : weekdayLongFull;
-  return fmt.format(parseDateLocal(dateStr));
-}
-
-// The details sheet's Date row: always with the year, since it stands alone.
+// The date of an opened record: always with the year, since it stands alone.
 export function entryDate(dateStr) {
   return weekdayShortFull.format(parseDateLocal(dateStr));
 }
 
-// The details sheet's Added row, from an ISO timestamp, in the viewer's local
+// When an opened record was added, from an ISO timestamp, in the viewer's local
 // time. Node's ICU puts a narrow no-break space (U+202F) before AM/PM; it is
 // swapped for a plain space so the text matches what people type and copy.
 export function formatDateTime(iso) {

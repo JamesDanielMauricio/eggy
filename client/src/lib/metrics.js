@@ -1,4 +1,4 @@
-// A period's harvests added up, for Home's details. `average` is per harvest
+// A list of harvests added up, for the Harvest list. `average` is per harvest
 // logged, and null (not 0 or NaN) when nothing was logged, so there's nothing
 // to average.
 export function harvestTotals(harvests) {

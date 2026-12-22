@@ -39,8 +39,6 @@ const inside = (dateStr, { from, to }) => dateStr >= from && dateStr <= to;
 
 export const boardHasToday = (board, today) => inside(today, boardSpan(board));
 
-export const sameBoard = (a, b) => a.g === b.g && a.value === b.value && a.from === b.from && a.to === b.to;
-
 // Every record in one place. It ends on today, or on a record dated ahead.
 export function allDates(ledger, today) {
   let from = today;
