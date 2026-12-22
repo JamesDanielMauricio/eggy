@@ -2,12 +2,16 @@
 // phone-sized browser against the mock API, asserts on the result and
 // screenshots each screen. Exit code 0 = every check passed.
 //
-//   node .claude/skills/run-eggfarm/smoke.mjs [--out DIR] [--dist DIR] [--only a,b]
+//   node .claude/skills/run-eggfarm/smoke.mjs [--out DIR] [--dist DIR] [--only a,b] [--port N]
 //
 // The checks are grouped into sections that run in ORDER, each starting where
 // the previous one left the app. signIn always runs, because every other
 // section needs a signed-in app; --only runs signIn plus the sections named.
 // signOut runs last and ends with the no-console-errors check.
+//
+// --port (default 3000) lets several runs, each with its own sections, go side
+// by side: a run uses that port and the next one. The built app must then call
+// the API on whichever port served it, so build it with VITE_API_URL empty.
 import os from 'node:os';
 import path from 'node:path';
 import { launch } from './cdp.mjs';
@@ -29,6 +33,7 @@ const argv = process.argv.slice(2);
 const flag = (name, fallback) => { const i = argv.indexOf(`--${name}`); return i === -1 ? fallback : argv[i + 1]; };
 const outDir = path.resolve(flag('out', path.join(os.tmpdir(), 'eggfarm-run', 'smoke')));
 const dist = flag('dist', DEFAULT_DIST);
+const port = Number(flag('port', 3000));
 const only = flag('only', null)?.split(',').map((name) => name.trim()).filter(Boolean);
 const unknown = (only ?? []).filter((name) => !ORDER.includes(name));
 if (unknown.length) {
@@ -38,7 +43,7 @@ if (unknown.length) {
 const selected = new Set(only ? ['signIn', ...only] : ORDER);
 
 const today = getTodayLocal(); // same machine and clock as the browser
-const mock = await startMockApi({ staticDir: dist });
+const mock = await startMockApi({ staticDir: dist, port });
 const page = await launch();
 let failures = 0;
 const check = (name, ok, detail = '') => {
@@ -80,7 +85,7 @@ async function ledger() {
 // enough: page.route() hands it the API calls instead, and the page stays on
 // the main mock's origin, where ledger() and the app see the same data.
 async function withMock(options, fn) {
-  const second = await startMockApi({ staticDir: dist, ...options });
+  const second = await startMockApi({ staticDir: dist, port: port + 1, ...options });
   try {
     await page.route(`${mock.url}/api/`, `${second.url}/api/`);
     await page.goto(`${mock.url}/`);
@@ -912,7 +917,7 @@ const sections = {
       check(`at 320px the ${name} figure fits, and so does the page`, fit.hero && fit.page, `${fit.size}px`);
     }
     await shot('06-overview-320');
-    await withMock({ port: 3001, days: 0 }, async () => {
+    await withMock({ days: 0 }, async () => {
       const res = await page.evaluate(`fetch(${JSON.stringify(`${mock.url}/api/sales`)}, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eggSize: 'Large', quantity: 3000000000, pricePerEgg: 33.333, totalPrice: 99999000000, date: ${JSON.stringify(today)}, status: 'paid' }) }).then((r) => r.status)`);
       check('the huge test sale was saved', res === 201, String(res));
       await page.goto(`${mock.url}/`);
@@ -941,7 +946,7 @@ const sections = {
     // A figure of 4s, the widest digit in some fonts: Segoe UI's is a pixel
     // wider at 48px than its tabular digits. Shrunk to fit, it still fits at
     // rest, and so does every frame of the roll up to it from the day.
-    await withMock({ port: 3001, days: 0 }, async () => {
+    await withMock({ days: 0 }, async () => {
       const sale = (totalPrice, date) => page.evaluate(`fetch(${JSON.stringify(`${mock.url}/api/sales`)}, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eggSize: 'Large', quantity: 1000000000, pricePerEgg: 4.44, totalPrice: ${totalPrice}, date: ${JSON.stringify(date)}, status: 'paid' }) }).then((r) => r.status)`);
       const saved = [await sale(4444444444.44, today), await sale(40000000000, addDays(today, -8))];
       check('two test sales making a year of 4s were saved', saved.every((status) => status === 201), saved.join(' '));
@@ -1184,7 +1189,7 @@ const sections = {
     await shot('12-details-breakdowns');
 
     // An empty ledger: zero, "No entries yet" on the card and the chart, one bar.
-    await withMock({ port: 3001, days: 0 }, async () => {
+    await withMock({ days: 0 }, async () => {
       check('an empty ledger shows ₱0.00', (await text(hero)).includes('₱0.00'), await text(hero));
       check('the card reads No entries yet', (await text('.balance-card')).includes('No entries yet'), await text('.balance-card'));
       // Review Focus 2: no tab shows NaN or undefined on an empty ledger.
