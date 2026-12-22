@@ -15,6 +15,7 @@ colors:
   line-dark: "#33415A"
   edge: "#77859B"
   edge-dark: "#7B8CA6"
+  chosen: "#E9EDF2"
   soft: "#E1E7EE"
   soft-dark: "#2F3C50"
   softer: "#D3DBE6"
@@ -187,7 +188,7 @@ The owner chose this way of working in December 2026, naming Trello as an app th
 All values are CSS variables in `client/src/index.css`, light and dark. `client/test/palette.test.js` reads that file and fails when a pair gets too close to tell apart.
 
 ### Board colours
-A board takes its colour from its month: teal, olive, purple, blue, in turn, so another month is felt before it's read. December, years, ranges and all dates are blue. Each has a deeper shade for the band and the phone's tabs. White is written on all of them.
+A board takes its colour from its month: teal, olive, purple, blue, in turn, so another month is felt before it's read. December, years, ranges and all dates are blue. Each has a deeper shade for the band and the phone's tabs. White is written on all of them. The **chosen** tab is light with ink on it, in both themes, so it's never in doubt which list is showing.
 
 **A losing period** turns the band red, with "You lost" and a falling arrow. The board behind it keeps its colour.
 
@@ -265,7 +266,7 @@ A title, a line that adds up **the cards showing**, a Totals button (all but Not
 A label, what it was, the amount, the note. An unpaid card leads with who owes, then a yellow tag with the day and "Mark as paid". Tapping a card opens it. The form's preview, the board and the picked-up card are all drawn by `CardFace` in `RecordCard.jsx`.
 
 ### Moving a Card
-A mouse drags at once; a finger holds for 0.35s first, so swiping and scrolling still work (`lib/hold.js`). The list it would land in turns yellow, and the phone's tabs take a drop too. The card moves when the server confirms, not before, and the message has an Undo. **Every drag has a button that does the same.**
+A mouse drags at once; a finger holds for 0.35s first, so swiping and scrolling still work (`lib/hold.js`). The list it would land in turns yellow: its whole column counts, also the space under a short list, and the phone's tabs take a drop too. The card moves when the server confirms, not before, and the message has an Undo. **Every drag has a button that does the same.**
 
 ### Forms
 - A strip in the board's colour names the list it goes in and shows the card taking shape. On a computer the draft appears in its list, with a dashed outline.
@@ -273,13 +274,16 @@ A mouse drags at once; a finger holds for 0.35s first, so swiping and scrolling 
 - **One price box**, with what it's for beside it and the other prices worked out below.
 - **Save** names the record and the money: "Save sale: ₱2,385.00".
 - An error sits under its field, says how to fix it, marks the box red and takes the focus there.
-- Closing with something typed keeps it for 7 seconds, behind "Keep editing".
+- Closing with something typed keeps it for 7 seconds, behind "Keep editing". Tapping Add in that time opens an empty form that offers it too: "Your last sale wasn't saved. Bring it back".
+
+### Tapping Twice
+When a form or a board opens or closes, or an unpaid card goes, presses don't count for 0.45s (`lib/settle.js`). Otherwise the second half of a double tap lands on something nobody has seen yet, and could mark a sale unpaid. The keyboard is never held back.
 
 ### Your Months
 A row for each period: its name, its result, a bar (green for profit, red for a loss) and its figures. The same rows for days, weeks and years; any two dates; and a line for all time.
 
 ### Messages and Questions
-A dark box near the bottom of a phone, or the top right of a computer: 4 seconds, or 7 with a button. A failure to move a card stays until it's answered. Only deleting asks a question, because it can't be undone.
+A dark box near the bottom of a phone, or the top right of a computer: 4 seconds, or 7 with a button. A failure to move cards names them and stays until it's answered. Only deleting asks a question, because it can't be undone.
 
 ### Loading and Failing
 Loading shows the board's own shape in grey blocks, made of the real words so nothing moves when they arrive. When nothing could load: what happened, what to do, Retry. A failed refresh keeps the board and says so above the lists.

@@ -25,6 +25,8 @@ const PAIRS = [
   ...TONES.flatMap((tone) => [['white', tone, 4.5], ['white', `${tone}-deep`, 4.5]]),
   ...['loss', 'loss-deep', 'action', 'action-hover', 'action-press', 'toast'].map((ground) => ['white', ground, 4.5]),
   ['tag', 'toast', 4.5],
+  // The chosen tab: read easily, and told from the others at a glance.
+  ['label-ink', 'chosen', 4.5], ...[...TONES.map((tone) => `${tone}-deep`), 'loss'].map((ground) => ['chosen', ground, 3]),
   // Edges, bars and outlines that carry meaning on their own.
   ['edge', 'card', 3], ['edge', 'list', 3], ['bar-profit', 'list', 3], ['bar-loss', 'list', 3], ['draft', 'list', 3],
   // An egg is told from the colour behind it by its outline.

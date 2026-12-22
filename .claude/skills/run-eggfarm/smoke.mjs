@@ -22,6 +22,7 @@ import { EGG_SIZES } from '../../../client/src/lib/catalog.js';
 import { formatCount, formatCurrency, formatSigned } from '../../../client/src/lib/format.js';
 import { formatDateTime, periodName } from '../../../client/src/lib/labels.js';
 import { addDays, getTodayLocal, stepPeriod } from '../../../client/src/lib/periods.js';
+import { SETTLE_MS } from '../../../client/src/lib/settle.js';
 import { allTimeProfit, resultSentence } from '../../../client/src/lib/summary.js';
 
 const ORDER = ['signIn', 'board', 'periods', 'search', 'sale', 'expense', 'harvest', 'cards', 'moves', 'network', 'back', 'fits', 'signOut'];
@@ -125,6 +126,29 @@ async function boardIsRight(what, board, { search = '' } = {}) {
 const EDITOR = '[data-editor]';
 const BOARD = '[data-board]';
 const loaded = () => page.waitFor(BOARD);
+
+// For a moment after a form, a board or the unpaid cards change, the app
+// ignores presses (client/src/lib/settle.js): a person can't have seen what
+// they'd be pressing yet. So a click here waits for that moment to pass, the
+// way a person looks first. The double taps in `moves` don't wait.
+await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+  const look = () => [
+    ...['${EDITOR}', 'dialog.confirm', '[data-periods]', '${BOARD}'].map((s) => document.querySelector(s)),
+    document.querySelector('h1')?.textContent,
+    [...document.querySelectorAll('[data-list="owe"] [data-card]')].map((el) => el.dataset.card).join(),
+  ];
+  let last = [];
+  new MutationObserver(() => {
+    const now = look();
+    if (now.some((part, i) => part !== last[i])) window.__changed = performance.now();
+    last = now;
+  }).observe(document, { childList: true, subtree: true, characterData: true });
+})()` });
+const clickNow = page.click;
+page.click = async (...args) => {
+  await until(`performance.now() - (window.__changed ?? -1e9) > ${SETTLE_MS + 30}`);
+  return clickNow(...args);
+};
 async function home() {
   await page.setNetwork({});
   await page.blockUrls([]);
@@ -305,6 +329,9 @@ const sections = {
     check('board: ↓ and ↑ walk the cards', first === lists.paid[0].key && second === lists.paid[1].key && (await at()) === first, `${first} ${second}`);
     await page.press('Tab');
     check('board: one Tab leaves the list for its Add button', (await at()).includes('add-card'));
+    await page.press('Tab');
+    await page.sleep(600);
+    check('board: another Tab goes on to the next list, which stays in view', (await focusIsIn('[data-list="owe"]')) && (await js(`(() => { const r = document.activeElement.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })()`)) && (await js(`document.querySelector('[data-tab="owe"]').getAttribute('aria-current') === 'true'`)), await at());
 
     // On a computer.
     await page.setViewport(...COMPUTER);
@@ -388,6 +415,49 @@ const sections = {
     await openPeriods();
     await page.press('Escape');
     check('periods: so does Escape', (await until(`!!document.querySelector('${BOARD}')`)) && !(await exists('[data-periods]')));
+
+    // Left open past midnight, and past the end of the month.
+    const { identifier } = await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+      const Real = Date;
+      window.__ahead = 0;
+      window.Date = class extends Real {
+        constructor(...args) { if (args.length) super(...args); else super(Real.now() + window.__ahead); }
+        static now() { return Real.now() + window.__ahead; }
+      };
+    })()` });
+    const pass = async (days) => { await js(`(() => { window.__ahead += ${days} * 86400000; document.dispatchEvent(new Event('visibilitychange')); })()`); await page.sleep(300); };
+    await home();
+    await page.click('[data-today]');
+    await says('[data-board] h1', 'Today');
+    await pass(1);
+    await add('paid');
+    check("midnight: a card added to a board opened yesterday is today's", (await valueOf('date')) === addDays(today, 1), await valueOf('date'));
+    await closeForm();
+    await gone(EDITOR);
+    await home();
+    await openPeriods();
+    await pick('span', 'monthly');
+    await page.click(`[data-period="${thisMonth.value}"]`);
+    await loaded();
+    await pass(32);
+    const later = addDays(today, 32);
+    check("midnight: this month's board moves on with the month", await says('[data-board] h1', boardName(boardFor(later, 'monthly'), later)), await text('h1'));
+    await home();
+    await openPeriods();
+    await page.click('.all-time');
+    await loaded();
+    await pass(1);
+    await add('paid');
+    check("midnight: a card added to All dates is today's", (await valueOf('date')) === addDays(today, 1), await valueOf('date'));
+    await fill('trays', '1');
+    await fill('price', '200');
+    await page.click(SAVE);
+    await gone(EDITOR);
+    const late = newest((await ledger()).sales);
+    check('midnight: and shows there', (await text('[data-board] h1')) === 'All dates' && (await cardsIn('paid')).includes(`sale:${late.id}`), await text('[data-board] h1'));
+    await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+    await api('DELETE', `/sales/${late.id}`);
+    await home();
   },
 
   async search() {
@@ -662,8 +732,76 @@ const sections = {
 
   async moves() {
     await home();
+    // Tapping twice, or slowly, where the form will have a button. On a phone
+    // the form comes up under the finger.
+    const tap = async ({ x, y }, hold = 40) => { await page.touch('touchStart', x, y); await page.sleep(hold); await page.touch('touchEnd'); };
+    await add('paid');
+    const notYet = await page.centre('label:has(input[name="paid"][value="no"])');
+    await closeForm();
+    await gone(EDITOR);
+    await page.sleep(SETTLE_MS);
+    const under = await js(`(() => {
+      const box = document.querySelector('[data-list="paid"] .list-cards');
+      const face = [...box.querySelectorAll('.card-face')].find((el) => el.getBoundingClientRect().top > ${notYet.y});
+      const r = face.getBoundingClientRect();
+      box.scrollTop += r.top + r.height / 2 - ${notYet.y};
+      return document.elementFromPoint(${notYet.x}, ${notYet.y})?.closest('[data-card]')?.dataset.card ?? null;
+    })()`);
+    const opened = async () => (await until(`!!document.querySelector('${EDITOR}')`)) && (await page.sleep(500), (await text(`${EDITOR} .goes-in`)) === 'In Paid sales' && (await chosen('paid')) === 'yes');
+    for (const gap of [80, 160, 280]) {
+      await tap(notYet);
+      await page.sleep(gap);
+      await tap(notYet);
+      check(`moves: a double tap, ${gap} ms apart, opens the card and changes nothing`, (await opened()) && under !== null, `${under} ${await text(`${EDITOR} .goes-in`)}`);
+      await page.press('Escape');
+      await gone(EDITOR);
+      await page.sleep(SETTLE_MS + 50);
+    }
+    await tap(notYet, 440);
+    check('moves: so does a slow tap', (await opened()) && under !== null, await text(`${EDITOR} .goes-in`));
+    await page.press('Escape');
+    await gone(EDITOR);
     const day = addDays(today, -2);
     const make = (fields) => api('POST', '/sales', { eggSize: 'Large', quantity: 90, pricePerEgg: 8, totalPrice: 720, date: day, status: 'pending', description: 'Aling Move', ...fields });
+    // The oldest debts are at the top, one above the other.
+    const debts = [];
+    for (const n of [1, 2, 3]) debts.push(await make({ date: addDays(today, n - 900), description: `Debt ${n}` }));
+    await page.goto(`${mock.url}/`);
+    await loaded();
+    await showList('owe');
+    await page.sleep(SETTLE_MS);
+    const pay = await page.centre(`[data-card="sale:${debts[0].id}"] .mark-paid`);
+    await tap(pay);
+    await page.sleep(160);
+    await tap(pay);
+    await page.sleep(500);
+    const paidOf = async (rows) => { const { sales } = await ledger(); return rows.map(({ id }) => sales.find((s) => s.id === id)?.status).join(); };
+    check('moves: a double tap on Mark as paid marks one', (await paidOf(debts)) === 'paid,pending,pending', await paidOf(debts));
+
+    // Two that fail are both named, and Try again is for both.
+    for (const { id } of debts) await api('PATCH', `/sales/${id}/status`, { status: 'pending' });
+    await page.goto(`${mock.url}/`);
+    await loaded();
+    await showList('owe');
+    await page.setNetwork({ offline: true });
+    for (const { id } of debts.slice(0, 2)) await page.click(`[data-card="sale:${id}"] .mark-paid`);
+    check('moves: two that failed are both named', await says('[data-board] [role=alert]', 'Could not mark 2 sales as paid: Debt 1 (₱720.00) and Debt 2 (₱720.00). Please try again.'), await text('[data-board] [role=alert]'));
+    await shot('two-failed');
+    await page.setNetwork({});
+    await page.click(`[data-card="sale:${debts[2].id}"] .mark-paid`);
+    await until(`!document.querySelector('[data-list="owe"] [data-card="sale:${debts[2].id}"]')`);
+    check('moves: and stay named when another one works', (await text('[data-board] [role=alert]')).includes('Debt 1 (₱720.00) and Debt 2'), await text('[data-board] [role=alert]'));
+    await page.click({ text: 'Try again' });
+    check('moves: Try again does them both', (await gone('[data-board] [role=alert]')) && (await paidOf(debts)) === 'paid,paid,paid', await paidOf(debts));
+
+    // Deleted on another phone since this one last looked.
+    const goner = await make({ date: addDays(today, -899), description: 'Goner' });
+    await page.goto(`${mock.url}/`);
+    await loaded();
+    await showList('owe');
+    for (const { id } of [goner, ...debts]) await api('DELETE', `/sales/${id}`);
+    await page.click(`[data-card="sale:${goner.id}"] .mark-paid`);
+    check('moves: a sale deleted elsewhere goes, and says so', (await toastSays('This sale was deleted on another device.')) && (await gone(`[data-card="sale:${goner.id}"]`)) && !(await exists('[data-board] [role=alert]')), await text('[data-board] [role=alert]'));
     const a = await make({});
     const b = await make({ description: 'Mang Move' });
     await page.goto(`${mock.url}/`);
@@ -686,7 +824,7 @@ const sections = {
     // It fails: nothing moved, and it can be tried again.
     await page.setNetwork({ offline: true });
     await page.click(`${cardIn('owe', a.id)} .mark-paid`);
-    check('moves: a failure says so and leaves the card', (await says('[data-board] [role=alert]', 'Could not mark this sale as paid. Please try again.')) && (await exists(cardIn('owe', a.id))));
+    check('moves: a failure says so and leaves the card', (await says('[data-board] [role=alert]', 'Could not mark Aling Move (₱720.00) as paid. Please try again.')) && (await exists(cardIn('owe', a.id))));
     await shot('move-failed');
     await page.setNetwork({});
     await page.click({ text: 'Try again' });
@@ -717,7 +855,7 @@ const sections = {
     await until(`!!document.querySelector(${q(cardIn('owe', b.id))})`);
     await showList('owe');
     await page.finger(FACE, 0, 0, { hold: 600, steps: 1 });
-    check('moves: a slow tap still opens the card', await until(`!!document.querySelector('${EDITOR}')`));
+    check('moves: a slow tap still opens the card', (await until(`!!document.querySelector('${EDITOR}')`)) && (await page.sleep(500), (await chosen('paid')) === 'no' && (await valueOf('note')) === 'Mang Move'));
     await page.press('Escape');
     await gone(EDITOR);
     check('moves: and it stayed unpaid', (await status(b.id)) === 'pending' && from.x > 0);
@@ -750,10 +888,36 @@ const sections = {
     await drag(`${cardIn('paid', b.id)} .card-face`, '[data-list="owe"]');
     check('moves: and back to Not paid yet', (await toastSays(`Marked as not paid. ₱720.00 no longer counts as profit in ${monthOf(day)}.`)) && (await status(b.id)) === 'pending', await text('.toast'));
     await boardIsRight('after moving cards', thisMonth);
+    // Under a list with few cards is still its column.
+    await page.setViewport(1280, 1500);
+    await page.sleep(300);
+    const low = await js(`(() => { const r = document.querySelector('[data-list="owe"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: innerHeight - 60, bottom: r.bottom }; })()`);
+    const [first] = await cardsIn('paid');
+    const face = await page.centre(`[data-card="${first}"] .card-face`);
+    await page.mouse('mousePressed', face.x, face.y);
+    for (let i = 1; i <= 12; i++) { await page.mouse('mouseMoved', face.x + ((low.x - face.x) * i) / 12, face.y + ((low.y - face.y) * i) / 12); await page.sleep(12); }
+    await page.mouse('mouseReleased', low.x, low.y);
+    check('moves: dropped in the empty space under a short list, it lands there', low.bottom < low.y && (await toastSays('Marked as not paid.')) && (await until(`!!document.querySelector('[data-list="owe"] [data-card="${first}"]')`)), `${low.bottom} ${low.y} ${await text('.toast')}`);
+    await page.setViewport(...COMPUTER);
+    await page.sleep(300);
     // Its own form is open: the choice is being made there.
     await page.click(FACE);
     await page.waitFor(EDITOR);
     check("moves: a card with its form open can't be moved", !(await exists(`${cardIn('owe', b.id)} .mark-paid`)));
+    await page.press('Escape');
+    await gone(EDITOR);
+    // Nor by trying again, while there's something typed in it.
+    await page.setNetwork({ offline: true });
+    await page.click(`${cardIn('owe', b.id)} .mark-paid`);
+    await says('[data-board] [role=alert]', 'Mang Move');
+    await page.setNetwork({});
+    await page.click(FACE);
+    await page.waitFor(EDITOR);
+    await fill('note', 'Mang Move, cash');
+    check('moves: a message is beside the form, not under it', await js(`document.querySelector('[data-board] [role=alert]').getBoundingClientRect().right <= document.querySelector('${EDITOR}').getBoundingClientRect().left`));
+    await shot('failed-beside-form');
+    await js(`[...document.querySelectorAll('button')].find((el) => el.innerText.trim() === 'Try again').click()`);
+    check('moves: Try again waits for the form it would change', (await says(`${EDITOR} [role=alert]`, 'Save this sale or close it first.')) && (await status(b.id)) === 'pending' && (await valueOf('note')) === 'Mang Move, cash');
     await page.press('Escape');
     await gone(EDITOR);
   },
@@ -837,6 +1001,17 @@ const sections = {
     await shot('not-saved');
     await page.click('.toast-action');
     check('back: Keep editing brings it back', (await until(`!!document.querySelector('${EDITOR}')`)) && (await valueOf('trays')) === '7' && (await saveText()) === 'Save sale: ₱1,610.00');
+    await back();
+    await gone(EDITOR);
+    await page.click('[data-today]');
+    await page.sleep(200);
+    check('back: looking at another board leaves the offer', (await text('.toast-action')) === 'Keep editing');
+    await add('paid');
+    check('back: Add gives an empty form, and offers the other one in it', (await valueOf('trays')) === '' && (await says(`${EDITOR} .kept`, "Your last sale wasn't saved.")), await text(EDITOR));
+    await shot('bring-back');
+    await sizesAreRight('a form with an offer in it', EDITOR);
+    await page.click(`${EDITOR} .kept button`);
+    check('back: Bring it back does', (await until(`document.querySelector('${EDITOR} [name="trays"]')?.value === '7'`)) && (await saveText()) === 'Save sale: ₱1,610.00' && !(await exists(`${EDITOR} .kept`)));
     await page.setNetwork({ latency: 1200 });
     await page.click(SAVE);
     await says(SAVE, 'Saving…');
@@ -996,6 +1171,8 @@ const sections = {
     check('sign out: says who is signed in', await says('.account-menu', 'Signed in as demo'));
     await sizesAreRight('account menu', '.account-menu');
     await shot('account');
+    await js(`document.querySelector('.account-menu b').textContent = 'x'.repeat(60)`);
+    check('sign out: a long username stays inside the menu', await js(`(() => { const m = document.querySelector('.account-menu'); return m.scrollWidth <= m.clientWidth && m.getBoundingClientRect().left >= 0; })()`));
     await page.click('[data-list="paid"] h2');
     check('sign out: tapping elsewhere closes the menu', await gone('.account-menu'));
     await page.click('button[aria-label="Account"]');

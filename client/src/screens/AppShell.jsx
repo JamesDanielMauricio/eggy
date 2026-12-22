@@ -12,7 +12,8 @@ import { useEditor } from '../editor/useEditor';
 import { activityEntries, entryOf } from '../lib/activity';
 import { errorMessage } from '../lib/api';
 import { backStack } from '../lib/backStack';
-import { LISTS, boardFor, boardHasToday, boardLists, boardName, boardResult, boardTone, listOf, startDate, todayResult } from '../lib/board';
+import { LISTS, allDates, boardFor, boardHasToday, boardLists, boardName, boardResult, boardTone, listOf, moveFailureText, startDate, todayResult } from '../lib/board';
+import { isPaid } from '../lib/catalog';
 import { draftEntry } from '../lib/drafts';
 import { formatCurrency } from '../lib/format';
 import { periodName } from '../lib/labels';
@@ -20,6 +21,7 @@ import { saleTotal } from '../lib/salePricing';
 import { useBackLayer } from '../lib/useBackLayer';
 import { useBoardColour } from '../lib/useBoardColour';
 import { useLedger } from '../lib/useLedger';
+import { useSettle } from '../lib/useSettle';
 import { useToast } from '../lib/useToast';
 import { useToday } from '../lib/useToday';
 import { useWide } from '../lib/useWide';
@@ -39,9 +41,9 @@ export function AppShell({ username, onLogout, initialLedger }) {
   const { toast, show: say, hide: hush } = useToast();
 
   // The board that was opened, or null for this month's, which then moves on
-  // by itself when the month does. `chosen` is whether the owner opened it: a
-  // board the app went to, to show a card just saved, mustn't decide the date
-  // the next card starts on.
+  // by itself when the month does. `openedOn` is the day the owner opened it: a
+  // board the app went to, to show a card just saved, has none, as it mustn't
+  // decide the date the next card starts on.
   const [place, setPlace] = useState(null);
   const [tab, setTab] = useState('paid');
   const [periodsOpen, setPeriodsOpen] = useState(false);
@@ -50,18 +52,32 @@ export function AppShell({ username, onLogout, initialLedger }) {
   // A card to go to and mark out for a moment: { list, key, jump, focus }.
   const [spot, setSpot] = useState(null);
   // The sales being marked paid or not paid right now, by card key, and the
-  // last one that failed.
+  // ones that failed, { paid, message } each.
   const [moving, setMoving] = useState({});
-  const [moveFailure, setMoveFailure] = useState(null);
+  const [moveFailures, setMoveFailures] = useState({});
 
-  const board = useMemo(() => place?.board ?? boardFor(today, 'monthly'), [place, today]);
   const records = useMemo(() => ({ sales, expenses, harvests }), [sales, expenses, harvests]);
+  // All dates is worked out afresh, as records and days are added.
+  const board = useMemo(() => {
+    if (!place) return boardFor(today, 'monthly');
+    return place.board.all ? allDates(records, today) : place.board;
+  }, [place, records, today]);
+  const boardKey = board.all ? 'all' : [board.g, board.value, board.from, board.to].join();
   const entries = useMemo(() => activityEntries(records), [records]);
   const looking = query?.trim() ?? '';
   const lists = useMemo(() => boardLists(entries, board, looking), [entries, board, looking]);
   const result = useMemo(() => boardResult(records, board, today), [records, board, today]);
   const editor = useEditor(ledger, { onSaved: handleSaved, onDeleted: handleDeleted, onClosed: handleClosed, onGone: handleGone });
   const { form } = editor;
+  // One that was put right since, here or on another phone, needs no message.
+  const failed = Object.entries(moveFailures)
+    .map(([key, failure]) => ({ ...failure, entry: entries.find((one) => one.key === key) }))
+    .filter(({ entry, paid }) => entry && isPaid(entry.record) !== paid);
+  // A form or a board that opens or closes puts something else under the
+  // finger, and so does an unpaid card that goes: the next one moves up, with
+  // its own Mark as paid.
+  const owed = useMemo(() => lists.owe.map((entry) => entry.key).join(), [lists]);
+  useSettle([form?.n, form?.asking, periodsOpen, boardKey, owed].join('|'));
   useBoardColour(periodsOpen ? 'blue' : boardTone(board), !periodsOpen && !result.made);
 
   // Where the focus goes once the page has been drawn again, as selectors in
@@ -116,26 +132,33 @@ export function AppShell({ username, onLogout, initialLedger }) {
     return () => window.removeEventListener('keydown', handleKey);
   }, []);
 
+  // A message goes once something else is started, but one with a button stays
+  // its time: the button is the only way to take back what it says.
+  function clearNote() {
+    if (!toast?.action) hush();
+  }
+
   // ---- Boards ----
 
   // Anything that changes the board waits for a form with something typed in
   // it (editor.leave), which can only be open at the same time on a computer.
   function openPeriods() {
     if (!editor.leave()) return;
-    hush();
+    clearNote();
     setMenuOpen(false);
     setPeriodsOpen(true);
   }
   function openBoard(next) {
-    hush();
-    setPlace({ board: next, chosen: true });
+    clearNote();
+    const isThisMonth = next.g === 'monthly' && next.value === boardFor(today, 'monthly').value;
+    setPlace(isThisMonth ? null : { board: next, openedOn: today });
     closePeriods();
   }
   function openToday() {
     if (editor.leave()) openBoard(boardFor(today, 'daily'));
   }
   function openSearch() {
-    hush();
+    clearNote();
     setQuery('');
   }
   function signOut() {
@@ -147,17 +170,22 @@ export function AppShell({ username, onLogout, initialLedger }) {
 
   function addTo(list) {
     if (!editor.leave()) return;
-    hush();
     setTab(list);
     const { kind, paid } = LISTS.find(({ key }) => key === list);
-    const date = place?.chosen && !looking ? startDate(board, today) : today;
-    editor.add({ kind, paid, date, from: [addButtonOf(list)] });
+    const date = place?.openedOn && !looking ? startDate(board, today, place.openedOn) : today;
+    // Someone who closed a form by mistake may well tap Add again, and the new
+    // form covers the message offering it back. So the form offers it instead.
+    const unsaved = toast?.action?.unsaved ?? form?.kept;
+    const kept = unsaved && !unsaved.record && unsaved.kind === kind ? unsaved : null;
+    if (kept) hush();
+    else clearNote();
+    editor.add({ kind, paid, date, from: [addButtonOf(list)], kept });
   }
   function openCard(key) {
     if (moving[key] || (form?.record && key === `${form.kind}:${form.record.id}`) || !editor.leave()) return;
     const entry = entries.find((one) => one.key === key);
     if (!entry) return;
-    hush();
+    clearNote();
     const list = listOf(entry.kind, entry.record);
     editor.open(entry, [cardOf(key), addButtonOf(list)]);
   }
@@ -170,7 +198,7 @@ export function AppShell({ username, onLogout, initialLedger }) {
     // board of other dates gives way to the one it's on.
     if (!looking || !isShown(board, looking)) {
       if (looking) setQuery(null);
-      if (!isShown(board, '')) setPlace({ board: boardFor(record.date, board.g === 'range' ? 'monthly' : board.g), chosen: false });
+      if (!board.all && !isShown(board, '')) setPlace({ board: boardFor(record.date, board.g === 'range' ? 'monthly' : board.g), openedOn: null });
     }
     setTab(list);
     setSpot({ list, key: entry.key, jump: true, focus: true });
@@ -184,7 +212,7 @@ export function AppShell({ username, onLogout, initialLedger }) {
   }
   function handleClosed(closed, dirty) {
     focusNext.current = closed.from;
-    if (dirty) say(`The ${closed.kind} was not saved.`, { label: 'Keep editing', run: () => latest.current.reopen(closed) });
+    if (dirty) say(`The ${closed.kind} was not saved.`, { label: 'Keep editing', run: () => latest.current.reopen(closed), unsaved: closed });
   }
   function reopen(closed) {
     if (editor.leave()) editor.reopen(closed);
@@ -202,14 +230,21 @@ export function AppShell({ username, onLogout, initialLedger }) {
   async function moveSale(key, paid, isUndo = false) {
     const entry = entries.find((one) => one.key === key);
     if (!entry || moving[key]) return;
+    // Its own form holds a paid choice too, and saving that would undo this.
+    if (form?.record && key === `${form.kind}:${form.record.id}` && !editor.leave()) return;
     const from = lists[listOf('sale', entry.record)];
-    setMoveFailure(null);
+    setMoveFailures(({ [key]: _, ...others }) => others);
     setMoving((now) => ({ ...now, [key]: true }));
     let saved;
     try {
       saved = await ledger.updateSaleStatus(entry.id, paid ? 'paid' : 'pending');
     } catch (err) {
-      setMoveFailure({ key, paid, message: errorMessage(err, `Could not mark this sale as ${paid ? 'paid' : 'not paid'}. Please try again.`) });
+      if (err.status === 404) {
+        ledger.retry();
+        handleGone('sale');
+      } else {
+        setMoveFailures((now) => ({ ...now, [key]: { paid, message: errorMessage(err, '') } }));
+      }
       return;
     } finally {
       setMoving(({ [key]: _, ...others }) => others);
@@ -320,9 +355,9 @@ export function AppShell({ username, onLogout, initialLedger }) {
             onQuery={setQuery}
             onCloseSearch={closeSearch}
           />
-          {moveFailure && (
-            <Banner actionLabel="Try again" onAction={() => moveSale(moveFailure.key, moveFailure.paid)} onDismiss={() => setMoveFailure(null)}>
-              {moveFailure.message}
+          {failed.length > 0 && (
+            <Banner actionLabel="Try again" onAction={() => failed.forEach(({ entry, paid }) => moveSale(entry.key, paid))} onDismiss={() => setMoveFailures({})}>
+              {moveFailureText(failed)}
             </Banner>
           )}
           {ledger.error && (
@@ -337,7 +372,7 @@ export function AppShell({ username, onLogout, initialLedger }) {
             </p>
           )}
           <Lists
-            key={[board.g, board.value, board.from, board.to].join()}
+            key={boardKey}
             lists={lists}
             today={today}
             query={looking}

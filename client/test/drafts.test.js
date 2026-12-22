@@ -91,6 +91,9 @@ test("an expense's price and total are linked, and its saved total is what's sho
   assert.equal(withQuantity(two, '').total, '300.00'); // while the number is being retyped
   assert.deepEqual([priced(two, 'total', '').perItem, priced(two, 'perItem', '').total], ['', '']);
   assert.equal(draftAmount(priced(newExpense({ quantity: '3' }), 'total', '1000')), 999.99); // 333.33 is what's kept, three times
+  // A third decimal isn't kept, so it isn't counted either.
+  const fine = priced(newExpense({ quantity: '3' }), 'perItem', '10.555');
+  assert.deepEqual([draftAmount(fine), draftPayload(fine).price, draftEntry(fine).record.price], [31.68, 10.56, 10.56]);
   assert.deepEqual(draftPayload({ ...two, note: 'Cruz' }), { item: 'Feeds', quantity: 2, date: TODAY, price: 150, description: 'Cruz' });
   assert.deepEqual(draftPayload(draftOf('expense', feeds)), { item: 'Feeds', quantity: 6, date: '2026-12-02', price: 1580, description: 'Cruz Agrivet' });
 });

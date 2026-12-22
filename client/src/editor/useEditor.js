@@ -25,13 +25,14 @@ export function useEditor(ledger, { onSaved, onDeleted, onClosed, onGone }) {
 
   function openForm(fields) {
     opened.current += 1; // a number of its own, so each form starts afresh
-    setForm({ record: null, draft: null, start: null, problem: null, failure: '', busy: null, asking: false, ...fields, n: opened.current });
+    setForm({ record: null, draft: null, start: null, kept: null, problem: null, failure: '', busy: null, asking: false, ...fields, n: opened.current });
   }
 
-  // `from` is where the focus goes back to if nothing is saved.
-  function add({ kind, date, paid, from }) {
+  // `from` is where the focus goes back to if nothing is saved. `kept` is a form
+  // closed unsaved just before, for this one to offer back.
+  function add({ kind, date, paid, from, kept }) {
     const draft = newDraft(kind, { ledger, date, paid });
-    openForm({ kind, draft, start: draft, from });
+    openForm({ kind, draft, start: draft, from, kept });
   }
 
   function open(entry, from) {
@@ -135,7 +136,7 @@ export function useEditor(ledger, { onSaved, onDeleted, onClosed, onGone }) {
 
   return {
     form, dirty, add, open, close, leave, save, remove,
-    reopen: (kept) => openForm({ ...kept, problem: null, failure: '', busy: null, asking: false }),
+    reopen: (closed) => openForm({ ...closed, kept: null, problem: null, failure: '', busy: null, asking: false }),
     change: (draft) => { if (!busy.current) patch({ draft, problem: null, failure: '' }); },
     ask: (asking) => patch({ asking }),
   };

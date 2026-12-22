@@ -53,6 +53,12 @@ const amountOf = (text) => {
   const value = Number(text);
   return text !== '' && Number.isFinite(value) && value >= 0 ? value : null;
 };
+// The price of each thing bought as it will be kept, to the centavo, so that
+// what's shown is what's saved. Null when there isn't one.
+const eachOf = (draft) => {
+  const price = amountOf(draft.perItem);
+  return price === null ? null : Math.round(price * 100) / 100;
+};
 // A whole number above 0, else 0.
 const countOf = (text) => (Number.isSafeInteger(Number(text)) && Number(text) > 0 ? Number(text) : 0);
 
@@ -89,7 +95,7 @@ export function withQuantity(draft, quantity) {
 // kept: ₱1,000 for 3 is kept as 3 × ₱333.33.
 export function draftAmount(draft) {
   if (draft.kind === 'sale') return amountOf(saleFigures(draft).total);
-  if (draft.kind === 'expense') return amountOf(draft.perItem) === null ? null : Number((amountOf(draft.perItem) * countOf(draft.quantity)).toFixed(2));
+  if (draft.kind === 'expense') return eachOf(draft) === null ? null : Number((eachOf(draft) * countOf(draft.quantity)).toFixed(2));
   return null;
 }
 
@@ -107,7 +113,7 @@ export function workedOut(draft) {
     return `Good eggs: ${formatCount(good)} (${formatTrays(good)})`;
   }
   if (draft.kind === 'expense') {
-    const price = amountOf(draft.perItem);
+    const price = eachOf(draft);
     if (price === null) return 'Type one price and the other is worked out.';
     const total = draftAmount(draft);
     if (draft.unit === 'perItem') return say('total', total);
@@ -169,7 +175,7 @@ export function draftPayload(draft) {
     };
   }
   const description = draft.note.trim() || (draft.id ? null : undefined);
-  if (draft.kind === 'expense') return { item: draft.item, quantity: countOf(draft.quantity), date, price: Number(draft.perItem), description };
+  if (draft.kind === 'expense') return { item: draft.item, quantity: countOf(draft.quantity), date, price: eachOf(draft), description };
   const { perEgg, total } = saleFigures(draft);
   return { eggSize: draft.eggSize, quantity: eggsIn(draft), date, pricePerEgg: Number(perEgg), totalPrice: Number(total), status: draft.paid ? 'paid' : 'pending', description };
 }
@@ -203,7 +209,7 @@ export function draftEntry(draft) {
     }];
   } else {
     base.description = draft.note.trim() || null;
-    if (draft.kind === 'expense') only.expenses = [{ ...base, item: draft.item, quantity: countOf(draft.quantity), price: amountOf(draft.perItem) ?? 0 }];
+    if (draft.kind === 'expense') only.expenses = [{ ...base, item: draft.item, quantity: countOf(draft.quantity), price: eachOf(draft) ?? 0 }];
     else only.sales = [{ ...base, eggSize: draft.eggSize, quantity: eggsIn(draft) ?? 0, totalPrice: draftAmount(draft) ?? 0, status: draft.paid ? 'paid' : 'pending' }];
   }
   return activityEntries(only)[0];

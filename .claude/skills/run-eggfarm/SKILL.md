@@ -200,6 +200,10 @@ npm test --prefix server    # runs tsc first; the DB module is mocked
   list, then take a viewport shot.
 - **The virtual mouse stays where it last clicked**, so screenshots can show a
   hover. `login` moves it away; `mouse-away` does it any time.
+- **For 0.45s after a form or a board opens or closes, the app ignores presses**
+  (`client/src/lib/settle.js`), so a double tap can't hit what it can't have
+  seen. `driver.mjs` and `smoke.mjs` wait it out; a script of your own on
+  `cdp.mjs` has to as well. A click made with `el.click()` isn't held back.
 - **`page.click` presses with a mouse, `page.finger` touches** (`cdp.mjs`). They
   move cards differently: a mouse drags at once, a finger must hold for 0.35s
   (`{ hold: 450 }`), or the list scrolls.

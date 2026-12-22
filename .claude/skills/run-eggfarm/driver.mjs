@@ -17,6 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { launch } from './cdp.mjs';
 import { startMockApi } from './mock-api.mjs';
+import { SETTLE_MS } from '../../../client/src/lib/settle.js';
 
 const argv = process.argv.slice(2);
 const flag = (name, fallback) => { const i = argv.indexOf(`--${name}`); return i === -1 ? fallback : argv[i + 1]; };
@@ -66,7 +67,8 @@ const commands = {
   'login-cookie': async () => page.setLoginCookie(),
   'mouse-away': async () => page.mouseAway(),
   'wait-for': async (rest) => page.waitFor(rest.startsWith('text=') ? { text: rest.slice(5) } : rest),
-  click: async (rest) => page.click(target(rest)),
+  // The app ignores presses for a moment after a form opens or closes.
+  click: async (rest) => { await page.sleep(SETTLE_MS); await page.click(target(rest)); },
   // Rests the mouse on an element without clicking (a desktop hover).
   hover: async (rest) => page.hover(target(rest)),
   type: async (rest) => { const [selector, text] = splitFirst(rest); await page.type(selector, text); },

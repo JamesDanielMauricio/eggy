@@ -101,11 +101,15 @@ buy go here.", "The eggs you collect go here, day by day." With a search on: "No
 - **Dragging** a sale card onto the other list. A mouse drags at once; a finger **presses and holds**
   for 0.35s first, so swiping and scrolling still work. The held card lifts and tilts; the list it
   would land in is outlined in yellow. Near the left or right edge the board moves along, and on a
-  phone the Paid and Not paid tabs take a drop too. Expenses and harvests don't drag: they have
-  nowhere to go. Escape, or letting go anywhere else, puts the card back.
+  phone the Paid and Not paid tabs take a drop too. A list's whole column takes it, also the empty
+  space under a short list. Expenses and harvests don't drag: they have nowhere to go. Escape, or
+  letting go anywhere else, puts the card back.
 - The card moves **when the server confirms**, not before; until then it's faded and says "Saving…".
   Then: "Marked as paid. ₱2,385.00 now counts as profit in December 2026." with **Undo** for 7 seconds.
-- If it fails, the card stays where it was and a message with "Try again" stays on the board.
+- If it fails, the card stays where it was and a message with "Try again" stays on the board. It names
+  the sale, or all of them when several failed, and Try again is for all. A sale that was deleted on
+  another device goes from the board, and the message says so.
+- A sale whose form is open with something typed in it isn't moved: "Save this sale or close it first."
 - The board stays where it is, so several debts can be settled in a row, even when the sale belongs to
   another month; the message names that month.
 - A card whose own form is open can't be moved: the form is where its paid choice is being made, and
@@ -130,8 +134,9 @@ there's room for it. The whole sale form, paid or unpaid, fits 390×664 and 360�
 - **Prices start empty.** The sample filled in the last price; today's app deliberately doesn't ("each
   sale's price is typed"). That rule protects money, so it stays. The last size and item still carry over.
 - **The date** starts on today, or, on a past board **the owner opened**, on its last day (yesterday's
-  board adds to yesterday). A board the app moved to by itself, to show a card just saved, doesn't
-  count: the next card starts on today. The date is named in the preview, and in the message after
+  board adds to yesterday). Only a board that was already over **when it was opened** counts: one left
+  open past midnight adds to the new day. Nor does a board the app moved to by itself, to show a card
+  just saved: the next card starts on today. The date is named in the preview, and in the message after
   saving when it isn't today.
 - Changing Per tray / Per egg / Total only changes which price the box shows. What was typed last stays
   the one the others are worked out from, as today, and a typed or saved price never changes with the size.
@@ -145,7 +150,10 @@ there's room for it. The whole sale form, paid or unpaid, fits 390×664 and 360�
   a moment: "Saved in Paid sales." or "Changes saved."
 - **Closing with something typed** (✕, Escape, Back) closes the form and says "The sale was not
   saved." with **Keep editing** for 7 seconds, which brings it all back. On a computer, opening another
-  card meanwhile asks first: "Save this sale or close it first."
+  card meanwhile asks first: "Save this sale or close it first." Tapping Add in those 7 seconds opens
+  an empty form with the offer in it: "Your last sale wasn't saved. Bring it back".
+- **A double tap does one thing.** For 0.45s after a form or a board opens or closes, or an unpaid card
+  leaves its list, presses don't count: the second tap would land on something not seen yet.
 - **Nothing closes while a save runs.** A failed save says why in the form and keeps everything typed.
 - **Opening a card** shows its form filled in, "Added Dec 3, 2026, 4:12 PM" at the end, Save changes
   and Delete. A harvest can't be changed (the server has no way to), so it shows its figures and says

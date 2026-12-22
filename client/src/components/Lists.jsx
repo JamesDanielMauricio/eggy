@@ -51,6 +51,15 @@ export function Lists({ lists, today, query, hasSales, tab, onTab, spot, draft, 
     if (nearest.dataset.list !== tab) onTab(nearest.dataset.list);
   }
   const letFollow = () => { chosen.current = null; };
+  // Tab can go on into a list that's off the screen, or shows only its edge.
+  // For the keyboard only: under a mouse button the lists mustn't move, or the
+  // click would miss.
+  function handleFocus(event) {
+    const key = event.target.closest('[data-list]').dataset.list;
+    if (key === (chosen.current ?? tab) || !event.target.matches(':focus-visible')) return;
+    onTab(key);
+    show(key);
+  }
 
   const looking = Boolean(query);
   return (
@@ -65,7 +74,7 @@ export function Lists({ lists, today, query, hasSales, tab, onTab, spot, draft, 
           );
         })}
       </div>
-      <div ref={boxRef} className="lists" onScroll={handleScroll} onPointerDown={letFollow} onWheel={letFollow}>
+      <div ref={boxRef} className="lists" onScroll={handleScroll} onPointerDown={letFollow} onWheel={letFollow} onFocus={handleFocus}>
         {LISTS.map((list) => (
           <BoardList
             key={list.key}

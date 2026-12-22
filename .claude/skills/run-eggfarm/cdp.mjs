@@ -60,6 +60,7 @@ export async function launch({ width = 390, height = 844, dpr = 2, mobile = true
   // container without this.
   if (process.platform === 'linux') args.push('--no-sandbox');
   const proc = spawn(findBrowser(), [...args, 'about:blank'], { stdio: 'ignore' });
+  const exited = new Promise((resolve) => proc.once('exit', resolve));
 
   let port;
   for (let i = 0; i < 300 && !port; i++) {
@@ -361,12 +362,16 @@ export async function launch({ width = 390, height = 844, dpr = 2, mobile = true
         const browserWs = new WebSocket(webSocketDebuggerUrl);
         await new Promise((resolve) => { browserWs.onopen = resolve; browserWs.onerror = resolve; });
         browserWs.send(JSON.stringify({ id: 1, method: 'Browser.close' }));
-        await sleep(400);
+        // It writes to its profile until it has gone. Deleting that too soon
+        // fails, or leaves a folder of some 15 MB behind on every run.
+        await Promise.race([exited, sleep(5000)]);
       } catch { /* already gone */ }
       proc.kill();
-      // The browser can hold profile files for a moment after exit.
-      for (let i = 0; i < 10; i++) {
-        try { fs.rmSync(profileDir, { recursive: true, force: true }); break; } catch { await sleep(200); }
+      // Its helpers can hold profile files for a moment longer.
+      for (let i = 0; i < 40; i++) {
+        try { fs.rmSync(profileDir, { recursive: true, force: true }); } catch { /* still held */ }
+        await sleep(250);
+        if (!fs.existsSync(profileDir)) break;
       }
     },
   };

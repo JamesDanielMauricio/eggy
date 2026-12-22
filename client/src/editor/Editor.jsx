@@ -28,7 +28,7 @@ function saveLabel({ kind, record, draft, busy }) {
 // the card taking shape; at the side, the card does that in the list itself.
 export function Editor({ editor, wide, today }) {
   const { form } = editor;
-  const { kind, record, draft, problem, failure, busy } = form;
+  const { kind, record, draft, kept, problem, failure, busy } = form;
   const formRef = useRef(null);
   const titleRef = useRef(null);
   const titleId = useId();
@@ -58,6 +58,13 @@ export function Editor({ editor, wide, today }) {
           <div className="card"><div className="card-face"><CardFace entry={entry} today={today} dated /></div></div>
         </div>
         <div className="fields">
+          {/* Gone once there's something typed here for it to replace. */}
+          {kept && !editor.dirty && (
+            <div className="kept">
+              <p>Your last {kind} wasn’t saved.</p>
+              <button type="button" className="pill bg-card" onClick={() => editor.reopen(kept)}>Bring it back</button>
+            </div>
+          )}
           {draft ? <Fields draft={draft} onChange={editor.change} problem={problem} today={today} /> : <HarvestFigures record={record} />}
           {record && <p className="text-small text-muted">Added {formatDateTime(record.createdAt)}</p>}
         </div>

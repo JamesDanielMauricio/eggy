@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { HOLD_MS, dropList, edgeSpeed, isTap, pressBecomes } from './hold';
+import { HOLD_MS, dropList, edgeSpeed, isTap, pressBecomes, slideTo, whereOver } from './hold';
 
 // Lets a sale's card be dragged to the other list: at once with a mouse, after
 // holding still for a moment with a finger. `boxRef` is the row of lists. What
@@ -26,9 +26,13 @@ export function useCardDrag(boxRef, { canDrag, onMove, onOpen }) {
 
     // Outlines the list, or the tab, the card would land in right now.
     function findTarget() {
-      const under = document.elementFromPoint(press.x, press.y)?.closest('[data-list], [data-tab]');
-      const to = under ? dropList(press.from, under.dataset.list ?? under.dataset.tab) : null;
-      const target = to ? under : null;
+      const shapes = (name) => [...document.querySelectorAll(`[data-${name}]`)].map((el) => {
+        const { left, right, top, bottom } = el.getBoundingClientRect();
+        return { key: el.dataset[name], left, right, top, bottom };
+      });
+      const over = whereOver(press, { box: box.getBoundingClientRect(), lists: shapes('list'), tabs: shapes('tab') });
+      const to = dropList(press.from, over?.key);
+      const target = to ? document.querySelector(`[data-${over.on}="${to}"]`) : null;
       if (target === press.target) return;
       press.target?.removeAttribute('data-drop');
       target?.setAttribute('data-drop', '');
@@ -38,14 +42,20 @@ export function useCardDrag(boxRef, { canDrag, onMove, onOpen }) {
 
     // On a phone the other list is off to the side: near an edge the board
     // slides along under the card.
-    function slide() {
+    function slide(now) {
       if (!press?.ghost) return;
       const { left, right } = box.getBoundingClientRect();
       const speed = edgeSpeed(press.x, left, right);
       if (speed) {
-        box.scrollLeft += speed;
+        // The browser may round what it's given, which would slow a slow slide
+        // to nothing, so the exact place is kept here.
+        const at = Math.abs(box.scrollLeft - press.at) < 1.5 ? press.at : box.scrollLeft;
+        const [first, second] = box.children;
+        press.at = slideTo(at, speed, now - (press.drawn ?? now), second.offsetLeft - first.offsetLeft);
+        box.scrollLeft = press.at;
         findTarget();
       }
+      press.drawn = now;
       press.frame = requestAnimationFrame(slide);
     }
 
@@ -59,8 +69,12 @@ export function useCardDrag(boxRef, { canDrag, onMove, onOpen }) {
       ghost.inert = true;
       ghost.style.width = `${width}px`;
       const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      Object.assign(press, { ghost, dx: press.startX - left, dy: press.startY - top, tilt: calm ? '' : 'rotate(2deg)' });
-      document.body.append(ghost);
+      // Over everything, for the grabbing hand: a rule for every element's cursor
+      // would have the browser go through all the cards of a long board.
+      const cover = document.createElement('div');
+      cover.className = 'drag-cover';
+      Object.assign(press, { ghost, cover, at: box.scrollLeft, dx: press.startX - left, dy: press.startY - top, tilt: calm ? '' : 'rotate(2deg)' });
+      document.body.append(cover, ghost);
       card.classList.add('card-lifted');
       document.documentElement.setAttribute('data-dragging', '');
       if (press.pointerType !== 'mouse') navigator.vibrate?.(10);
@@ -77,6 +91,7 @@ export function useCardDrag(boxRef, { canDrag, onMove, onOpen }) {
       if (ended.ghost) {
         cancelAnimationFrame(ended.frame);
         ended.ghost.remove();
+        ended.cover.remove();
         ended.card.classList.remove('card-lifted');
         ended.target?.removeAttribute('data-drop');
         document.documentElement.removeAttribute('data-dragging');
@@ -143,7 +158,6 @@ export function useCardDrag(boxRef, { canDrag, onMove, onOpen }) {
 
     box.addEventListener('pointerdown', handleDown);
     box.addEventListener('touchmove', holdPage, { passive: false });
-    box.addEventListener('touchend', holdPage, { passive: false });
     box.addEventListener('contextmenu', holdMenu);
     window.addEventListener('pointermove', handleMove);
     window.addEventListener('pointerup', handleUp);
@@ -154,7 +168,6 @@ export function useCardDrag(boxRef, { canDrag, onMove, onOpen }) {
       letGo();
       box.removeEventListener('pointerdown', handleDown);
       box.removeEventListener('touchmove', holdPage);
-      box.removeEventListener('touchend', holdPage);
       box.removeEventListener('contextmenu', holdMenu);
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleUp);

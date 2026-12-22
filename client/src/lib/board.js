@@ -71,12 +71,13 @@ export function boardTone(board) {
   return TONES[(Number(boardSpan(board).from.slice(5, 7)) - 1) % TONES.length];
 }
 
-// The day a new card starts on: today, unless the board being looked at is
-// over; then it's that board's last day, so a card added to yesterday's
-// board is yesterday's.
-export function startDate(board, today) {
+// The day a new card starts on: today, unless the board being looked at was
+// over when it was opened; then it's that board's last day, so a card added to
+// yesterday's board is yesterday's. A board left open past midnight was not:
+// what's added to it the next morning is the new day's.
+export function startDate(board, today, openedOn = today) {
   const { to } = boardSpan(board);
-  return to < today ? to : today;
+  return to < openedOn ? to : today;
 }
 
 export function rangeProblem(from, to) {
@@ -189,6 +190,27 @@ export function dueLabel(dateStr, today) {
   const days = daysBetween(dateStr, today);
   const name = periodName('daily', dateStr, today);
   return days > 1 ? `${name}, ${formatCount(days)} days ago` : name;
+}
+
+// What the message says about the sales that couldn't be marked paid, or not
+// paid: [{ entry, paid, message }]. It names them, because by then the card may
+// be off the screen. `message` is the server's own reason, or empty.
+export function moveFailureText(failed) {
+  const reason = failed.find(({ message }) => message)?.message;
+  if (reason) return reason;
+  const names = failed.map(({ entry: { record, amount } }) => {
+    const note = record.description ?? '';
+    const who = note.length > 40 ? `${note.slice(0, 40).trimEnd()}…` : note;
+    return `${who || `${formatTrays(record.quantity)} of ${record.eggSize}`} (${formatCurrency(amount)})`;
+  });
+  const as = failed[0].paid ? 'paid' : 'not paid';
+  if (names.length === 1) return `Could not mark ${names[0]} as ${as}. Please try again.`;
+  const rest = names.length > 3 ? `${formatCount(names.length - 2)} more` : names.at(-1);
+  const all = `${names.slice(0, names.length > 3 ? 2 : -1).join(', ')} and ${rest}`;
+  const same = failed.every(({ paid }) => paid === failed[0].paid);
+  return same
+    ? `Could not mark ${names.length} sales as ${as}: ${all}. Please try again.`
+    : `Could not move ${names.length} sales: ${all}. Please try again.`;
 }
 
 // ---- The band at the top ----

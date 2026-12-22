@@ -47,6 +47,8 @@
   --line: #D5DBE4;
   /* The edge of a box to type in. */
   --edge: #77859B;
+  /* The chosen tab, light in both themes: it stands on a board's own colour. */
+  --chosen: #E9EDF2;
   /* Quiet buttons, and the same buttons under a mouse. */
   --soft: #E1E7EE;
   --softer: #D3DBE6;
@@ -468,8 +470,8 @@ strong {
   }
 
   .tabs [aria-current='true'] {
-    background: var(--list);
-    color: var(--ink);
+    background: var(--chosen);
+    color: var(--label-ink);
   }
 
   .tabs [data-drop] {
@@ -735,9 +737,11 @@ strong {
     box-shadow: 0 12px 24px rgb(9 20 40 / 0.4);
   }
 
-  html[data-dragging],
-  html[data-dragging] * {
-    cursor: grabbing !important;
+  .drag-cover {
+    position: fixed;
+    z-index: 49;
+    inset: 0;
+    cursor: grabbing;
   }
 
   html[data-dragging] .lists {
@@ -1122,6 +1126,18 @@ strong {
     display: none;
   }
 
+  /* A form closed unsaved just before, offered back. */
+  .kept {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding: 6px 6px 6px 12px;
+    border-radius: var(--radius-box);
+    background: var(--soft);
+  }
+
   /* A shorter phone: the fields matter more than the card taking shape, so the
      strip keeps only its words, and everything sits a little closer. */
   @container (max-height: 45rem) {
@@ -1225,6 +1241,7 @@ strong {
   }
 
   .account-menu {
+    overflow-wrap: anywhere;
     position: absolute;
     z-index: 30;
     top: calc(env(safe-area-inset-top) + 52px);
@@ -1466,6 +1483,10 @@ strong {
 
   .board[data-editing] .band {
     padding-right: 420px;
+  }
+
+  .board[data-editing] .notice {
+    margin-right: 420px;
   }
 
   .toast {

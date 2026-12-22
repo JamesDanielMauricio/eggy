@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { activityEntries } from '../src/lib/activity.js';
 import {
   LISTS, allDates, boardFor, boardHasToday, boardLists, boardName, boardResult, boardSpan, boardTone, dayGroups, dueLabel,
-  listLine, listOf, listTotals, periodRows, rangeProblem, startDate, todayResult,
+  listLine, listOf, listTotals, periodRows, moveFailureText, rangeProblem, startDate, todayResult,
 } from '../src/lib/board.js';
 import { periodSummary } from '../src/lib/summary.js';
 import { TODAY, ledger } from './fixtures.js';
@@ -79,6 +79,25 @@ test('a search still finds what it found when records had other titles', () => {
   assert.deepEqual(found('large 10 trays'), ['sale:s9']);
   assert.deepEqual(found('5 pcs · aling'), ['sale:s9']);
   assert.deepEqual(found('harvest'), ['harvest:h2', 'harvest:h1']);
+});
+
+test('a move that failed names the sale, and several are named together', () => {
+  const [owes, noName] = activityEntries({
+    sales: [
+      { ...sale, id: 'f1', description: 'Mang Jose', quantity: 90, totalPrice: 720, status: 'pending', createdAt: '2026-12-02T03:00:00.000Z' },
+      { ...sale, id: 'f2', description: null, eggSize: 'Large', quantity: 242, totalPrice: 1815, status: 'pending', createdAt: '2026-12-02T02:00:00.000Z' },
+    ], expenses: [], harvests: [],
+  });
+  assert.equal(moveFailureText([{ entry: owes, paid: true, message: '' }]), 'Could not mark Mang Jose (₱720.00) as paid. Please try again.');
+  assert.equal(moveFailureText([{ entry: noName, paid: false, message: '' }]), 'Could not mark 8 trays + 2 pcs of Large (₱1,815.00) as not paid. Please try again.');
+  assert.equal(moveFailureText([{ entry: owes, paid: true, message: '' }, { entry: noName, paid: true, message: '' }]), 'Could not mark 2 sales as paid: Mang Jose (₱720.00) and 8 trays + 2 pcs of Large (₱1,815.00). Please try again.');
+  assert.equal(moveFailureText([{ entry: owes, paid: true, message: '' }, { entry: noName, paid: false, message: '' }]), 'Could not move 2 sales: Mang Jose (₱720.00) and 8 trays + 2 pcs of Large (₱1,815.00). Please try again.');
+  assert.equal(moveFailureText([{ entry: owes, paid: true, message: '' }, { entry: noName, paid: true, message: 'Your session has expired. Please sign in again.' }]), 'Your session has expired. Please sign in again.');
+  const many = [owes, noName, owes, owes, owes].map((entry) => ({ entry, paid: true, message: '' }));
+  assert.equal(moveFailureText(many.slice(0, 3)), 'Could not mark 3 sales as paid: Mang Jose (₱720.00), 8 trays + 2 pcs of Large (₱1,815.00) and Mang Jose (₱720.00). Please try again.');
+  assert.equal(moveFailureText(many), 'Could not mark 5 sales as paid: Mang Jose (₱720.00), 8 trays + 2 pcs of Large (₱1,815.00) and 3 more. Please try again.');
+  const long = { ...owes, record: { ...owes.record, description: 'Aling Nena sa kanto ng palengke malapit sa simbahan' } };
+  assert.equal(moveFailureText([{ entry: long, paid: true, message: '' }]), 'Could not mark Aling Nena sa kanto ng palengke malapit… (₱720.00) as paid. Please try again.');
 });
 
 test('a board takes its colour from its month; December, years and ranges are blue', () => {
@@ -170,6 +189,12 @@ test("a new card starts on today, or on a past board's last day", () => {
   assert.equal(startDate(month('2026-11'), TODAY), '2026-11-30');
   assert.equal(startDate(month('2027-01'), TODAY), TODAY);
   assert.equal(startDate(range('2026-11-20', '2026-12-02'), TODAY), '2026-12-02');
+  // Only a board that was already over when it was opened. One left open
+  // past midnight, or past the end of its month, starts on the new day.
+  const month12 = month('2026-12');
+  assert.equal(startDate(month12, '2027-01-08', '2026-12-20'), '2027-01-08');
+  assert.equal(startDate({ g: 'daily', value: '2026-12-04' }, '2026-12-05', '2026-12-04'), '2026-12-05');
+  assert.equal(startDate(month12, '2027-01-08', '2027-01-07'), '2026-12-31', 'opened in January, to add to December');
 });
 
 test('the list of months runs from the first record to today, empty months included', () => {
