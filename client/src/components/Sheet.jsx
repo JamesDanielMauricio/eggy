@@ -422,26 +422,32 @@ export function BarButton({ children, onClick, emphasis = false }) {
   );
 }
 
-// The one big button at the end of a form, in the colour of the kind of record
-// it saves. It sits in the sheet's footer, outside the <form>, and submits it
-// through the form's id. `busy` shows a save in progress: a spinner and
-// "Saving…". It's aria-disabled rather than disabled, because a disabled
-// button drops keyboard focus (it lands on the page body) and screen readers
-// stop announcing it; the press is ignored here instead, and with it the
-// form submission it would have made.
-export function SaveButton({ form, kind, busy = false, children }) {
+// The one big button of a sheet, as wide as the sheet, in the colour of the
+// kind of record it's about. `busy` shows it working, with a spinner beside
+// its words. Busy or `disabled`, it's aria-disabled rather than disabled,
+// because a disabled button drops keyboard focus (it lands on the page body)
+// and screen readers stop announcing it; the press is ignored here instead,
+// and with it the form submission it would have made.
+export function BigButton({ kind, busy = false, disabled = false, onClick, children, ...button }) {
+  const blocked = busy || disabled;
   return (
     <button
-      type="submit"
-      form={form}
-      aria-disabled={busy || undefined}
-      onClick={(event) => { if (busy) event.preventDefault(); }}
-      className={`flex min-h-[3.375rem] w-full items-center justify-center gap-2 rounded-button px-4 text-headline text-on-kind ${KIND_FILL[kind]} ${busy ? '' : 'hover:brightness-95 active:brightness-90'}`}
+      type="button"
+      {...button}
+      aria-disabled={blocked || undefined}
+      onClick={(event) => { if (blocked) event.preventDefault(); else onClick?.(event); }}
+      className={`flex min-h-[3.375rem] w-full items-center justify-center gap-2 rounded-button px-4 text-headline text-on-kind ${KIND_FILL[kind]} ${blocked ? '' : 'hover:brightness-95 active:brightness-90'} ${disabled && !busy ? 'opacity-50' : ''}`}
     >
       {busy && <LoaderCircle size={20} className="motion-safe:animate-spin" aria-hidden="true" />}
-      {busy ? 'Saving…' : children}
+      {children}
     </button>
   );
+}
+
+// The button that saves a form. It sits in the sheet's footer, outside the
+// <form>, and submits it through the form's id.
+export function SaveButton({ form, kind, busy = false, children }) {
+  return <BigButton type="submit" form={form} kind={kind} busy={busy}>{busy ? 'Saving…' : children}</BigButton>;
 }
 
 // Done, for a sheet's top bar: closes the sheet the same careful way its

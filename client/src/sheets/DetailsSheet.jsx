@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { CircleCheck, Clock, LoaderCircle } from 'lucide-react';
+import { CircleCheck, LoaderCircle, Pencil, Trash2 } from 'lucide-react';
 import { Banner } from '../components/Banner';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { KindTile } from '../components/KindTile';
+import { KIND_LABEL, TONE_CLASS } from '../components/kinds';
 import { InsetList, ListRow } from '../components/ListGroup';
-import { BarButton, DoneButton, SaveButton, Sheet } from '../components/Sheet';
+import { BarButton, BigButton, DoneButton, SaveButton, Sheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
 import { errorMessage } from '../lib/api';
 import { activityEntries } from '../lib/activity';
@@ -16,9 +17,6 @@ import { ExpenseForm } from './ExpenseForm';
 import { SaleForm } from './SaleForm';
 
 const COLLECTIONS = { sale: 'sales', expense: 'expenses', harvest: 'harvests' };
-const TITLES = { sale: 'Sale', expense: 'Expense', harvest: 'Harvest' };
-// The amount's colour, from the entry's tone (as in the Activity rows).
-const TONE_CLASS = { positive: 'text-positive', pending: 'text-pending', label: 'text-label', secondary: 'text-label-2' };
 
 // The same row as the Activity rows' entry, built from one record, so the
 // amount and its sign and colour can never differ from the list's.
@@ -46,11 +44,13 @@ function NoteRow({ note }) {
   );
 }
 
-// One action under the rows: a full-width text button. aria-disabled rather
-// than disabled while the server works, so keyboard focus isn't dropped.
-// Like the rows above, its hairline starts where the text starts (the inner
-// span) rather than at the list's edge.
-function ActionRow({ children, onClick, busy = false, disabled = false, destructive = false }) {
+// One action under the rows: a full-width button, its icon and its words. A
+// spinner takes the icon's place, at the same size, while it works, so the
+// words don't move. aria-disabled rather than disabled while the server
+// works, so keyboard focus isn't dropped. Like the rows above, its hairline
+// starts where its content starts (the inner span) rather than at the list's
+// edge.
+function ActionRow({ icon: Icon, children, onClick, busy = false, disabled = false, destructive = false }) {
   return (
     <li className="group/row">
       <button
@@ -59,8 +59,8 @@ function ActionRow({ children, onClick, busy = false, disabled = false, destruct
         onClick={busy || disabled ? undefined : onClick}
         className={`flex w-full pl-4 text-left text-body hover:bg-fill focus-visible:-outline-offset-2 active:bg-fill group-first/row:rounded-t-card group-last/row:rounded-b-card ${destructive ? 'text-destructive' : 'text-tint'} ${disabled && !busy ? 'opacity-50' : ''}`}
       >
-        <span className="flex min-h-11 flex-1 items-center gap-2 border-t-[0.5px] border-separator pr-4 group-first/row:border-t-0">
-          {busy && <LoaderCircle size={17} className="motion-safe:animate-spin" aria-hidden="true" />}
+        <span className="flex min-h-11 flex-1 items-center gap-3 border-t-[0.5px] border-separator pr-4 group-first/row:border-t-0">
+          {busy ? <LoaderCircle size={20} className="motion-safe:animate-spin" aria-hidden="true" /> : <Icon size={20} aria-hidden="true" />}
           {children}
         </span>
       </button>
@@ -170,8 +170,8 @@ export function DetailsSheet({ entryKey, ledger, actions, today, onClose }) {
     if (entryKey && !live) onClose();
   }, [entryKey, live, onClose]);
 
-  // The banner sits at the top, and the action that failed at the bottom, so
-  // on a short screen the banner may be scrolled out of view.
+  // The banner sits at the top, and the action that failed may be at the
+  // bottom, so on a short screen the banner may be scrolled out of view.
   useEffect(() => {
     if (error) bannerRef.current?.scrollIntoView({ block: 'nearest' });
   }, [error]);
@@ -214,7 +214,7 @@ export function DetailsSheet({ entryKey, ledger, actions, today, onClose }) {
       () => remove(record.id),
       `Could not delete this ${name}. Please try again.`,
       () => {
-        toast(`${TITLES[name]} deleted`);
+        toast(`${KIND_LABEL[name]} deleted`);
         onClose();
       },
     );
@@ -248,7 +248,7 @@ export function DetailsSheet({ entryKey, ledger, actions, today, onClose }) {
   }
 
   const editing = mode === 'edit' && current && current.kind !== 'harvest';
-  const title = !current ? '' : editing ? `Edit ${current.kind}` : TITLES[current.kind];
+  const title = !current ? '' : editing ? `Edit ${current.kind}` : KIND_LABEL[current.kind];
 
   return (
     <>
@@ -302,13 +302,13 @@ export function DetailsSheet({ entryKey, ledger, actions, today, onClose }) {
               </div>
             )}
             <div className="flex flex-col items-center pb-5 text-center">
-              <KindTile kind={current.kind} item={current.kind === 'expense' ? record.item : undefined} size={48} />
-              <p className={`details-amount mt-3 text-sheet-amount tabular-nums ${TONE_CLASS[entry.tone]}`}>{entry.amountText}</p>
+              <KindTile kind={current.kind} item={current.kind === 'expense' ? record.item : undefined} size={56} />
+              {/* The words of the row that was tapped, so it's plain that this
+                  is the same record. */}
+              <p className="details-title mt-2.5 text-title3 text-balance">{entry.title}</p>
+              <p className={`details-amount text-sheet-amount tabular-nums ${TONE_CLASS[entry.tone]}`}>{entry.amountText}</p>
               {current.kind === 'sale' && (entry.pending ? (
-                <p className="mt-1 inline-flex items-center gap-1.5 text-subhead text-pending">
-                  <Clock size={17} aria-hidden="true" />
-                  Unpaid · utang
-                </p>
+                <p className="unpaid-tag mt-1.5 rounded-full bg-utang px-3 py-1 text-subhead font-extrabold text-on-kind">Unpaid · utang</p>
               ) : (
                 <p className="mt-1 inline-flex items-center gap-1.5 text-subhead text-positive">
                   <CircleCheck size={17} aria-hidden="true" />
@@ -316,6 +316,15 @@ export function DetailsSheet({ entryKey, ledger, actions, today, onClose }) {
                 </p>
               ))}
             </div>
+            {/* For an unpaid sale this is the main thing to do here, so it's a
+                big button by the amount, not one more row at the bottom. */}
+            {current.kind === 'sale' && entry.pending && (
+              <div className="pb-5">
+                <BigButton kind="sale" onClick={markPaid} busy={working === 'paying'} disabled={working !== null}>
+                  {working === 'paying' ? 'Marking…' : 'Mark as paid'}
+                </BigButton>
+              </div>
+            )}
             {/* InsetList is on the surface colour, which in dark mode is also the
                 sheet's own colour, so the lists would have no edge. Forms in
                 sheets use the raised colour for this; the wrapper gives these
@@ -325,15 +334,10 @@ export function DetailsSheet({ entryKey, ledger, actions, today, onClose }) {
             </div>
             <div className="mt-6 [&>ul]:bg-surface-raised">
               <InsetList>
-                {current.kind === 'sale' && entry.pending && (
-                  <ActionRow onClick={markPaid} busy={working === 'paying'} disabled={working !== null}>
-                    {working === 'paying' ? 'Marking…' : 'Mark as paid'}
-                  </ActionRow>
-                )}
                 {current.kind !== 'harvest' && (
-                  <ActionRow onClick={() => { setError(''); setMode('edit'); }} disabled={working !== null}>Edit</ActionRow>
+                  <ActionRow icon={Pencil} onClick={() => { setError(''); setMode('edit'); }} disabled={working !== null}>Edit</ActionRow>
                 )}
-                <ActionRow onClick={() => setConfirmingDelete(true)} busy={working === 'deleting'} disabled={working !== null} destructive>
+                <ActionRow icon={Trash2} onClick={() => setConfirmingDelete(true)} busy={working === 'deleting'} disabled={working !== null} destructive>
                   {working === 'deleting' ? 'Deleting…' : 'Delete'}
                 </ActionRow>
               </InsetList>

@@ -1,14 +1,5 @@
 import { KindTile } from './KindTile';
-
-// The amount's colour comes from the entry's tone (set in lib/activity.js):
-// green for money in, plain for money out, grey for eggs. Utang is plain too,
-// since the money hasn't come in; its pink tag is what marks it.
-const TONE_CLASS = {
-  positive: 'text-positive',
-  pending: 'text-label',
-  label: 'text-label',
-  secondary: 'text-label-2',
-};
+import { TONE_CLASS } from './kinds';
 
 // One entry as a row of a list: its tile, what happened and a line about it on
 // the left, the amount on the right (with an "Unpaid" tag under it for utang).

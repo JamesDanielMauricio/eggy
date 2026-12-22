@@ -13,3 +13,9 @@ export const RECORD_LABEL = { sale: 'Record a sale', expense: 'Record an expense
 export const KIND_FILL = { sale: 'bg-sale', expense: 'bg-expense', harvest: 'bg-harvest' };
 
 export const KIND_ICON = { sale: HandCoins, expense: ReceiptText, harvest: Egg };
+
+// An amount's colour, from its entry's tone (set in lib/activity.js): green
+// for money in, plain for money out, grey for eggs. Utang is plain too, since
+// the money hasn't come in; its pink tag is what marks it. The lists and a
+// record's details both read this, so one amount can't be two colours.
+export const TONE_CLASS = { positive: 'text-positive', pending: 'text-label', label: 'text-label', secondary: 'text-label-2' };

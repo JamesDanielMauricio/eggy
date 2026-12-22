@@ -166,7 +166,7 @@ async function sheetReady(title, what, settle = 400) {
 }
 // The open sheet's Save button: its words and colours, and where it sits.
 // `within` is whether the whole button shows inside the window.
-const KIND_COLOURS = { sale: 'rgb(54, 217, 138)', expense: 'rgb(255, 122, 92)', harvest: 'rgb(255, 201, 61)' };
+const KIND_COLOURS = { sale: 'rgb(54, 217, 138)', expense: 'rgb(255, 122, 92)', harvest: 'rgb(255, 201, 61)', utang: 'rgb(255, 179, 208)' };
 const readSave = () => page.evaluate(`(() => {
   const panel = document.querySelector('${SHEET} .sheet-body').parentElement;
   const all = panel.querySelectorAll('button[type="submit"]');
@@ -2510,6 +2510,29 @@ const sections = {
       for (let i = 0; i < ${times}; i++) b.click();
     })()`);
     const closeDetails = async () => { await pressButton('Done'); return until(noDialogOpen); };
+    // What the sheet opens with: the tile, the record's title and the amount,
+    // from the top down, plus the pink tag and the Mark as paid button when
+    // the sale is unpaid. `list` is the first block of rows under them.
+    const readHead = () => page.evaluate(`(() => {
+      const sheet = document.querySelector(${JSON.stringify(SHEET)});
+      const box = (el) => { const r = el?.getBoundingClientRect(); return r ? { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), fill: getComputedStyle(el).backgroundColor } : null; };
+      const amount = sheet.querySelector('.details-amount');
+      const tag = sheet.querySelector('.unpaid-tag');
+      return {
+        words: sheet.querySelector('.details-title')?.textContent ?? null,
+        tile: box(amount.parentElement.querySelector('[aria-hidden="true"]')),
+        title: box(sheet.querySelector('.details-title')),
+        amount: box(amount),
+        tag: tag && { ...box(tag), words: tag.textContent.trim() },
+        pay: box([...sheet.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Mark as paid')),
+        list: box(sheet.querySelector('ul')),
+      };
+    })()`);
+    // It opens with the words that were tapped, between the tile and the amount.
+    const opensWith = (head, entry) => head.words === entry.title && head.tile.fill === KIND_COLOURS[entry.kind] && head.tile.bottom <= head.title.top && head.title.bottom <= head.amount.top;
+    // Whether the button with these words draws an icon beside them, hidden
+    // from screen readers, which already read the words.
+    const hasIcon = (label) => page.evaluate(`[...document.querySelectorAll(${JSON.stringify(`${SHEET} button`)})].find((b) => b.textContent.trim() === ${JSON.stringify(label)})?.querySelector('svg')?.getAttribute('aria-hidden') === 'true'`);
 
     // A paid sale.
     let rows = await showFilter('all');
@@ -2517,9 +2540,12 @@ const sections = {
     await openRow(paid);
     check('opening a paid sale shows the Sale title', (await title()) === 'Sale', await title());
     check('.details-amount is the row\'s amount', (await text('.details-amount')) === rows[paid].amountText, `${await text('.details-amount')} vs ${rows[paid].amountText}`);
+    const paidHead = await readHead();
+    check('it opens with the words that were tapped, between a green tile and the amount', opensWith(paidHead, rows[paid]), `${rows[paid].title} ${JSON.stringify(paidHead)}`);
     const body = await sheetText();
     check('the details say Paid', body.includes('Paid') && !body.includes('Unpaid'), body.slice(0, 80));
     check('Edit and Delete show, and Mark as paid does not', (await hasButton('Edit')) && (await hasButton('Delete')) && !(await hasButton('Mark as paid')));
+    check('Edit and Delete each have an icon, hidden from screen readers', (await hasIcon('Edit')) && (await hasIcon('Delete')));
     const labels = await page.evaluate(`[...document.querySelectorAll(${JSON.stringify(`${SHEET} .list-row-label`)})].map((el) => el.textContent.trim())`);
     const wanted = ['Date', 'Size', 'Quantity', 'Per tray', 'Per egg', 'Total', 'Note', 'Added'];
     check('a sale lists its date, size, quantity, prices, note and when it was added', JSON.stringify(labels) === JSON.stringify(wanted), labels.join(' | '));
@@ -2532,11 +2558,18 @@ const sections = {
     check('Done closes it', await closeDetails());
 
     // Mark as paid, under the Unpaid filter.
-    await showFilter('unpaid');
+    const unpaidRows = await showFilter('unpaid');
     const owed = unpaidSummary((await ledger()).sales).count;
     await openRow(0);
+    const inks = await page.evaluate(`['${ROWS} .tabular-nums', '.details-amount'].map((s) => getComputedStyle(document.querySelector(s)).color)`);
+    check('its amount is the same colour as in the list', inks[0] === inks[1], inks.join(' vs '));
     check('an unpaid sale says Unpaid · utang', (await sheetText()).includes('Unpaid · utang'), (await sheetText()).slice(0, 80));
     check('and offers Mark as paid', await hasButton('Mark as paid'));
+    const owedHead = await readHead();
+    check('it opens with that sale\'s words, and Unpaid · utang is the pink tag', opensWith(owedHead, unpaidRows[0]) && owedHead.tag?.words === 'Unpaid · utang' && owedHead.tag.fill === KIND_COLOURS.utang, JSON.stringify(owedHead));
+    const { pay, tag, list } = owedHead;
+    check('Mark as paid is a big green button right under the amount and its tag, as wide as the rows below',
+      pay?.fill === KIND_COLOURS.sale && pay.bottom - pay.top >= 44 && pay.top >= tag?.bottom && pay.top - tag.bottom <= 24 && pay.bottom <= list.top && pay.left === list.left && pay.right === list.right, JSON.stringify(owedHead));
     await shot('23-details-unpaid');
     // The server answers after 1.5s, so the progress stays on screen to be
     // seen, and a double tap and two Escapes have time to try their luck.
@@ -2557,6 +2590,8 @@ const sections = {
     })()`);
     check('the toast is on top of the open details sheet', toastOnTop.onTop && toastOnTop.sheetOpen, JSON.stringify(toastOnTop));
     check('the sheet then says Paid', await until(`!document.querySelector(${JSON.stringify(SHEET)}).textContent.includes('Unpaid')`, 3000) && (await sheetText()).includes('Paid'));
+    const settled = await readHead();
+    check('and the pink tag and the button are gone', settled.tag === null && settled.pay === null, JSON.stringify(settled));
     check('the second tap showed no error', !(await exists(`${SHEET} [role="alert"]`)));
     check('and the ledger has one unpaid sale fewer', unpaidSummary((await ledger()).sales).count === owed - 1, `${owed} -> ${unpaidSummary((await ledger()).sales).count}`);
     await closeDetails();
@@ -2586,6 +2621,8 @@ const sections = {
     await openRow(0);
     check('a harvest opens with the Harvest title', (await title()) === 'Harvest', await title());
     check('and offers no Edit, only Delete', !(await hasButton('Edit')) && (await hasButton('Delete')));
+    const harvestHead = await readHead();
+    check('and with its own words, under a yellow tile', opensWith(harvestHead, rows[0]), `${rows[0].title} ${JSON.stringify(harvestHead)}`);
     check('its amount is the eggs harvested', (await text('.details-amount')) === rows[0].amountText, await text('.details-amount'));
     await shot('24-details-harvest');
     await closeDetails();
@@ -2637,11 +2674,13 @@ const sections = {
     await closeDetails();
 
     // Delete: it asks first.
-    await showFilter('expenses');
+    const expenseRows = await showFilter('expenses');
     const expensesBefore = (await ledger()).expenses.length;
     await openRow(0);
     // Like every sheet and question, these open with focus on their title.
     const detailsFocus = await page.evaluate(FOCUSED);
+    const expenseHead = await readHead();
+    check('an expense opens with its own words, under a coral tile', opensWith(expenseHead, expenseRows[0]), `${expenseRows[0].title} ${JSON.stringify(expenseHead)}`);
     check('the details sheet opens with focus on its title, not on a button', detailsFocus.tag === 'H2' && detailsFocus.text === 'Expense' && detailsFocus.ring === 'none', JSON.stringify(detailsFocus));
     await pressButton('Delete');
     check('Delete asks Delete this expense?', await until(`document.querySelector(${JSON.stringify(`${CONFIRM} h2`)})?.textContent === 'Delete this expense?'`, 3000), await text(`${CONFIRM} h2`));
