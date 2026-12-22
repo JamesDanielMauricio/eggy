@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { activityEntries, activityTotals, filterActivity, groupByDay } from '../src/lib/activity.js';
+import { activityEntries, entryOf, activityTotals, filterActivity, groupByDay } from '../src/lib/activity.js';
 import { periodSummary } from '../src/lib/summary.js';
 import { TODAY, ledger } from './fixtures.js';
 
@@ -101,4 +101,11 @@ test('day nets add up to the net Overview shows for the period', () => {
   const { groups } = groupByDay(activityEntries(ledger), { today: TODAY, limit: Infinity });
   const november = groups.filter((g) => g.date.startsWith('2026-11')).reduce((sum, g) => sum + (g.net ?? 0), 0);
   assert.equal(november, periodSummary(ledger, 'monthly', '2026-11').net);
+});
+
+test('one record can be read as the same row it has in the list', () => {
+  const sale = { id: 7, eggSize: 'Large', quantity: 60, date: '2026-12-02', pricePerEgg: 8, totalPrice: 480, status: 'pending', description: null, createdAt: '2026-12-02T01:00:00.000Z' };
+  assert.deepEqual(entryOf('sale', sale), activityEntries({ sales: [sale], expenses: [], harvests: [] })[0]);
+  const harvest = { id: 3, harvested: 912, rejected: 9, date: '2026-12-02', createdAt: '2026-12-02T01:00:00.000Z' };
+  assert.deepEqual(entryOf('harvest', harvest), activityEntries({ sales: [], expenses: [], harvests: [harvest] })[0]);
 });

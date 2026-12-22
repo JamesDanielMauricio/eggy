@@ -69,6 +69,11 @@ function harvestEntry(harvest) {
   };
 }
 
+const ENTRY = { sale: saleEntry, expense: expenseEntry, harvest: harvestEntry };
+
+// One record as its row.
+export const entryOf = (kind, record) => ENTRY[kind](record);
+
 // Newest date first. A backdated entry belongs to its own date, and within a
 // day the most recently saved entry goes on top, so createdAt breaks ties.
 // createdAt is always UTC ISO, so comparing the strings orders it correctly.

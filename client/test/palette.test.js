@@ -2,19 +2,33 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const DARK = '@media (prefers-color-scheme: dark)';
 const tokensIn = (block) => Object.fromEntries([...block.matchAll(/--([\w-]+):\s*(#[0-9A-Fa-f]{6});/g)].map((m) => [m[1], m[2]]));
 const light = tokensIn(css.slice(css.indexOf(':root {'), css.indexOf(DARK)));
 const dark = { ...light, ...tokensIn(css.slice(css.indexOf(DARK), css.indexOf('@theme inline'))) };
 
-const GROUNDS = ['bg', 'surface', 'surface-raised', 'sheet', 'fill'];
+const TONES = ['blue', 'teal', 'olive', 'purple'];
+const LABELS = [
+  'size-extra-small', 'size-small', 'size-medium', 'size-large', 'size-extra-large', 'size-jumbo', 'size-reject',
+  'item-feeds', 'item-fly-trap', 'item-medicine', 'item-others',
+];
 const PAIRS = [
-  ...['label', 'label-2', 'positive', 'destructive'].flatMap((text) => GROUNDS.map((ground) => [text, ground, 4.5])),
-  ...['sale', 'expense', 'harvest', 'utang'].map((fill) => ['on-kind', fill, 4.5]),
-  ['on-ink', 'positive', 3], ['on-ink', 'label-2', 3], // the switch's knob on its track, on and off
-  ['on-ink', 'label', 4.5], ['label', 'utang-row', 4.5], ['label-2', 'utang-row', 4.5], ['up-text', 'up-bg', 4.5], ['pending', 'utang-row', 3],
-  ...['chart-profit', 'chart-loss', 'chart-costs', 'chart-zero'].flatMap((bar) => ['surface', 'fill'].map((ground) => [bar, ground, 3])),
+  // Reading.
+  ...['ink', 'muted'].flatMap((text) => ['list', 'card', 'drop'].map((ground) => [text, ground, 4.5])),
+  ...['soft', 'softer'].map((ground) => ['ink', ground, 4.5]),
+  ['money-in', 'card', 4.5], ['money-out', 'card', 4.5], ['money-out', 'list', 4.5], ['money-out', 'out-ground', 4.5],
+  ['card', 'ink', 4.5], // a chosen choice is written in the card's colour on ink
+  ...LABELS.map((label) => ['label-ink', label, 4.5]),
+  ['label-ink', 'tag', 4.5], ['label-ink', 'yolk', 4.5],
+  // White words on a coloured board, its band, a loss, and what sits on them.
+  ...TONES.flatMap((tone) => [['white', tone, 4.5], ['white', `${tone}-deep`, 4.5]]),
+  ...['loss', 'loss-deep', 'action', 'action-hover', 'action-press', 'toast'].map((ground) => ['white', ground, 4.5]),
+  ['tag', 'toast', 4.5],
+  // Edges, bars and outlines that carry meaning on their own.
+  ['edge', 'card', 3], ['edge', 'list', 3], ['bar-profit', 'list', 3], ['bar-loss', 'list', 3], ['draft', 'list', 3],
+  // An egg is told from the colour behind it by its outline.
+  ...LABELS.slice(0, 7).map((label) => ['label-ink', label, 3]),
 ];
 
 const luminance = (hex) => {
@@ -28,14 +42,19 @@ const contrast = (a, b) => {
 
 for (const [theme, tokens] of Object.entries({ light, dark })) {
   test(`every colour pair the app draws is readable in ${theme} mode`, () => {
-    for (const [top, ground, floor] of PAIRS) {
-      assert.ok(tokens[top] && tokens[ground], `${top} or ${ground} is missing`);
+    const faint = PAIRS.flatMap(([top, ground, floor]) => {
+      if (!tokens[top] || !tokens[ground]) return [`${top} or ${ground} is missing`];
       const ratio = contrast(tokens[top], tokens[ground]);
-      assert.ok(ratio >= floor, `${top} on ${ground} is ${ratio.toFixed(2)}:1, needs ${floor}`);
-    }
+      return ratio >= floor ? [] : [`${top} on ${ground} is ${ratio.toFixed(2)}:1, needs ${floor}`];
+    });
+    assert.deepEqual(faint, []);
   });
 }
 
-test('the old accent, badge, thumb and faint-grey colours are gone', () => {
-  assert.doesNotMatch(css, /--(color-)?(accent|on-accent|badge|thumb|label-3)\b/);
+test('every colour a tone or theme names is one the test can see', () => {
+  for (const tone of TONES) assert.match(css, new RegExp(`data-tone='${tone}'\\]|:root \\{[^}]*--ground: var\\(--${tone}\\)`));
+});
+
+test('nothing of the last look is left', () => {
+  assert.doesNotMatch(css, /Nunito|--(color-)?(surface|sale|expense|harvest|utang|on-kind|chart-[a-z]+|label-2|tint)\b/);
 });

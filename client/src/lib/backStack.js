@@ -38,6 +38,16 @@ export function createBackStack(appHistory, win) {
     if (at !== -1) layers.splice(at, 1);
   }
 
+  // Whether it closed. It answers true when it has to stay open (a save is
+  // still running). Then settle() gives it a new entry if Back used up its
+  // own, and nothing under it closes.
+  function closeNewest() {
+    const layer = layers.at(-1);
+    if (!layer || layer.onBack() === true) return false;
+    remove(layer);
+    return true;
+  }
+
   appHistory.onOwnerNavigation((event) => {
     const depth = (event.state?.layer ?? 0) - base;
     if (depth > entries) {
@@ -51,11 +61,7 @@ export function createBackStack(appHistory, win) {
     entries = Math.max(depth, 0);
     if (depth < 0) base += depth;
     for (let press = 0; press < pressed; press += 1) {
-      const layer = layers.at(-1);
-      // It answers true when it has to stay open (a save is still running).
-      // Then settle() gives it a new entry, and nothing under it closes.
-      if (layer.onBack() === true) break;
-      remove(layer);
+      if (!closeNewest()) break;
     }
     settle();
   });
@@ -69,6 +75,10 @@ export function createBackStack(appHistory, win) {
       layers.push(layer);
       settle();
       return () => { remove(layer); settle(); };
+    },
+    // What Escape does: the same as Back, without a history step of its own.
+    closeTop() {
+      if (closeNewest()) settle();
     },
   };
 }

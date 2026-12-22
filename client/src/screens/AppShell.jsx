@@ -1,97 +1,253 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
-import { CircleAlert, LoaderCircle, RefreshCw } from 'lucide-react';
-import { appHistory } from '../lib/appHistory';
-import { useLedger } from '../lib/useLedger';
-import { getPeriodDefaultValue, getTodayLocal } from '../lib/periods';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { LoaderCircle } from 'lucide-react';
+import { AccountMenu } from '../components/AccountMenu';
 import { Banner } from '../components/Banner';
-import { OverviewSkeleton } from '../components/Skeleton';
-import { TAB_BAR_CLEARANCE, TabBar } from '../components/TabBar';
-import { ToastProvider } from '../components/Toast';
-import { AccountButton, AccountSheet } from '../sheets/AccountSheet';
-import { AddSheet } from '../sheets/AddSheet';
-import { DetailsSheet } from '../sheets/DetailsSheet';
-import { Activity } from './Activity';
-import { OVERVIEW_WIDE_WIDTH, Overview } from './Overview';
+import { BoardHeader } from '../components/BoardHeader';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { Lists } from '../components/Lists';
+import { BoardSkeleton } from '../components/Skeleton';
+import { Toast } from '../components/Toast';
+import { Editor } from '../editor/Editor';
+import { useEditor } from '../editor/useEditor';
+import { activityEntries, entryOf } from '../lib/activity';
+import { errorMessage } from '../lib/api';
+import { backStack } from '../lib/backStack';
+import { LISTS, boardFor, boardHasToday, boardLists, boardName, boardResult, boardTone, listOf, startDate, todayResult } from '../lib/board';
+import { draftEntry } from '../lib/drafts';
+import { formatCurrency } from '../lib/format';
+import { periodName } from '../lib/labels';
+import { saleTotal } from '../lib/salePricing';
+import { useBackLayer } from '../lib/useBackLayer';
+import { useBoardColour } from '../lib/useBoardColour';
+import { useLedger } from '../lib/useLedger';
+import { useToast } from '../lib/useToast';
+import { useToday } from '../lib/useToday';
+import { useWide } from '../lib/useWide';
+import { LoadError } from './LoadError';
+import { Periods } from './Periods';
 
-// The tab lives in the address: #activity is Records, anything else is Home.
-// So a reload stays on the same tab, and the phone's Back button can move
-// between them. The address (and the code) kept the screen's old name when
-// it became Records: Back depends on that address, in history entries phones
-// already hold too, and nobody sees it in the installed app.
-const tabFromHash = () => (window.location.hash === '#activity' ? 'activity' : 'overview');
+const cardOf = (key) => `[data-card="${key}"] .card-face`;
+const addButtonOf = (list) => `[data-list="${list}"] .add-card`;
 
-// The signed-in app: the ledger, the two tabs, the sheets over them, and
-// what to show while the ledger loads or when loading fails.
+// The signed-in app: the ledger, the board that's open and what's open over
+// it, and what to show while the ledger loads or when loading fails.
 export function AppShell({ username, onLogout, initialLedger }) {
   const ledger = useLedger(initialLedger);
-  const [tab, setTab] = useState(tabFromHash);
-  // Each tab's settings live here rather than in the tab, so they survive
-  // switching away and back while the app is open.
-  const [overview, setOverview] = useState(() => {
-    const thisMonth = getPeriodDefaultValue('monthly');
-    return { granularity: 'monthly', selected: thisMonth, windowEnd: thisMonth, view: 'chart' };
-  });
-  const [activity, setActivity] = useState({ filter: 'all', query: '', limit: 30 });
-  // null, { type: 'add', kind }, { type: 'details', key } or { type: 'account' }.
-  // One value, so only one sheet can ever be open.
-  const [sheet, setSheet] = useState(null);
-  // Worked out on every render rather than once, so an app left open past
-  // midnight moves on to the new day.
-  const today = getTodayLocal();
+  const { sales, expenses, harvests } = ledger;
+  const today = useToday();
+  const wide = useWide();
+  const { toast, show: say, hide: hush } = useToast();
 
-  // Back and Forward between the tabs change the hash, so following it is
-  // all that's needed. (pushState and replaceState don't fire hashchange;
-  // showActivity and showOverview set the tab themselves.)
+  // The board that was opened, or null for this month's, which then moves on
+  // by itself when the month does. `chosen` is whether the owner opened it: a
+  // board the app went to, to show a card just saved, mustn't decide the date
+  // the next card starts on.
+  const [place, setPlace] = useState(null);
+  const [tab, setTab] = useState('paid');
+  const [periodsOpen, setPeriodsOpen] = useState(false);
+  const [query, setQuery] = useState(null); // null when search is closed
+  const [menuOpen, setMenuOpen] = useState(false);
+  // A card to go to and mark out for a moment: { list, key, jump, focus }.
+  const [spot, setSpot] = useState(null);
+  // The sales being marked paid or not paid right now, by card key, and the
+  // last one that failed.
+  const [moving, setMoving] = useState({});
+  const [moveFailure, setMoveFailure] = useState(null);
+
+  const board = useMemo(() => place?.board ?? boardFor(today, 'monthly'), [place, today]);
+  const records = useMemo(() => ({ sales, expenses, harvests }), [sales, expenses, harvests]);
+  const entries = useMemo(() => activityEntries(records), [records]);
+  const looking = query?.trim() ?? '';
+  const lists = useMemo(() => boardLists(entries, board, looking), [entries, board, looking]);
+  const result = useMemo(() => boardResult(records, board, today), [records, board, today]);
+  const editor = useEditor(ledger, { onSaved: handleSaved, onDeleted: handleDeleted, onClosed: handleClosed, onGone: handleGone });
+  const { form } = editor;
+  useBoardColour(periodsOpen ? 'blue' : boardTone(board), !periodsOpen && !result.made);
+
+  // Where the focus goes once the page has been drawn again, as selectors in
+  // order of preference: what it was on is often what has just closed.
+  const focusNext = useRef(null);
+  useLayoutEffect(() => {
+    const wanted = focusNext.current;
+    if (!wanted) return;
+    focusNext.current = null;
+    for (const selector of wanted) {
+      const element = document.querySelector(selector);
+      if (element) {
+        element.focus({ preventScroll: true });
+        return;
+      }
+    }
+  });
+
   useEffect(() => {
-    const followHash = () => setTab(tabFromHash());
-    window.addEventListener('hashchange', followHash);
-    return () => window.removeEventListener('hashchange', followHash);
+    if (!spot) return;
+    const timer = setTimeout(() => setSpot(null), 1700);
+    return () => clearTimeout(timer);
+  }, [spot]);
+
+  // ---- What Back and Escape close ----
+
+  function closePeriods() {
+    focusNext.current = ['.board-name'];
+    setPeriodsOpen(false);
+  }
+  function closeSearch() {
+    focusNext.current = ['[aria-label="Search all records"]'];
+    setQuery(null);
+  }
+  function closeMenu() {
+    focusNext.current = ['[aria-label="Account"]'];
+    setMenuOpen(false);
+  }
+  useBackLayer(periodsOpen, closePeriods);
+  useBackLayer(query !== null, closeSearch);
+  useBackLayer(form !== null, editor.close);
+  useBackLayer(menuOpen, closeMenu);
+
+  // Escape does what Back does. A dialog hears its own Escape (see
+  // EditorSheet and ConfirmDialog), so with one open this leaves it alone.
+  useEffect(() => {
+    function handleKey(event) {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || document.querySelector('dialog[open]')) return;
+      backStack.closeTop();
+    }
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
   }, []);
 
-  // The tabs share the page's scroll position, so each switch starts the new
-  // tab at its top. Switches are instant, so this runs before the browser
-  // paints the new tab rather than after.
-  useLayoutEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [tab]);
+  // ---- Boards ----
 
-  // Going to Records adds a history entry, so Back returns to Home.
-  // The tab bar calls this with nothing, so the tab shows the filter and search
-  // as the owner left them. The shortcuts (Unpaid, See all) pass the filter
-  // and search they want, which start a fresh list at its first page.
-  function showActivity(next) {
-    if (next) setActivity({ filter: next.filter, query: next.query, limit: 30 });
-    if (tab === 'activity') return;
-    // Through appHistory, so the entry isn't lost if a sheet's step back off
-    // its own entry is still on its way.
-    appHistory.run(() => history.pushState({ tab: 'activity' }, '', '#activity'));
-    setTab('activity');
+  // Anything that changes the board waits for a form with something typed in
+  // it (editor.leave), which can only be open at the same time on a computer.
+  function openPeriods() {
+    if (!editor.leave()) return;
+    hush();
+    setMenuOpen(false);
+    setPeriodsOpen(true);
+  }
+  function openBoard(next) {
+    hush();
+    setPlace({ board: next, chosen: true });
+    closePeriods();
+  }
+  function openToday() {
+    if (editor.leave()) openBoard(boardFor(today, 'daily'));
+  }
+  function openSearch() {
+    hush();
+    setQuery('');
+  }
+  function signOut() {
+    closeMenu();
+    if (editor.leave()) onLogout();
   }
 
-  // Coming back to Home steps back over that entry instead of adding a new
-  // one. Adding one would leave Home → Records → Home in the
-  // history, and Back would then reopen the tab the owner had just left. If
-  // the app was opened straight on #activity there's no entry to step back
-  // over (Back would leave the app), so the address is rewritten in place.
-  //
-  // The step back is appHistory's, so a sheet opened before it lands (a
-  // Record button tapped straight after this tab) waits for it instead of losing its entry
-  // and taking the step for a Back press. The choice is made when appHistory
-  // runs it: while a step is on its way, history.state still describes the
-  // entry being left.
-  function showOverview() {
-    if (tab === 'overview') return;
-    appHistory.run(() => {
-      if (history.state?.tab === 'activity') {
-        appHistory.back(); // the hashchange that follows switches the tab
-      } else {
-        history.replaceState(null, '', window.location.pathname);
-        setTab('overview');
-      }
-    });
+  // ---- Forms ----
+
+  function addTo(list) {
+    if (!editor.leave()) return;
+    hush();
+    setTab(list);
+    const { kind, paid } = LISTS.find(({ key }) => key === list);
+    const date = place?.chosen && !looking ? startDate(board, today) : today;
+    editor.add({ kind, paid, date, from: [addButtonOf(list)] });
+  }
+  function openCard(key) {
+    if (moving[key] || (form?.record && key === `${form.kind}:${form.record.id}`) || !editor.leave()) return;
+    const entry = entries.find((one) => one.key === key);
+    if (!entry) return;
+    hush();
+    const list = listOf(entry.kind, entry.record);
+    editor.open(entry, [cardOf(key), addButtonOf(list)]);
   }
 
-  const closeSheet = () => setSheet(null);
+  function handleSaved({ kind, record, isNew }) {
+    const entry = entryOf(kind, record);
+    const list = listOf(kind, record);
+    const isShown = (on, words) => boardLists([entry], on, words)[list].length > 0;
+    // The board goes to the card: a search that wouldn't show it closes, and a
+    // board of other dates gives way to the one it's on.
+    if (!looking || !isShown(board, looking)) {
+      if (looking) setQuery(null);
+      if (!isShown(board, '')) setPlace({ board: boardFor(record.date, board.g === 'range' ? 'monthly' : board.g), chosen: false });
+    }
+    setTab(list);
+    setSpot({ list, key: entry.key, jump: true, focus: true });
+    const { title } = LISTS.find(({ key }) => key === list);
+    const day = record.date === today ? '' : `, ${periodName('daily', record.date, today).replace('Yesterday', 'yesterday')}`;
+    say(isNew ? `Saved in ${title}${day}.` : 'Changes saved.');
+  }
+  function handleDeleted({ kind, record }) {
+    focusNext.current = [addButtonOf(listOf(kind, record))];
+    say(`The ${kind} was deleted.`);
+  }
+  function handleClosed(closed, dirty) {
+    focusNext.current = closed.from;
+    if (dirty) say(`The ${closed.kind} was not saved.`, { label: 'Keep editing', run: () => latest.current.reopen(closed) });
+  }
+  function reopen(closed) {
+    if (editor.leave()) editor.reopen(closed);
+  }
+  function handleGone(kind) {
+    focusNext.current = ['.board-name'];
+    say(`This ${kind} was deleted on another device.`);
+  }
+
+  // ---- Marking a sale paid, or not paid ----
+
+  // The card moves when the server says so, not before: until then it's where
+  // it was, saying "Saving…". The board stays where it is, so several debts
+  // can be settled in a row, even of another month; the message names the month.
+  async function moveSale(key, paid, isUndo = false) {
+    const entry = entries.find((one) => one.key === key);
+    if (!entry || moving[key]) return;
+    const from = lists[listOf('sale', entry.record)];
+    setMoveFailure(null);
+    setMoving((now) => ({ ...now, [key]: true }));
+    let saved;
+    try {
+      saved = await ledger.updateSaleStatus(entry.id, paid ? 'paid' : 'pending');
+    } catch (err) {
+      setMoveFailure({ key, paid, message: errorMessage(err, `Could not mark this sale as ${paid ? 'paid' : 'not paid'}. Please try again.`) });
+      return;
+    } finally {
+      setMoving(({ [key]: _, ...others }) => others);
+    }
+    // The keyboard carries on in the list the card has left, at its neighbour.
+    const active = document.activeElement;
+    if (!isUndo && (active === document.body || active?.closest(`[data-card="${key}"]`))) {
+      const at = from.indexOf(entry);
+      const next = from[at + 1] ?? from[at - 1];
+      focusNext.current = [...(next ? [cardOf(next.key)] : []), addButtonOf(listOf('sale', entry.record))];
+    }
+    const list = listOf('sale', saved);
+    if (isUndo) setTab(list);
+    setSpot({ list, key, jump: isUndo, focus: isUndo });
+    const month = boardName(boardFor(saved.date, 'monthly'), today);
+    const effect = `${formatCurrency(saleTotal(saved))} ${paid ? 'now counts' : 'no longer counts'} as profit in ${month}.`;
+    if (isUndo) say(`Undone. ${effect}`);
+    else say(`Marked as ${paid ? 'paid' : 'not paid'}. ${effect}`, { label: 'Undo', run: () => latest.current.moveSale(key, !paid, true) });
+  }
+
+  // The lists are drawn again only when what they show changes (see
+  // RecordCard), so what they're handed has to stay the same function while
+  // still doing what this moment's one does. A message's button needs it too:
+  // it's pressed seconds after the message was made.
+  const latest = useRef(null);
+  useLayoutEffect(() => { latest.current = { addTo, openCard, reopen, moveSale, moving, form }; });
+  const onAdd = useCallback((list) => latest.current.addTo(list), []);
+  const onOpen = useCallback((key) => latest.current.openCard(key), []);
+  const onPay = useCallback((key) => latest.current.moveSale(key, true), []);
+  const onMove = useCallback((key, paid) => latest.current.moveSale(key, paid), []);
+  // Not while it's already moving, nor while its own form is open: that's
+  // where its paid choice is being made, and saving would undo the move.
+  const canDrag = useCallback((key) => {
+    const { moving: busy, form: open } = latest.current;
+    return !busy[key] && !(open?.kind === 'sale' && key === `sale:${open.record?.id}`);
+  }, []);
+
+  // ---- Loading ----
 
   // Whether a load has ever succeeded. That decides how a failure looks: a
   // full-screen error when there's nothing to show yet, a banner over the
@@ -102,7 +258,7 @@ export function AppShell({ username, onLogout, initialLedger }) {
   // On while a reload runs before anything has loaded: the full-screen Retry,
   // or the reload when the app comes back to the foreground (below). The
   // ledger clears its error the moment a reload starts, so without this the
-  // empty tabs would flash up, and count as loaded, before any data had
+  // empty lists would flash up, and count as loaded, before any data had
   // arrived. So "loaded once" only ever follows a load that succeeded.
   const [retrying, setRetrying] = useState(false);
   useEffect(() => {
@@ -133,123 +289,85 @@ export function AppShell({ username, onLogout, initialLedger }) {
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, []);
 
-  if (ledger.loading || retrying) return <OverviewSkeleton />;
+  if (ledger.loading || retrying) return <BoardSkeleton />;
   if (ledger.error && !loadedOnce.current) return <LoadError message={ledger.error} onRetry={retryFirstLoad} />;
 
-  let notice = null;
-  if (ledger.error) {
-    notice = (
-      <div className="mt-3">
-        <Banner actionLabel="Retry" onAction={() => ledger.retry()}>Couldn’t refresh. Showing what was loaded before.</Banner>
-      </div>
-    );
-  } else if (ledger.syncStatus === 'slow') {
-    notice = <UpdatingPill />;
-  }
+  // ---- Drawing ----
 
-  // A centred 640px column from 768px up. From 1100px Home widens to
-  // 1040px for its two columns; Records stays narrow, because a list reads
-  // best that way. The 1100px is written as 68.75rem (the same width at the
-  // default text size) because Tailwind can only order breakpoints that use
-  // one unit: a px one came out before md's 48rem, and md's cap won. The wide
-  // width comes from Overview.jsx, which shares it with the loading skeleton.
-  return (
-    <ToastProvider>
-      <main
-        className={`mx-auto w-full px-5 md:max-w-[640px] ${tab === 'overview' ? OVERVIEW_WIDE_WIDTH : ''}`}
-        style={{ paddingBottom: TAB_BAR_CLEARANCE }}
-      >
-        {tab === 'overview' ? (
-          <Overview
-            ledger={ledger}
-            today={today}
-            state={overview}
-            onStateChange={setOverview}
-            onAdd={(kind) => setSheet({ type: 'add', kind })}
-            onOpenEntry={(key) => setSheet({ type: 'details', key })}
-            onShowUnpaid={() => showActivity({ filter: 'unpaid', query: '' })}
-            onShowActivity={showActivity}
-            notice={notice}
-            account={<AccountButton username={username} onClick={() => setSheet({ type: 'account' })} />}
-          />
-        ) : (
-          <Activity
-            ledger={ledger}
-            today={today}
-            state={activity}
-            onStateChange={setActivity}
-            onRecord={(kind) => setSheet({ type: 'add', kind })}
-            onOpenEntry={(key) => setSheet({ type: 'details', key })}
-            notice={notice}
-          />
-        )}
-      </main>
-      <TabBar tab={tab} onOverview={showOverview} onActivity={() => showActivity()} />
-      <AddSheet
-        open={sheet?.type === 'add'}
-        initialKind={sheet?.kind}
-        ledger={ledger}
-        actions={{ addSale: ledger.addSale, addExpense: ledger.addExpense, addHarvest: ledger.addHarvest }}
-        today={today}
-        onClose={closeSheet}
-      />
-      <DetailsSheet
-        entryKey={sheet?.type === 'details' ? sheet.key : null}
-        ledger={ledger}
-        actions={{
-          updateSale: ledger.updateSale,
-          updateSaleStatus: ledger.updateSaleStatus,
-          deleteSale: ledger.deleteSale,
-          updateExpense: ledger.updateExpense,
-          deleteExpense: ledger.deleteExpense,
-          deleteHarvest: ledger.deleteHarvest,
-        }}
-        today={today}
-        onClose={closeSheet}
-      />
-      <AccountSheet open={sheet?.type === 'account'} onClose={closeSheet} username={username} onLogout={onLogout} />
-    </ToastProvider>
+  const account = (
+    <AccountMenu username={username} open={menuOpen} onOpen={() => setMenuOpen(true)} onClose={closeMenu} onSignOut={signOut} />
   );
-}
+  // Beside the board, the card being filled in takes shape in its own list.
+  const beside = wide && form !== null;
+  const draft = beside ? (form.draft ? draftEntry(form.draft) : entryOf(form.kind, form.record)) : null;
 
-// Appears only when a background refresh drags on (3 seconds or more), so a
-// quick refresh never makes the screen flicker.
-function UpdatingPill() {
   return (
-    <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-subhead text-label-2">
-      <LoaderCircle size={17} className="motion-safe:animate-spin" aria-hidden="true" />
-      Updating…
-    </p>
-  );
-}
-
-// The words useLedger gives a failed load that brought no reason of its own:
-// no connection, or a server error without a message. Under the heading they
-// only said the same thing twice, so the screen says instead what happened
-// and what to do, in words true of both cases.
-const NO_REASON = 'Could not load your records. Please retry.';
-const NO_REASON_BODY = 'Your records are kept online and didn’t come through this time. Check your connection, then retry.';
-
-// The first load failed, so there's nothing to show behind a banner. A
-// failure that has its own words (the session ran out, or the server said
-// what went wrong) still shows them as they are. text-pretty keeps a lone
-// word ("retry.") off the message's last line.
-function LoadError({ message, onRetry }) {
-  return (
-    <main className="flex min-h-dvh flex-col items-center justify-center px-8 text-center">
-      <div role="alert" className="flex flex-col items-center">
-        <CircleAlert size={24} className="text-destructive" aria-hidden="true" />
-        <h1 className="mt-3 text-title3">Couldn’t load the ledger</h1>
-        <p className="mt-1 max-w-sm text-subhead text-pretty text-label-2">{message === NO_REASON ? NO_REASON_BODY : message}</p>
-      </div>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-button bg-label px-6 text-headline text-on-ink hover:opacity-90 active:opacity-80"
-      >
-        <RefreshCw size={17} aria-hidden="true" />
-        Retry
-      </button>
-    </main>
+    <>
+      {periodsOpen ? (
+        <Periods ledger={records} board={board} today={today} account={account} onChoose={openBoard} onBack={closePeriods} />
+      ) : (
+        <main className="board" data-board data-editing={beside || undefined}>
+          <BoardHeader
+            name={boardName(board, today)}
+            result={result}
+            todayText={board.g === 'daily' && boardHasToday(board, today) ? null : todayResult(records, today)}
+            query={query}
+            found={LISTS.reduce((count, { key }) => count + lists[key].length, 0)}
+            account={account}
+            onPeriods={openPeriods}
+            onToday={openToday}
+            onSearch={openSearch}
+            onQuery={setQuery}
+            onCloseSearch={closeSearch}
+          />
+          {moveFailure && (
+            <Banner actionLabel="Try again" onAction={() => moveSale(moveFailure.key, moveFailure.paid)} onDismiss={() => setMoveFailure(null)}>
+              {moveFailure.message}
+            </Banner>
+          )}
+          {ledger.error && (
+            <Banner actionLabel="Retry" onAction={() => ledger.retry()}>Couldn’t refresh. Showing what was loaded before.</Banner>
+          )}
+          {/* Only when a refresh drags on (3 seconds or more), so a quick one
+              never makes the screen flicker. */}
+          {!ledger.error && ledger.syncStatus === 'slow' && (
+            <p role="status" className="notice flex items-center gap-1.5 text-white">
+              <LoaderCircle size={17} className="motion-safe:animate-spin" aria-hidden="true" />
+              Updating…
+            </p>
+          )}
+          <Lists
+            key={[board.g, board.value, board.from, board.to].join()}
+            lists={lists}
+            today={today}
+            query={looking}
+            hasSales={sales.length > 0}
+            tab={tab}
+            onTab={setTab}
+            spot={spot}
+            draft={draft && { list: listOf(draft.kind, draft.record), entry: draft }}
+            openKey={beside && form.record ? `${form.kind}:${form.record.id}` : null}
+            moving={moving}
+            canDrag={canDrag}
+            onAdd={onAdd}
+            onOpen={onOpen}
+            onPay={onPay}
+            onMove={onMove}
+          />
+        </main>
+      )}
+      <Toast toast={toast} onHide={hush} />
+      {form && <Editor key={form.n} editor={editor} wide={wide} today={today} />}
+      {form?.asking && (
+        <ConfirmDialog
+          title={`Delete this ${form.kind}?`}
+          message="This can’t be undone."
+          confirmLabel="Delete"
+          cancelLabel="Keep it"
+          onConfirm={editor.remove}
+          onCancel={() => editor.ask(false)}
+        />
+      )}
+    </>
   );
 }

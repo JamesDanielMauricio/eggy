@@ -496,7 +496,7 @@ const sections = {
     await shot('sale-unpaid');
     const money = await text('.result-amount');
     await page.click(SAVE);
-    check('sale: an unpaid one goes to Not paid yet', (await gone(EDITOR)) && (await toastSays('Saved in Not paid yet (utang).')));
+    check('sale: an unpaid one goes to Not paid yet', (await gone(EDITOR)) && (await toastSays(`Saved in Not paid yet (utang), ${periodName('daily', addDays(today, -40), today)}.`)), await text('.toast'));
     const owed = newest((await ledger()).sales);
     check('sale: old, so first in line, and the board stays', (await cardsIn('owe')).includes(`sale:${owed.id}`) && (await text('[data-board] h1')) === boardName(thisMonth, today) && owed.status === 'pending' && owed.totalPrice === 1000);
     check("sale: unpaid money isn't profit", (await text('.result-amount')) === money);
@@ -506,9 +506,11 @@ const sections = {
     await fill('trays', '1');
     await fill('price', '200');
     await setDate('date', '');
+    const border = (name) => js(`getComputedStyle(document.querySelector('${EDITOR} [name="${name}"]')?.closest('.date, label, div').querySelector('.box')).borderTopColor`);
     check('sale: a cleared date reads None', (await text(`${EDITOR} .date-text`)) === 'None');
+    const plain = await border('date');
     await page.click(SAVE);
-    check('sale: and is asked for', await refuses('Choose a date.', 'date'));
+    check('sale: and is asked for, its box marked', (await refuses('Choose a date.', 'date')) && (await border('date')) !== plain, await border('date'));
     const old = addDays(today, -40);
     await setDate('date', old);
     await page.click(SAVE);

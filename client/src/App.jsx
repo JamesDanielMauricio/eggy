@@ -1,20 +1,10 @@
 import { useEffect, useState } from 'react';
-import { MotionConfig } from 'motion/react';
-import { ScreenTransition } from './components/MotionUI';
-import { OverviewSkeleton } from './components/Skeleton';
+import { BoardSkeleton } from './components/Skeleton';
 import LoginPage from './LoginPage';
 import { AppShell } from './screens/AppShell';
 import { getCurrentUser, getLedger, logout } from './lib/api';
 
 export default function App() {
-  return (
-    <MotionConfig reducedMotion="user">
-      <AppContent />
-    </MotionConfig>
-  );
-}
-
-function AppContent() {
   // 'checking' avoids a flash of the login page on every reload while we
   // ask the server if the existing cookie is still valid.
   const [status, setStatus] = useState('checking');
@@ -54,16 +44,9 @@ function AppContent() {
   }
 
   // Nearly every open is from someone already signed in, so this shows the
-  // Overview's own loading skeleton rather than a bare spinner — it flows
-  // straight into the real Overview instead of swapping one placeholder
-  // for another.
-  if (status === 'checking') return <OverviewSkeleton />;
-
-  return (
-    <ScreenTransition viewKey={status}>
-      {status === 'anon'
-        ? <LoginPage onLoggedIn={(name) => { setUsername(name); setStatus('authed'); }} />
-        : <AppShell username={username} onLogout={handleLogout} initialLedger={initialLedger} />}
-    </ScreenTransition>
-  );
+  // board's own loading shape rather than a bare spinner: it flows straight
+  // into the real board instead of swapping one placeholder for another.
+  if (status === 'checking') return <BoardSkeleton />;
+  if (status === 'anon') return <LoginPage onLoggedIn={(name) => { setUsername(name); setStatus('authed'); }} />;
+  return <AppShell username={username} onLogout={handleLogout} initialLedger={initialLedger} />;
 }

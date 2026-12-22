@@ -1,14 +1,12 @@
 import { useId, useLayoutEffect, useRef } from 'react';
-import { DialogToastHost } from './Toast';
+import { useBackLayer } from '../lib/useBackLayer';
 
-// A question with two answers ("Discard this sale?" — Keep editing / Discard)
-// on its own native <dialog>. showModal() puts it above anything already
-// open, a sheet included, and keeps keyboard focus inside it until it's
-// answered. Focus starts on the question's title, as a sheet's does (see
-// Sheet), so neither answer looks pressed, and the first Tab reaches the
-// cancel button, the safe answer. When the dialog closes, the browser hands
-// focus back to where it was.
-export function ConfirmDialog({ open, title, message, confirmLabel, cancelLabel = 'Cancel', destructive = false, onConfirm, onCancel }) {
+// A question with two answers, over everything else. It's in the page only
+// while it's being asked. showModal() puts it above whatever is open, a form
+// included, and keeps the keyboard inside it until it's answered. Focus starts
+// on the question, so neither answer looks pressed, and the first Tab reaches
+// the safe one. Back and Escape both mean "no".
+export function ConfirmDialog({ title, message, confirmLabel, cancelLabel, onConfirm, onCancel }) {
   const dialogRef = useRef(null);
   const titleRef = useRef(null);
   const titleId = useId();
@@ -16,71 +14,37 @@ export function ConfirmDialog({ open, title, message, confirmLabel, cancelLabel 
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
-    if (open && !dialog.open) {
-      dialog.showModal();
-      titleRef.current.focus({ preventScroll: true });
-    }
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
+    dialog.showModal();
+    titleRef.current.focus({ preventScroll: true });
+    // Closing it, rather than only removing it, hands the focus back.
+    return () => dialog.close();
+  }, []);
 
-  // Escape answers "cancel". Cancelling the event keeps the browser from
-  // closing the dialog itself, so the parent's state stays in charge.
+  useBackLayer(true, onCancel);
+
   function handleCancel(event) {
-    // When the browser won't let the page keep it open (Escape again with no
-    // tap in between), it closes anyway and handleClose reports it.
+    // Escape twice in a row can't be refused; handleClose hears about that one.
     if (!event.cancelable) return;
     event.preventDefault();
     onCancel();
   }
 
-  // A close the app didn't ask for counts as cancelling. The browser
-  // announces a close (this event) a moment after it happens, so if the
-  // dialog has been opened again in between (Keep editing, then Cancel again
-  // straight away), the announcement is about the close the app asked for,
-  // and the question asked again stays up.
-  function handleClose() {
-    if (dialogRef.current.open) return;
-    if (open) onCancel();
-  }
-
-  // Nothing in this dialog clips what's inside it (overflow-visible replaces
-  // the browser's own overflow: auto for dialogs), so nothing can cut into a
-  // button's keyboard focus ring. These buttons run to the dialog's edges, so
-  // their ring is drawn just inside them (index.css), following each
-  // button's corners, rather than outside, where it stood square past the
-  // dialog's rounded corners. Instead of the dialog trimming the buttons'
-  // pressed background to its rounded corners, each button rounds its own
-  // outer corner.
   return (
     <dialog
       ref={dialogRef}
       role="alertdialog"
       aria-labelledby={titleId}
-      aria-describedby={message ? messageId : undefined}
-      className="confirm m-auto w-[270px] max-w-[calc(100%-2rem)] overflow-visible rounded-card bg-surface-raised p-0 text-label shadow-[0_8px_32px_rgba(0,0,0,0.2)] backdrop:bg-black/20 dark:backdrop:bg-black/40"
+      aria-describedby={messageId}
+      className="confirm"
       onCancel={handleCancel}
-      onClose={handleClose}
+      onClose={() => { if (!dialogRef.current.open) onCancel(); }}
     >
-      <div className="px-4 pt-5 pb-4 text-center">
-        <h2 id={titleId} ref={titleRef} tabIndex={-1} className="dialog-title text-headline">{title}</h2>
-        {message && <p id={messageId} className="mt-1 text-footnote">{message}</p>}
+      <h2 id={titleId} ref={titleRef} tabIndex={-1} className="title-focus text-name font-bold">{title}</h2>
+      <p id={messageId} className="mt-1">{message}</p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" className="confirm-no pill flex-1 bg-soft hover:bg-softer" onClick={onCancel}>{cancelLabel}</button>
+        <button type="button" className="confirm-yes pill delete flex-1" onClick={onConfirm}>{confirmLabel}</button>
       </div>
-      <div className="grid grid-cols-2 border-t-[0.5px] border-separator">
-        <button type="button" onClick={onCancel} className="min-h-11 rounded-bl-card px-2 text-headline text-tint hover:bg-fill active:bg-fill">
-          {cancelLabel}
-        </button>
-        <button
-          type="button"
-          onClick={onConfirm}
-          className={`min-h-11 rounded-br-card border-l-[0.5px] border-separator px-2 text-body font-extrabold hover:bg-fill active:bg-fill ${destructive ? 'text-destructive' : 'text-tint'}`}
-        >
-          {confirmLabel}
-        </button>
-      </div>
-      {/* Toasts show above this dialog while it's open (see Toast). The host
-          is position: fixed, so it sits at the usual spot near the bottom of
-          the screen, not inside this small box. */}
-      <DialogToastHost active={open} />
     </dialog>
   );
 }

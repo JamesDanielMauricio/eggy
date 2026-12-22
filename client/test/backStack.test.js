@@ -14,6 +14,7 @@ function setup(before = () => {}) {
     browser,
     closed,
     open: (name, stays = () => false) => stack.open(() => { closed.push(name); return stays(); }),
+    closeTop: () => stack.closeTop(),
     // Lands every step back the app has asked for.
     settle() { while (browser.owed) browser.landOne(); },
     // How many entries deep the app is, from where it started.
@@ -128,4 +129,25 @@ test('a page reloaded with something open starts over from there', () => {
   app.browser.ownerBack();
   assert.deepEqual(app.closed, ['form']);
   assert.equal(app.depth, 0);
+});
+
+test('Escape closes the newest thing the same way Back does, and steps off its entry', () => {
+  const app = setup();
+  let saving = true;
+  app.open('search');
+  app.open('form', () => saving);
+  app.closeTop();
+  app.settle();
+  assert.equal(app.depth, 2, 'it stays while it saves');
+  saving = false;
+  app.closeTop();
+  app.settle();
+  assert.deepEqual(app.closed, ['form', 'form']);
+  assert.equal(app.depth, 1);
+  app.closeTop();
+  app.settle();
+  app.closeTop();
+  assert.deepEqual(app.closed, ['form', 'form', 'search']);
+  assert.equal(app.depth, 0);
+  assert.equal(app.browser.owed, 0);
 });
