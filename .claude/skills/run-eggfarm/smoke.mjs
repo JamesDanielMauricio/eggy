@@ -339,7 +339,7 @@ const sections = {
     // styles switch it off on <html>, and every element inherits that; this
     // pins it, as nothing in index.css says so.
     const tapFlash = await page.evaluate(`(() => {
-      const picks = ['button[aria-label="Account"]', 'label:has(input[name="granularity"])', 'button.quick-action', ${JSON.stringify(`${TABS} a`)}, 'button[aria-label="Add entry"]'];
+      const picks = ['button[aria-label="Account"]', 'label:has(input[name="granularity"])', 'button.record-button', ${JSON.stringify(`${TABS} a`)}, 'button[aria-label="Add entry"]'];
       return picks.map((selector) => { const el = document.querySelector(selector); return el ? getComputedStyle(el).webkitTapHighlightColor : 'missing: ' + selector; });
     })()`);
     check('tapping draws no grey flash: the tap highlight is transparent on buttons, segments, tabs and the +', tapFlash.every((colour) => colour === 'rgba(0, 0, 0, 0)'), [...new Set(tapFlash)].join(' | '));
@@ -556,7 +556,7 @@ const sections = {
     // Home, in a desktop window and on a phone, and Home
     // again with 200% text, where its left column is taller than the window
     // and held in place: going back up into it, the browser's own scroll
-    // left a quick action under the compact bar, because it scrolls as if
+    // left a Record button under the compact bar, because it scrolls as if
     // the column moved with the page.
     const SEARCH_FIELD = `document.querySelector('input[type="search"]')`;
     // Home's first stop in page order. A radio is a stop only when
@@ -662,7 +662,7 @@ const sections = {
     }
   },
 
-  // The top of Home: period switch and stepper, the result, quick actions,
+  // The top of Home: period switch and stepper, the result, the Record buttons,
   // then the states around them. Expected figures come from the same lib
   // functions the client uses, applied to the ledger as the client maps it.
   async overview() {
@@ -834,17 +834,41 @@ const sections = {
       return ok;
     })()`);
 
-    // Quick actions.
-    const unpaid = unpaidSummary(L.sales).count;
-    const expectedLabel = unpaid > 0 ? `Unpaid sales, ${unpaid}` : 'Unpaid sales';
-    const unpaidLabel = await page.evaluate(`document.querySelector('button[aria-label^="Unpaid sales"]')?.getAttribute('aria-label')`);
-    check('the Unpaid action is named with its count', unpaidLabel === expectedLabel, `${unpaidLabel} vs ${expectedLabel}`);
-    // The icon grid: eight cells in two rows, each a tap target of at
-    // least 44×44, on one grey card.
-    const cells = await page.evaluate(`[...document.querySelectorAll('button.quick-action')].map((el) => { const r = el.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), top: Math.round(r.top) }; })`);
-    check('the icon grid has eight cells, each at least 44×44', cells.length === 8 && cells.every((c) => c.w >= 44 && c.h >= 44), JSON.stringify(cells));
-    check('in two rows of four on a phone', new Set(cells.map((c) => c.top)).size === 2, JSON.stringify(cells));
-    // The bottom row opens Activity already filtered; Back returns.
+    // The three Record buttons: exact words, a big target each, side by side
+    // down to the smallest phone, and none of them cut off or overlapping.
+    const recordButtons = () => page.evaluate(`[...document.querySelectorAll('button.record-button')].map((el) => { const r = el.getBoundingClientRect(); return { kind: el.dataset.kind, label: el.textContent.trim(), left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), cut: el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight }; })`);
+    const labels = 'Record a sale | Record an expense | Record a harvest';
+    for (const width of [390, 360, 320]) {
+      await page.setViewport(width, 844);
+      await page.sleep(250);
+      const buttons = await recordButtons();
+      check(
+        `at ${width}px the three Record buttons sit side by side, each at least 100px tall`,
+        buttons.map((b) => b.label).join(' | ') === labels && buttons.every((b, i) => b.bottom - b.top >= 100 && b.top === buttons[0].top && !b.cut && (i === 0 || b.left >= buttons[i - 1].right)),
+        JSON.stringify(buttons),
+      );
+    }
+    await page.setViewport(390, 844);
+    await page.sleep(250);
+    // The unpaid row says how many sales are owed and how much, all-time.
+    const owed = unpaidSummary(L.sales);
+    const unpaidWords = `${owed.count} ${owed.count === 1 ? 'sale' : 'sales'} not paid yet (utang)`;
+    const unpaidRow = await page.evaluate(`document.querySelector('.unpaid-row')?.innerText.replace(/\\s+/g, ' ').trim() ?? null`);
+    check('the unpaid row says how many sales are owed, and the total', owed.count > 0 && unpaidRow === `${unpaidWords} ${formatCurrency(owed.total)}`, `${unpaidRow} vs ${unpaidWords} ${formatCurrency(owed.total)}`);
+    // Review Focus 5: a big total wraps, and never gets cut off.
+    const bigUnpaid = () => page.evaluate(`(() => {
+      const row = document.querySelector('.unpaid-row');
+      const amount = row.querySelector('.unpaid-amount');
+      const was = amount.textContent;
+      amount.textContent = '₱12,345,678.90';
+      const root = document.documentElement;
+      const box = amount.getBoundingClientRect();
+      const inside = row.getBoundingClientRect();
+      const result = { row: row.scrollWidth - row.clientWidth, page: root.scrollWidth - root.clientWidth, inside: box.left >= inside.left && box.right <= inside.right };
+      amount.textContent = was;
+      return result;
+    })()`);
+    const holds = (m) => m.row <= 0 && m.page <= 0 && m.inside;
     // Final review: a keyboard user's Tab stop in a radio group is the chosen
     // radio, so the chosen (ink) chip's focus ring must stand out from the
     // ink, 3:1 or more, in light and dark mode. Lands on that radio by
@@ -879,24 +903,29 @@ const sections = {
     const ringClear = (result) => ['light', 'dark'].every((theme) => result[theme]?.focusVisible && result[theme].ratio >= 3);
     const periodRing = await chosenChipRing('granularity');
     check('the chosen period shows its keyboard focus ring 3:1 or more against its fill, in light and dark mode', ringClear(periodRing), JSON.stringify(periodRing));
-    for (const [name, filter] of [['Sales list', 'sales'], ['Expenses list', 'expenses'], ['Harvests list', 'harvests'], ['All activity', 'all']]) {
-      await page.click(`button[aria-label="${name}"]`);
-      await until(heading('Activity'));
-      check(`${name} opens Activity filtered to ${filter}`, await exists(`input[name="activity-filter"][value="${filter}"]:checked`));
+    // Where the old list icons led: the filters at the top of Activity.
+    await page.click(`${TABS} a[href="#activity"]`);
+    await until(heading('Activity'));
+    const all = activityEntries(L);
+    for (const filter of ['sales', 'expenses', 'harvests', 'all']) {
+      await page.click(`label:has(input[name="activity-filter"][value="${filter}"])`);
+      const wanted = Math.min(30, filterActivity(all, { filter, query: '' }).length);
+      check(`from Home, Activity's ${filter} filter shows its first page (${wanted} rows)`, wanted > 0 && (await until(`document.querySelectorAll('.activity-row').length === ${wanted}`)), String(await page.evaluate(`document.querySelectorAll('.activity-row').length`)));
       if (filter === 'sales') {
         const filterRing = await chosenChipRing('activity-filter');
         check('the chosen Activity filter chip shows its keyboard focus ring 3:1 or more against its fill, in light and dark mode', ringClear(filterRing), JSON.stringify(filterRing));
       }
-      await back();
-      await until(heading('Home'));
     }
-    // Review Focus 1: at 200% text the grid drops columns, never overlaps.
+    await page.click(`${TABS} a[href="/"]`);
+    await until(heading('Home'));
+    // With large text three buttons no longer fit across, so they stack.
     await page.evaluate(`document.documentElement.style.fontSize = '200%'`);
     await page.sleep(300);
-    const bigCells = await page.evaluate(`[...document.querySelectorAll('button.quick-action')].map((el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; })`);
-    const cellsMeet = bigCells.some((a, i) => bigCells.some((b, j) => i < j && a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5));
+    const stacked = await recordButtons();
     const tooWide = await page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth');
-    check('at 200% text on a phone the grid cells never overlap, and the page stays as wide as the screen', !cellsMeet && tooWide <= 0, JSON.stringify({ tooWide, bigCells }));
+    check('at 200% text on a phone the Record buttons stack full width, and the page stays as wide as the screen', stacked.length === 3 && stacked.every((b, i) => !b.cut && b.left === stacked[0].left && b.right === stacked[0].right && (i === 0 || b.top >= stacked[i - 1].bottom)) && tooWide <= 0, JSON.stringify({ tooWide, stacked }));
+    const bigUnpaidLarge = await bigUnpaid();
+    check('at 200% text a ₱12,345,678.90 unpaid total is never cut off', holds(bigUnpaidLarge), JSON.stringify(bigUnpaidLarge));
     // Finish review: at 200% text the account button stays beside the title
     // (it's a fixed 44px tap, so it fits), rather than wrapping onto a line of
     // its own and leaving an empty band above the tabs.
@@ -952,6 +981,8 @@ const sections = {
       return { hero: el.scrollWidth <= el.clientWidth, page: root.scrollWidth <= root.clientWidth, size: parseFloat(getComputedStyle(el).fontSize) };
     })()`);
     check('at 320px the longest period name wraps between its arrows', await stepperHolds());
+    const bigUnpaidSmall = await bigUnpaid();
+    check('at 320px a ₱12,345,678.90 unpaid total is never cut off', holds(bigUnpaidSmall), JSON.stringify(bigUnpaidSmall));
     for (const name of ['Day', 'Week', 'Month', 'Year']) {
       // Every frame of the roll stays inside the card, at one size: the one
       // the new figure gets, so nothing changes size when the roll ends.
@@ -1243,8 +1274,8 @@ const sections = {
       check('the chart reads No entries yet', (await text('article.profit-card')).includes('No entries yet'), await text('article.profit-card'));
       const emptyBars = await bars();
       check('the empty chart has one bar, the current month', emptyBars.length === 1 && emptyBars[0] === month, emptyBars.join(' '));
-      const actions = await page.evaluate(`document.querySelectorAll('.quick-action').length`);
-      check('the eight grid cells stay', actions === 8, String(actions));
+      const kinds = await page.evaluate(`[...document.querySelectorAll('.record-button')].map((el) => el.dataset.kind).join(' ')`);
+      check('the three Record buttons are there, and no unpaid row', kinds === 'sale expense harvest' && !(await exists('.unpaid-row')), kinds);
       await page.mouseAway();
       await shot('13-overview-empty');
     });
@@ -1867,7 +1898,7 @@ const sections = {
     await page.mouseAway();
   },
 
-  // Recording an expense and a harvest, from Home's quick actions.
+  // Recording an expense and a harvest, from Home's Record buttons.
   // The expense's three prices stay linked (a Per item change sets Total, a
   // Total change sets Per item); the harvest shows the good eggs as it is
   // typed; and the three forms keep their input while the owner switches
@@ -1881,14 +1912,20 @@ const sections = {
     const CONFIRM_TITLE = `document.querySelector('dialog.confirm[open] h2')?.textContent`;
     const valueIn = (form, label) => page.evaluate(`document.querySelector(${JSON.stringify(`${form} input[aria-label="${label}"]`)})?.value ?? null`);
     const inField = (form, label) => `${form} input[aria-label="${label}"]`;
-    async function quickAction(label, title) {
-      await page.evaluate(`[...document.querySelectorAll('button.quick-action')].find((b) => b.textContent.trim().startsWith(${JSON.stringify(label)})).click()`);
-      return sheetReady(title, `the ${label} quick action`);
+    async function recordButton(kind, title) {
+      await page.evaluate(`document.querySelector('button.record-button[data-kind="${kind}"]').click()`);
+      return sheetReady(title, `the ${kind} Record button`);
     }
     const setType = (value) => page.click(`label:has(input[name="entry-type"][value="${value}"])`);
 
+    // Sale: only that the button opens its own kind; addSale records one.
+    check('Record a sale opens New sale', await recordButton('sale', 'New sale'), await text(`${SHEET} h2`));
+    check('the Sale type is selected', await exists('input[name="entry-type"][value="sale"]:checked'));
+    await page.press('Escape');
+    await until(noDialogOpen);
+
     // Expense.
-    check('the Expense quick action opens New expense', await quickAction('Expense', 'New expense'), await text(`${SHEET} h2`));
+    check('Record an expense opens New expense', await recordButton('expense', 'New expense'), await text(`${SHEET} h2`));
     check('the Expense type is selected', await exists('input[name="entry-type"][value="expense"]:checked'));
     check(`the item is the last expense's (${item})`, await exists(`${EXP} input[name="expense-item"][value="${item}"]:checked`));
     check('the quantity starts at 1', (await valueIn(EXP, 'Quantity')) === '1', await valueIn(EXP, 'Quantity'));
@@ -1993,7 +2030,7 @@ const sections = {
     check('Discard closes it', await until(noDialogOpen));
 
     // Harvest.
-    check('the Harvest quick action opens New harvest', await quickAction('Harvest', 'New harvest'), await text(`${SHEET} h2`));
+    check('Record a harvest opens New harvest', await recordButton('harvest', 'New harvest'), await text(`${SHEET} h2`));
     await page.type(inField(HAR, 'Harvested trays'), '34');
     await page.type(inField(HAR, 'Harvested pcs'), '12');
     await page.type(inField(HAR, 'Rejected pcs'), '24');
@@ -2008,7 +2045,7 @@ const sections = {
     check('exactly one harvest was saved, with the right values', L2.harvests.length === L1.harvests.length + 1 && savedHarvest?.harvested === 1032 && savedHarvest.rejected === 24, JSON.stringify(savedHarvest));
 
     // Harvest validation.
-    await quickAction('Harvest', 'New harvest');
+    await recordButton('harvest', 'New harvest');
     await page.type(inField(HAR, 'Harvested pcs'), '5');
     await page.type(inField(HAR, 'Rejected pcs'), '6');
     await page.click('button[form="harvest-form"]');
@@ -2036,13 +2073,13 @@ const sections = {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(value)});
       el.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
-    await quickAction('Expense', 'New expense');
+    await recordButton('expense', 'New expense');
     await page.type(inField(EXP, 'Per item'), '150');
     await setDate(EXP, yesterday);
     await page.click('button[form="expense-form"]');
     check(`a back-dated expense's toast ends ${suffix}`, await until(`(${TOAST}).startsWith('Expense saved') && (${TOAST}).endsWith(${JSON.stringify(suffix)})`, 5000), await page.evaluate(TOAST));
     await until(noDialogOpen);
-    await quickAction('Harvest', 'New harvest');
+    await recordButton('harvest', 'New harvest');
     await page.type(inField(HAR, 'Harvested pcs'), '9');
     await setDate(HAR, yesterday);
     await page.click('button[form="harvest-form"]');
@@ -2053,7 +2090,7 @@ const sections = {
 
   // The Activity tab and Home's Latest section: the first page, Show
   // more, the filters and their totals line, search, the empty states, what
-  // the tab remembers, and the Unpaid shortcuts. Expected values come from
+  // the tab remembers, and the unpaid row. Expected values come from
   // the lib functions the client uses, applied to the ledger as it is now
   // (earlier sections saved entries to the same mock).
   async activity() {
@@ -2189,15 +2226,11 @@ const sections = {
     check('the filter is remembered after a trip to Home', await isChecked('expenses'));
     await page.click(chip('all'));
 
-    // Shortcuts from Home.
+    // The shortcut from Home.
     await toOverview();
-    await page.click('button[aria-label^="Unpaid sales"]');
+    await page.click('.unpaid-row');
     await onActivity();
-    check('the Unpaid quick action opens Activity on Unpaid', await isChecked('unpaid'));
-    await toOverview();
-    await page.click('section.details button');
-    await onActivity();
-    check('the Unpaid (utang) row opens Activity on Unpaid', await isChecked('unpaid'));
+    check('the unpaid row opens Activity on Unpaid', await isChecked('unpaid'));
 
     // Latest.
     await toOverview();

@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import { useIsPresent } from 'motion/react';
-import { List, Plus, Wallet } from 'lucide-react';
+import { House, List, Plus } from 'lucide-react';
 
 // The bar's measurements, shared with the page padding, the toast, the
 // loading skeleton and the Overview's sticky column so nothing ends up
@@ -41,7 +41,7 @@ export function TabBar({ tab, onOverview, onActivity, onAdd }) {
         style={{ bottom: TAB_BAR_BOTTOM, paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         <div className="mx-auto grid max-w-[400px] grid-cols-3 items-center px-2" style={{ minHeight: TAB_BAR_HEIGHT }}>
-          <TabLink href="/" label="Home" icon={Wallet} current={tab === 'overview'} onSelect={onOverview} />
+          <TabLink href="/" label="Home" icon={House} current={tab === 'overview'} onSelect={onOverview} />
           {/* The + is 56px in px, not rem: it holds only an icon, which keeps
               its size when the phone's text gets larger. In rem it doubled
               with 200% text and spread over the labels beside it. It's

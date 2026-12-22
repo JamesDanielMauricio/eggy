@@ -6,9 +6,10 @@ import { COMPACT_BAR_HEIGHT, LargeTitle } from '../components/LargeTitle';
 import { InsetList, ListRow } from '../components/ListGroup';
 import { PeriodStepper } from '../components/PeriodStepper';
 import { ProfitChart } from '../components/ProfitChart';
-import { QuickActions } from '../components/QuickActions';
+import { RecordButtons } from '../components/RecordButtons';
 import { Segmented } from '../components/Segmented';
 import { TAB_BAR_CLEARANCE } from '../components/TabBar';
+import { UnpaidRow } from '../components/UnpaidRow';
 import { activityEntries } from '../lib/activity';
 import { EGG_SIZES, expenseTotal, isPaid } from '../lib/catalog';
 import { formatCount, formatCurrency, formatEggs, formatTrays } from '../lib/format';
@@ -36,8 +37,8 @@ const PERIODS = [
 export const OVERVIEW_WIDE_WIDTH = 'min-[68.75rem]:max-w-[1040px]';
 export const OVERVIEW_GRID = 'mt-3 grid gap-6 min-[68.75rem]:mt-6 min-[68.75rem]:grid-cols-2';
 export const OVERVIEW_COLUMN = 'flex min-w-0 flex-col gap-6';
-// The period switch, the stepper and the result, closer together than the
-// blocks around them because they're read as one.
+// The period switch, the stepper, the result and the buttons under it, closer
+// together than the blocks around them so they're read as one.
 export const OVERVIEW_RESULT = 'flex flex-col gap-3';
 
 // From the same 1100px the period control moves up into the title row,
@@ -56,7 +57,7 @@ export const OVERVIEW_RESULT = 'flex flex-col gap-3';
 export const OVERVIEW_WIDE_QUERY = '(min-width: 68.75rem)';
 export const OVERVIEW_TITLE_PERIOD = 'flex-[0_1_24rem]';
 
-// On wide screens the left column (the result, the quick actions and the
+// On wide screens the left column (the result, the Record buttons and the
 // chart) stays in view while the longer right column scrolls past it. It's
 // sticky: it scrolls with the page until it reaches the place where it
 // holds, then stays there. A column that fits on the screen holds 1rem
@@ -111,8 +112,8 @@ function useColumnHeight(ref) {
 }
 
 // The first tab: the title, the period switch and stepper that scope
-// everything under them, the result, the quick actions, the profit chart, the
-// period's details and its two breakdowns. On wide screens (1100px and up) the period
+// everything under them, the result, the Record buttons, what's still unpaid,
+// the profit chart, the period's details and its two breakdowns. On wide screens (1100px and up) the period
 // control moves up beside the title, and the rest splits into two columns,
 // the left one staying in view while the right one scrolls. `onOpenEntry`,
 // `onShowUnpaid` and `onShowActivity` are the shell's: opening an entry's
@@ -196,8 +197,9 @@ export function Overview({ ledger, today, state, onStateChange, onAdd, onOpenEnt
               onNext={selectNext}
             />
             <BalanceCard sentence={sentence} change={change} emptyLedger={emptyLedger} paidSales={summary.revenue} expenses={summary.costs} />
+            <RecordButtons onRecord={onAdd} />
+            {unpaid.count > 0 && <UnpaidRow count={unpaid.count} total={unpaid.total} onClick={onShowUnpaid} />}
           </div>
-          <QuickActions unpaidCount={unpaid.count} onAdd={onAdd} onUnpaid={onShowUnpaid} onShowActivity={onShowActivity} />
           <ProfitChart
             granularity={granularity}
             series={series}
@@ -227,16 +229,6 @@ export function Overview({ ledger, today, state, onStateChange, onAdd, onOpenEnt
                 />
                 <ListRow label="Eggs sold" value={summary.eggsSold ? formatEggs(summary.eggsSold) : null} sub={formatTrays(summary.eggsSold)} />
                 <ListRow label="Average price per egg" value={summary.avgPricePerEgg === null ? null : formatCurrency(summary.avgPricePerEgg)} />
-                {/* All-time, not this period's: utang is owed until it's
-                    paid. Orange, the colour unpaid amounts wear everywhere.
-                    Always a button (so always a function, even before the
-                    shell hands it somewhere to go). */}
-                <ListRow
-                  label="Unpaid (utang)"
-                  value={unpaid.count ? <span className="text-pending">{formatCurrency(unpaid.total)}</span> : null}
-                  sub={`${unpaid.count} ${unpaid.count === 1 ? 'sale' : 'sales'}`}
-                  onClick={() => onShowUnpaid?.()}
-                />
                 <ListRow label="All-time profit" value={emptyLedger ? null : formatCurrency(allTimeProfit(ledger.sales, ledger.expenses))} />
               </InsetList>
             </div>

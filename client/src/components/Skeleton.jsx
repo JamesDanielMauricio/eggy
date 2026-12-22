@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { OVERVIEW_COLUMN, OVERVIEW_GRID, OVERVIEW_RESULT, OVERVIEW_TITLE_PERIOD, OVERVIEW_WIDE_QUERY, OVERVIEW_WIDE_WIDTH } from '../screens/Overview';
+import { KINDS } from './kinds';
 import { ScrollEdgeFade, TAB_BAR_BOTTOM, TAB_BAR_CLEARANCE, TAB_BAR_HEIGHT, TAB_BAR_OVERHANG } from './TabBar';
 
 const BLOCK = 'bg-fill motion-safe:animate-pulse';
@@ -46,7 +47,7 @@ export function OverviewSkeleton() {
             checks that the columns sit side by side on wide screens. */}
         <div className={OVERVIEW_GRID}>
           {/* The period switch (on phones) and stepper, the sentence with the
-              big figure, the two boxes, the icon grid's card and the chart. */}
+              big figure, the two boxes, the Record buttons and the chart. */}
           <div className={OVERVIEW_COLUMN}>
             <div className={OVERVIEW_RESULT}>
               {!wide && <div className={period} />}
@@ -56,8 +57,10 @@ export function OverviewSkeleton() {
                 <div className={`${BLOCK} h-8 w-full rounded-box`} />
                 <div className={`${BLOCK} h-15 rounded-box`} />
               </div>
+              <div className="grid grid-cols-3 gap-2">
+                {KINDS.map((kind) => <div key={kind} className={`${BLOCK} h-[6.5rem] rounded-record`} />)}
+              </div>
             </div>
-            <div className={`${BLOCK} h-[10.5rem] rounded-card`} />
             <div className={`${BLOCK} h-64 rounded-card`} />
           </div>
           {/* Some list rows: a heading and its list, twice, where the details

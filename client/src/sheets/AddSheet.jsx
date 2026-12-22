@@ -30,7 +30,7 @@ function CancelButton() {
 }
 
 // Recording a new entry: the + button opens it on Sale, and the Overview's
-// quick actions on whichever kind they name. The type control switches
+// Record buttons on whichever kind they name. The type control switches
 // between the three forms; Save in the top bar submits the one showing.
 // After a save the sheet closes and a toast confirms it. Mount it once and
 // toggle `open`, like any Sheet. `actions` holds addSale, addExpense and
