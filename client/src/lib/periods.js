@@ -1,6 +1,10 @@
 // Day / week / month / year period logic for the dashboard: grouping records
 // into chart buckets, the Period Summary picker, and stepping between periods.
+import { saleTotal } from './salePricing.js';
 import { formatDate, formatMonthDay, formatMonthYear, parseDateLocal } from './format.js';
+
+// How many buckets the trend chart shows per granularity.
+export const PERIOD_LIMITS = { daily: 30, weekly: 12, monthly: 12, yearly: 6 };
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -21,7 +25,7 @@ function utcDate(dateStr) {
   return new Date(Date.UTC(y, m - 1, d));
 }
 
-export function addDays(dateStr, days) {
+function addDays(dateStr, days) {
   const t = utcDate(dateStr);
   t.setUTCDate(t.getUTCDate() + days);
   return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
@@ -76,31 +80,6 @@ export function stepPeriod(granularity, value, delta) {
   return String(Number(value) + delta);
 }
 
-// First and last date (inclusive) of a period, for fetching its records.
-export function periodRange(granularity, value) {
-  if (granularity === 'daily') return { from: value, to: value };
-  if (granularity === 'weekly') {
-    const from = isoWeekValueToMonday(value);
-    return { from, to: addDays(from, 6) };
-  }
-  if (granularity === 'monthly') {
-    const [y, m] = value.split('-').map(Number);
-    // Day 0 of the next month is the last day of this one (leap years included).
-    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
-    return { from: `${value}-01`, to: `${value}-${pad(last)}` };
-  }
-  return { from: `${value}-01-01`, to: `${value}-12-31` };
-}
-
-// The period a date falls in, in the same shape the native pickers use —
-// the inverse of periodRange.
-export function periodValueOf(dateStr, granularity) {
-  if (granularity === 'daily') return dateStr;
-  if (granularity === 'weekly') return isoWeekValueOf(dateStr);
-  if (granularity === 'monthly') return dateStr.slice(0, 7);
-  return dateStr.slice(0, 4);
-}
-
 export function getPeriodKey(dateStr, granularity) {
   if (granularity === 'daily') return dateStr;
   if (granularity === 'weekly') return getWeekKey(dateStr);
@@ -115,6 +94,23 @@ export function formatPeriodLabel(key, granularity) {
     return formatMonthYear(new Date(y, m - 1, 1));
   }
   return key;
+}
+
+export function aggregateByPeriod(sales, expenses, granularity) {
+  const groups = {};
+  const bucket = (key) => (groups[key] ??= { key, revenue: 0, quantity: 0, expenses: 0 });
+  sales.forEach((s) => {
+    const group = bucket(getPeriodKey(s.date, granularity));
+    group.revenue += saleTotal(s);
+    group.quantity += s.quantity;
+  });
+  expenses.forEach((e) => {
+    bucket(getPeriodKey(e.date, granularity)).expenses += e.quantity * e.price;
+  });
+  const sorted = Object.values(groups).sort((a, b) => a.key.localeCompare(b.key));
+  return sorted.slice(-PERIOD_LIMITS[granularity]).map((g) => ({
+    ...g, label: formatPeriodLabel(g.key, granularity), profit: g.revenue - g.expenses,
+  }));
 }
 
 export function isInSelectedPeriod(dateStr, granularity, periodValue) {

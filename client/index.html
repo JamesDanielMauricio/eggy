@@ -5,25 +5,10 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <!-- viewport-fit=cover lets the page draw under the iPhone notch and home bar
-         (the CSS then pads for the safe areas); interactive-widget=resizes-content
-         shrinks the layout when the keyboard opens, so a focused field stays visible. -->
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-    <!-- The colour of the bar at the top of the phone, one per scheme. lib/useBoardColour.js
-         changes it to match the board that is open. -->
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#17487F" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0E2742" />
-    <meta name="color-scheme" content="light dark" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#47301F" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <!-- The two halves of the Archivo font (see index.css), fetched along with the
-         page instead of after its styles, so the first screen seldom shows the
-         stand-in font. The build swaps in their final names. crossorigin has to
-         be there: browsers always fetch fonts that way, and without it they'd
-         download each one twice. -->
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="/src/assets/fonts/archivo-latin.woff2" />
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="/src/assets/fonts/archivo-latin-ext.woff2" />
     <title>Egg Farm Ledger</title>
   </head>
   <body>

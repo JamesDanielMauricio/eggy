@@ -1,54 +1,28 @@
-// Display formatting shared by the board, its cards and the forms.
+// Display formatting shared by the dashboard, the records list and the chart.
 //
 // Every formatter is built once and reused. `n.toLocaleString('en-US', opts)`
 // quietly constructs a brand-new Intl.NumberFormat on every call — measured
 // at ~21µs per call versus ~0.5µs for a cached one (toLocaleDateString: ~43µs
-// vs ~1.3µs). A board writes several values per card and a search looks
-// through every card, so on a phone the difference is easy to feel.
+// vs ~1.3µs). The animated counters format on every animation frame and the
+// records list formats several values per row, so on a phone this is the
+// difference between a smooth count-up and a stuttering one.
 import { TRAY_SIZE } from './salePricing.js';
 
-const CURRENCY = '₱';
-const MINUS = '−';
+export const CURRENCY = '₱';
 
 const money = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const whole = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 const monthDay = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
 const monthDayYear = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 const monthYear = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' });
+const weekdayLong = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 
 export function formatCurrency(amount) {
-  // Round to cents before picking the sign, so a sum that lands on -0.004
-  // reads ₱0.00, not −₱0.00.
-  // The sign is the true minus (U+2212), which lines up with the + sign
-  // and is as wide as it, unlike the narrower hyphen.
+  // Round to cents before picking the sign, so a counter passing through
+  // -0.004 on its way up reads ₱0.00 rather than flashing -₱0.00.
   const cents = Math.round((amount || 0) * 100);
-  return `${cents < 0 ? MINUS : ''}${CURRENCY}${money.format(Math.abs(cents) / 100)}`;
-}
-
-// A money field's text as it reads while the field isn't being typed in:
-// grouped in thousands with two decimals, the way formatCurrency writes
-// money ("1580" reads "1,580.00"), minus the ₱, which the field draws
-// itself. Only a plain amount is rewritten (digits, at most one point and at
-// most two decimals). Anything else, such as "12.345" or a stray letter,
-// comes back exactly as typed, so the field never shows a different number
-// from the one Save will check and send. The pesos are grouped from the
-// digits themselves (as a BigInt, never a float), so no digit of a long
-// amount can change on the way.
-export function formatAmountInput(text) {
-  const match = /^(\d*)(?:\.(\d{0,2}))?$/.exec(text);
-  if (!match || !/\d/.test(text)) return text;
-  return `${whole.format(BigInt(match[1] || '0'))}.${(match[2] ?? '').padEnd(2, '0')}`;
-}
-
-// Money in a ledger row: income reads +, costs read −, and an amount that
-// rounds to nothing carries neither.
-export function formatSigned(amount) {
-  const text = formatCurrency(amount);
-  return Math.round((amount || 0) * 100) > 0 ? `+${text}` : text;
-}
-
-export function formatEggs(n) {
-  return `${formatCount(n)} ${Math.round(n || 0) === 1 ? 'egg' : 'eggs'}`;
+  return `${cents < 0 ? '-' : ''}${CURRENCY}${money.format(Math.abs(cents) / 100)}`;
 }
 
 export function formatCount(value) {
@@ -78,12 +52,41 @@ export function formatDate(dateStr) {
   return monthDayYear.format(parseDateLocal(dateStr));
 }
 
+// Drops the year for dates in the current year ("Nov 19"), keeps it for
+// older ones ("Dec 31, 2025") — less noise down a long list of rows.
+export function formatShortDate(dateStr, currentYear = new Date().getFullYear()) {
+  const date = parseDateLocal(dateStr);
+  return (date.getFullYear() === currentYear ? monthDay : monthDayYear).format(date);
+}
+
 export const formatMonthDay = (date) => monthDay.format(date);
 export const formatMonthYear = (date) => monthYear.format(date);
+export const formatWeekday = (date) => weekdayLong.format(date);
+
+// Y-axis ticks: in full below ten thousand (₱2,500), compact once the axis
+// reaches it (₱12K) — one style for the whole axis, picked from its maximum,
+// so ₱7,500 and ₱10K never sit on the same scale.
+export function axisTickFormatter(maxValue) {
+  const useCompact = Math.abs(maxValue) >= 10000;
+  return (value) => `${value < 0 ? '-' : ''}${CURRENCY}${(useCompact ? compact : whole).format(Math.abs(value))}`;
+}
 
 // A part's share of a whole as a whole percentage. A category that exists
 // but rounds to nothing reads "<1%", so it isn't mistaken for "none".
 export function formatShare(share) {
   if (share > 0 && share < 0.005) return '<1%';
   return `${Math.round(share * 100)}%`;
+}
+
+// Round, evenly spaced axis ticks from 0 to just past `max` — 0 / 2,500 /
+// 5,000 / 7,500 / 10,000 rather than the chart library's own guess. Knowing
+// the top tick up front is what lets axisTickFormatter pick one label style
+// for the whole axis, and lets the chart size its label column to fit.
+export function niceTicks(max, intervals = 4) {
+  if (!(max > 0)) return [0, 1];
+  const rough = max / intervals;
+  const magnitude = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((s) => s >= rough);
+  const count = Math.ceil(max / step);
+  return Array.from({ length: count + 1 }, (_, i) => i * step);
 }

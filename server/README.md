@@ -25,7 +25,7 @@ npm run db:migrate
 
 Sales can include an exact `totalPrice` alongside the rounded per-egg
 price. Apply migration `0006_sale_total_price` before deploying this version.
-Tray prices use 30 eggs; record amounts and totals use the saved
+Tray prices use 30 eggs; record amounts, revenue, and charts use the saved
 total when present. Older records continue to use quantity times per-egg
 price. Status and description edits preserve the saved total.
 
@@ -33,7 +33,7 @@ The dashboard uses authenticated `GET /api/ledger` to read sales, expenses,
 and harvests in one PostgreSQL statement and one HTTP request. The response
 keeps the same record fields as the individual collection endpoints, which
 remain available. It returns complete collections so all-time totals stay
-accurate; sorting happens in the client.
+accurate; sorting for the Records screen happens in the client.
 
 The client reuses an in-flight read and avoids repeating a successful read
 within 30 seconds when returning to the app. Failed reads have a Retry

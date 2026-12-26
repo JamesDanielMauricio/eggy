@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  formatAmountInput, formatCount, formatCurrency, formatEggs, formatShare, formatSigned, formatTrays,
+  axisTickFormatter, formatCount, formatCurrency, formatShare, formatShortDate, formatTrays, niceTicks,
 } from '../src/lib/format.js';
 
 test('currency has the peso sign, thousands separators and two decimals', () => {
@@ -10,7 +10,7 @@ test('currency has the peso sign, thousands separators and two decimals', () => 
 });
 
 test('negative amounts put the minus before the peso sign', () => {
-  assert.equal(formatCurrency(-76720), '−₱76,720.00');
+  assert.equal(formatCurrency(-76720), '-₱76,720.00');
 });
 
 test('missing amounts render as zero', () => {
@@ -19,7 +19,7 @@ test('missing amounts render as zero', () => {
 });
 
 test('amounts that round to zero never show a minus sign', () => {
-  // Adding and taking away pesos and centavos can land on -0.004.
+  // An animated counter passes through values like -0.004 on its way up.
   assert.equal(formatCurrency(-0.004), '₱0.00');
 });
 
@@ -35,42 +35,32 @@ test('egg counts read as trays plus loose pieces', () => {
   assert.equal(formatTrays(12), '12 pcs');
 });
 
+test('short dates drop the year only within the current year', () => {
+  assert.equal(formatShortDate('2026-11-19', 2026), 'Nov 19');
+  assert.equal(formatShortDate('2025-12-31', 2026), 'Dec 31, 2025');
+});
+
 test('shares are whole percentages, and a real but tiny share is never shown as 0%', () => {
   assert.equal(formatShare(0.257), '26%');
   assert.equal(formatShare(0.003), '<1%');
   assert.equal(formatShare(0), '0%');
 });
 
-test('formatSigned marks income with + and costs with −', () => {
-  assert.equal(formatSigned(1240), '+₱1,240.00');
-  assert.equal(formatSigned(-895), '−₱895.00');
-  assert.equal(formatSigned(0.004), '₱0.00');
+test('axis ticks are round steps from zero to just past the largest value', () => {
+  assert.deepEqual(niceTicks(9480), [0, 2500, 5000, 7500, 10000]);
+  assert.deepEqual(niceTicks(7000), [0, 2000, 4000, 6000, 8000]);
+  assert.deepEqual(niceTicks(12000), [0, 5000, 10000, 15000]);
 });
 
-test('formatEggs counts eggs', () => {
-  assert.equal(formatEggs(1230), '1,230 eggs');
-  assert.equal(formatEggs(1), '1 egg');
-  assert.equal(formatEggs(0), '0 eggs');
+test('an all-zero chart still gets a usable axis', () => {
+  assert.deepEqual(niceTicks(0), [0, 1]);
 });
 
-test('a money field at rest reads like formatCurrency, without the peso sign', () => {
-  assert.equal(formatAmountInput('1580.00'), '1,580.00');
-  assert.equal(formatAmountInput('1580'), '1,580.00');
-  assert.equal(formatAmountInput('1580.5'), '1,580.50');
-  assert.equal(formatAmountInput('1234567.89'), '1,234,567.89');
-  assert.equal(formatAmountInput('.5'), '0.50');
-  assert.equal(formatAmountInput('5.'), '5.00');
-  assert.equal(formatAmountInput('0'), '0.00');
-  assert.equal(formatAmountInput('007'), '7.00');
-  // Grouped from the digits, so a long amount keeps every one of them.
-  assert.equal(formatAmountInput('12345678901234567890.12'), '12,345,678,901,234,567,890.12');
-});
-
-test('a money field at rest leaves anything but a plain amount as typed', () => {
-  assert.equal(formatAmountInput(''), '');
-  assert.equal(formatAmountInput('.'), '.');
-  assert.equal(formatAmountInput('12.345'), '12.345');
-  assert.equal(formatAmountInput('12a'), '12a');
-  assert.equal(formatAmountInput('-5'), '-5');
-  assert.equal(formatAmountInput('1.2.3'), '1.2.3');
+test('axis ticks stay in full below ten thousand and go compact from there', () => {
+  const small = axisTickFormatter(7500);
+  assert.equal(small(0), '₱0');
+  assert.equal(small(2500), '₱2,500');
+  const large = axisTickFormatter(12000);
+  assert.equal(large(2500), '₱2.5K');
+  assert.equal(large(12000), '₱12K');
 });

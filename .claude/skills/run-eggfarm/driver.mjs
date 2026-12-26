@@ -11,13 +11,11 @@
 //
 // Options: --out DIR (screenshots; default <tmp>/eggfarm-run)  --app URL (default http://localhost:3000)
 //          --no-mock  --latency MS  --width 390  --height 844
-//          --days N (how many days of sample data the mock holds; default 60, 0 = an empty ledger)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { launch } from './cdp.mjs';
 import { startMockApi } from './mock-api.mjs';
-import { SETTLE_MS } from '../../../client/src/lib/settle.js';
 
 const argv = process.argv.slice(2);
 const flag = (name, fallback) => { const i = argv.indexOf(`--${name}`); return i === -1 ? fallback : argv[i + 1]; };
@@ -46,7 +44,7 @@ function splitFirst(str) {
   return [str.slice(0, i), str.slice(i).trim()];
 }
 
-const mock = argv.includes('--no-mock') ? null : await startMockApi({ latency: Number(flag('latency', 0)), days: Number(flag('days', 60)) });
+const mock = argv.includes('--no-mock') ? null : await startMockApi({ latency: Number(flag('latency', 0)) });
 const page = await launch({ width: Number(flag('width', 390)), height: Number(flag('height', 844)) });
 if (mock) console.log(`mock API ${mock.url} · ${mock.counts.sales} sales · screenshots → ${outDir}`);
 
@@ -59,28 +57,19 @@ const commands = {
     await page.type('input[autocomplete="username"]', user);
     await page.type('input[autocomplete="current-password"]', pass);
     await page.click('button[type="submit"]');
-    // The board is only there once the ledger has loaded; until then there's
-    // the skeleton.
-    await page.waitFor('[data-board]');
+    await page.waitFor('.eggy-number'); // animated figures only render once data has loaded
     await page.mouseAway();
   },
   'login-cookie': async () => page.setLoginCookie(),
   'mouse-away': async () => page.mouseAway(),
   'wait-for': async (rest) => page.waitFor(rest.startsWith('text=') ? { text: rest.slice(5) } : rest),
-  // The app ignores presses for a moment after a form opens or closes.
-  click: async (rest) => { await page.sleep(SETTLE_MS); await page.click(target(rest)); },
-  // Rests the mouse on an element without clicking (a desktop hover).
-  hover: async (rest) => page.hover(target(rest)),
+  click: async (rest) => page.click(target(rest)),
   type: async (rest) => { const [selector, text] = splitFirst(rest); await page.type(selector, text); },
   'type-nth': async (rest) => {
     const [selector, more] = splitFirst(rest);
     const [n, text] = splitFirst(more);
     await page.type(selector, text, Number(n));
   },
-  // Escape, Enter, Tab, Home, End or an arrow (ArrowDown).
-  press: async (rest) => page.press(rest),
-  // The phone's Back button, then a moment for the app to react.
-  back: async () => { await page.evaluate('history.back()'); await page.sleep(300); },
   scroll: async (rest) => page.scrollTo(rest),
   'scroll-to': async (rest) => page.evaluate(`document.querySelector(${JSON.stringify(rest)}).scrollIntoView({ block: 'center', behavior: 'instant' })`),
   sleep: async (rest) => page.sleep(Number(rest)),
@@ -88,28 +77,6 @@ const commands = {
   screenshot: async (rest) => console.log(`  saved ${await page.screenshot(path.join(outDir, `${rest || 'screenshot'}.png`))}`),
   eval: async (rest) => console.log(`  ${JSON.stringify(await page.evaluate(rest))}`),
   text: async () => console.log((await page.evaluate('document.body.innerText')).slice(0, 2000).replace(/^/gm, '  ')),
-  media: async (rest) => {
-    if (!['light', 'dark'].includes(rest)) throw new Error('media takes light or dark');
-    await page.setMedia({ colorScheme: rest });
-  },
-  motion: async (rest) => {
-    if (!['reduce', 'no-preference'].includes(rest)) throw new Error('motion takes reduce or no-preference');
-    await page.setMedia({ reducedMotion: rest });
-  },
-  // The phone's connection: offline on cuts it, off restores it.
-  offline: async (rest) => {
-    if (!['on', 'off'].includes(rest)) throw new Error('offline takes on or off');
-    await page.setNetwork({ offline: rest === 'on' });
-  },
-  // Blocks requests whose URL matches a pattern (e.g. */api/ledger*); off lifts it.
-  block: async (rest) => {
-    if (!rest) throw new Error('block takes a URL pattern, or off');
-    await page.blockUrls(rest === 'off' ? [] : [rest]);
-  },
-  // Fails the script when the page expression is falsy.
-  assert: async (rest) => {
-    if (!(await page.evaluate(rest))) throw new Error(`assertion failed: ${rest}`);
-  },
   errors: async () => console.log(`  console errors: ${page.consoleErrors.length ? page.consoleErrors.join(' | ') : 'none'}`),
 };
 

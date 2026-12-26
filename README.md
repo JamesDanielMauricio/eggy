@@ -42,8 +42,8 @@ Sales/expense tracker for an egg farm — Express + Drizzle ORM + Postgres backe
    npm run db:migrate --prefix server
    ```
 
-5. (Optional) Seed a few weeks of sample sales and expenses, so the board
-   has something to show:
+5. (Optional) Seed a few weeks of sample sales and expenses, so the dashboard
+   charts have something to show:
 
    ```sh
    npm run db:seed --prefix server

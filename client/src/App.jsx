@@ -1,10 +1,20 @@
 import { useEffect, useState } from 'react';
-import { BoardSkeleton } from './components/Skeleton';
+import { MotionConfig } from 'motion/react';
+import { ScreenTransition } from './components/MotionUI';
 import LoginPage from './LoginPage';
-import { AppShell } from './screens/AppShell';
+import EggFarmDashboard, { DashboardSkeleton } from './EggFarmDashboard';
 import { getCurrentUser, getLedger, logout } from './lib/api';
+import { loadTrendChart } from './lib/charts';
 
 export default function App() {
+  return (
+    <MotionConfig reducedMotion="user">
+      <AppContent />
+    </MotionConfig>
+  );
+}
+
+function AppContent() {
   // 'checking' avoids a flash of the login page on every reload while we
   // ask the server if the existing cookie is still valid.
   const [status, setStatus] = useState('checking');
@@ -21,6 +31,9 @@ export default function App() {
     // what to show.
     const ledger = getLedger();
     ledger.catch(() => {});
+    // Same idea for the chart code: start downloading it now, so it's ready
+    // by the time there's data to draw.
+    loadTrendChart().catch(() => {});
 
     getCurrentUser()
       .then((user) => {
@@ -44,9 +57,16 @@ export default function App() {
   }
 
   // Nearly every open is from someone already signed in, so this shows the
-  // board's own loading shape rather than a bare spinner: it flows straight
-  // into the real board instead of swapping one placeholder for another.
-  if (status === 'checking') return <BoardSkeleton />;
-  if (status === 'anon') return <LoginPage onLoggedIn={(name) => { setUsername(name); setStatus('authed'); }} />;
-  return <AppShell username={username} onLogout={handleLogout} initialLedger={initialLedger} />;
+  // dashboard's own loading skeleton rather than a bare spinner — it flows
+  // straight into the real dashboard instead of swapping one placeholder
+  // for another.
+  if (status === 'checking') return <DashboardSkeleton />;
+
+  return (
+    <ScreenTransition viewKey={status}>
+      {status === 'anon'
+        ? <LoginPage onLoggedIn={(name) => { setUsername(name); setStatus('authed'); }} />
+        : <EggFarmDashboard username={username} onLogout={handleLogout} initialLedger={initialLedger} />}
+    </ScreenTransition>
+  );
 }

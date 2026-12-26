@@ -1,11 +1,8 @@
-import { useId, useState } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
-import { Egg } from './components/Egg';
+import { useState } from 'react';
+import { Eye, EyeOff, Loader2, Lock } from 'lucide-react';
+import BrandMark from './components/BrandMark';
+import { inputClasses } from './lib/theme';
 import { login } from './lib/api';
-import { EGG_SIZES } from './lib/catalog';
-import { useBoardColour } from './lib/useBoardColour';
-
-const ROW_OF_EGGS = EGG_SIZES.filter((size) => size !== 'Reject');
 
 export default function LoginPage({ onLoggedIn }) {
   const [username, setUsername] = useState('');
@@ -13,22 +10,15 @@ export default function LoginPage({ onLoggedIn }) {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const usernameId = useId();
-  const passwordId = useId();
-  useBoardColour('blue', false, '--ground');
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (submitting) return;
     setError('');
     setSubmitting(true);
     try {
       const user = await login(username, password);
       onLoggedIn(user.username);
     } catch (err) {
-      // Read the status directly instead of using errorMessage(): that helper
-      // words a 401 as "your session has expired", which is wrong here, where
-      // a 401 just means the username or password didn't match.
       setError(err.status === 401 ? 'Wrong username or password.' : 'Could not log in. Please try again.');
     } finally {
       setSubmitting(false);
@@ -36,66 +26,74 @@ export default function LoginPage({ onLoggedIn }) {
   }
 
   return (
-    <main className="sign-in">
-      <div className="sign-in-hero">
-        <h1>Egg Farm Ledger</h1>
-        <p className="mt-3 text-name">Sign in to the farm’s ledger</p>
-        <div className="egg-row">
-          {ROW_OF_EGGS.map((size) => <Egg key={size} size={size} scale={2.95} outline={2.5} />)}
-        </div>
-      </div>
-
-      <form onSubmit={handleSubmit}>
-        <div>
-          <label htmlFor={usernameId} className="field-label">Username</label>
-          {/* Phones capitalise the first letter of a text field by default,
-              which turned "demo" into "Demo" — and usernames are matched
-              exactly, so the login failed for no visible reason. */}
-          <input
-            id={usernameId}
-            type="text"
-            autoComplete="username"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            required
-            className="box"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-          />
+    <div className="min-h-screen flex items-center justify-center px-4 py-10 bg-paper">
+      <div className="w-full max-w-sm eggy-rise">
+        <div className="flex flex-col items-center text-center mb-7">
+          <BrandMark size={60} />
+          <h1 className="font-display text-2xl font-bold tracking-tight text-ink mt-4">Egg Farm Ledger</h1>
+          <p className="text-sm text-ink-soft mt-1">Sign in to record sales, expenses and harvests.</p>
         </div>
 
-        <div>
-          <label htmlFor={passwordId} className="field-label">Password</label>
-          <div className="relative">
+        <form onSubmit={handleSubmit} className="eggy-card eggy-form-flow p-5 space-y-4">
+          {error && (
+            <div role="alert" className="eggy-fade-in text-sm rounded-xl px-3 py-2.5 text-brick bg-[#F7E6E1] border border-[#9B443355]">
+              {error}
+            </div>
+          )}
+
+          <label className="block">
+            <span className="eggy-label">Username</span>
+            {/* Phones capitalise the first letter of a text field by default,
+                which turned "demo" into "Demo" — and usernames are matched
+                exactly, so the login failed for no visible reason. */}
             <input
-              id={passwordId}
-              type={showPassword ? 'text' : 'password'}
-              autoComplete="current-password"
+              type="text"
+              autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               required
-              className="box pr-12"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              className={inputClasses}
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
             />
-            {/* Lets you check what you typed on a phone keyboard before
-                submitting, instead of retyping after a failed attempt. */}
-            <button
-              type="button"
-              onClick={() => setShowPassword((shown) => !shown)}
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
-              className="round quiet absolute top-1/2 right-[3px] -translate-y-1/2"
-            >
-              {showPassword ? <EyeOff size={22} aria-hidden="true" /> : <Eye size={22} aria-hidden="true" />}
-            </button>
-          </div>
-          {error && <p role="alert" className="field-error">{error}</p>}
-        </div>
+          </label>
 
-        {/* Not disabled while it works: that would drop the keyboard's focus. */}
-        <button type="submit" aria-disabled={submitting || undefined} className="pill go main-button on-colour w-full">
-          {submitting ? 'Signing in…' : 'Sign in'}
-        </button>
-      </form>
-    </main>
+          <label className="block">
+            <span className="eggy-label">Password</span>
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                required
+                className={`${inputClasses} pr-12`}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              {/* Lets you check what you typed on a phone keyboard before
+                  submitting, instead of retyping after a failed attempt. */}
+              <button
+                type="button"
+                onClick={() => setShowPassword((shown) => !shown)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+                className="eggy-icon-btn eggy-focus absolute right-1 top-1/2 -translate-y-1/2"
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+          </label>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="eggy-btn eggy-btn-primary eggy-focus w-full py-3 flex items-center justify-center gap-2"
+          >
+            {submitting ? <Loader2 size={16} className="animate-spin" /> : <Lock size={16} />}
+            {submitting ? 'Signing in…' : 'Sign in'}
+          </button>
+        </form>
+      </div>
+    </div>
   );
 }
